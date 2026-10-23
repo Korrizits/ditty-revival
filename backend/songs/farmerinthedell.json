@@ -1,0 +1,176 @@
+{
+  "_id": "farmerinthedell",
+  "type": "song",
+  "source": "public-domain",
+  "Song": {
+    "title": "The Farmer in the Dell",
+    "artist": "Traditional",
+    "color": "blue",
+    "mood": "happy",
+    "section": [
+      {
+        "name": "Hook",
+        "harmony": [
+          {
+            "key": "F",
+            "chord": [
+              {
+                "chord": "F",
+                "duration": "3"
+              },
+              {
+                "chord": "F",
+                "duration": "3"
+              },
+              {
+                "chord": "F",
+                "duration": "3"
+              },
+              {
+                "chord": "F",
+                "duration": "3"
+              },
+              {
+                "chord": "F",
+                "duration": "3"
+              },
+              {
+                "chord": "F",
+                "duration": "3"
+              },
+              {
+                "chord": "C",
+                "duration": "3"
+              },
+              {
+                "chord": "F",
+                "duration": "3"
+              }
+            ]
+          }
+        ],
+        "orchestration": [
+          {
+            "track": [
+              {
+                "type": "ZyaClip",
+                "gain": "0.4",
+                "pattern": "farmerinthedell"
+              },
+              {
+                "type": "SynthVocal",
+                "backend": "placeholder",
+                "gain": "0.9",
+                "pattern": "TheFarmerintheDell/48",
+                "maxSyllables": 48
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "backing": {
+    "style": "pop"
+  },
+  "melody": {
+    "tempo": 112,
+    "meter": "6/8",
+    "pickup": 0.5,
+    "gate": 0.85,
+    "notes": [
+      [
+        60,
+        0.5
+      ],
+      [
+        65,
+        1
+      ],
+      [
+        65,
+        0.5
+      ],
+      [
+        65,
+        1
+      ],
+      [
+        65,
+        0.5
+      ],
+      [
+        65,
+        2.5
+      ],
+      [
+        60,
+        0.5
+      ],
+      [
+        65,
+        1
+      ],
+      [
+        65,
+        0.5
+      ],
+      [
+        65,
+        1
+      ],
+      [
+        65,
+        0.5
+      ],
+      [
+        65,
+        3
+      ],
+      [
+        72,
+        1.5
+      ],
+      [
+        72,
+        1
+      ],
+      [
+        74,
+        0.5
+      ],
+      [
+        72,
+        1
+      ],
+      [
+        69,
+        0.5
+      ],
+      [
+        65,
+        1.5
+      ],
+      [
+        67,
+        1
+      ],
+      [
+        67,
+        0.5
+      ],
+      [
+        64,
+        1
+      ],
+      [
+        64,
+        0.5
+      ],
+      [
+        65,
+        2.5
+      ]
+    ]
+  }
+}

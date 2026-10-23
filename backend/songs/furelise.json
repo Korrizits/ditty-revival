@@ -1,0 +1,224 @@
+{
+  "_id": "furelise",
+  "type": "song",
+  "source": "public-domain",
+  "Song": {
+    "title": "Für Elise",
+    "artist": "Ludwig van Beethoven",
+    "color": "blue",
+    "mood": "happy",
+    "section": [
+      {
+        "name": "Hook",
+        "harmony": [
+          {
+            "key": "Am",
+            "chord": [
+              {
+                "chord": "Am",
+                "duration": "3"
+              },
+              {
+                "chord": "Am",
+                "duration": "3"
+              },
+              {
+                "chord": "E",
+                "duration": "3"
+              },
+              {
+                "chord": "Am",
+                "duration": "3"
+              },
+              {
+                "chord": "Am",
+                "duration": "3"
+              },
+              {
+                "chord": "Am",
+                "duration": "3"
+              },
+              {
+                "chord": "E",
+                "duration": "3"
+              },
+              {
+                "chord": "Am",
+                "duration": "3"
+              }
+            ]
+          }
+        ],
+        "orchestration": [
+          {
+            "track": [
+              {
+                "type": "ZyaClip",
+                "gain": "0.4",
+                "pattern": "furelise"
+              },
+              {
+                "type": "SynthVocal",
+                "backend": "placeholder",
+                "gain": "0.9",
+                "pattern": "FrElise/70",
+                "maxSyllables": 70
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "backing": {
+    "style": "chill"
+  },
+  "melody": {
+    "tempo": 120,
+    "meter": "3/4",
+    "pickup": 1,
+    "gate": 0.85,
+    "notes": [
+      [
+        76,
+        0.5
+      ],
+      [
+        75,
+        0.5
+      ],
+      [
+        76,
+        0.5
+      ],
+      [
+        75,
+        0.5
+      ],
+      [
+        76,
+        0.5
+      ],
+      [
+        71,
+        0.5
+      ],
+      [
+        74,
+        0.5
+      ],
+      [
+        72,
+        0.5
+      ],
+      [
+        69,
+        1.5
+      ],
+      [
+        60,
+        0.5
+      ],
+      [
+        64,
+        0.5
+      ],
+      [
+        69,
+        0.5
+      ],
+      [
+        71,
+        1.5
+      ],
+      [
+        64,
+        0.5
+      ],
+      [
+        68,
+        0.5
+      ],
+      [
+        71,
+        0.5
+      ],
+      [
+        72,
+        1.5
+      ],
+      [
+        64,
+        0.5
+      ],
+      [
+        76,
+        0.5
+      ],
+      [
+        75,
+        0.5
+      ],
+      [
+        76,
+        0.5
+      ],
+      [
+        75,
+        0.5
+      ],
+      [
+        76,
+        0.5
+      ],
+      [
+        71,
+        0.5
+      ],
+      [
+        74,
+        0.5
+      ],
+      [
+        72,
+        0.5
+      ],
+      [
+        69,
+        1.5
+      ],
+      [
+        60,
+        0.5
+      ],
+      [
+        64,
+        0.5
+      ],
+      [
+        69,
+        0.5
+      ],
+      [
+        71,
+        1.5
+      ],
+      [
+        64,
+        0.5
+      ],
+      [
+        72,
+        0.5
+      ],
+      [
+        71,
+        0.5
+      ],
+      [
+        69,
+        2
+      ]
+    ]
+  }
+}

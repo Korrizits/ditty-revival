@@ -1,0 +1,160 @@
+{
+  "_id": "twelvedaysofchristmas",
+  "type": "song",
+  "source": "public-domain",
+  "Song": {
+    "title": "Twelve Days of Christmas",
+    "artist": "Traditional",
+    "color": "blue",
+    "mood": "christmas",
+    "section": [
+      {
+        "name": "Hook",
+        "harmony": [
+          {
+            "key": "G",
+            "chord": [
+              {
+                "chord": "G",
+                "duration": "4"
+              },
+              {
+                "chord": "D",
+                "duration": "4"
+              },
+              {
+                "chord": "C",
+                "duration": "2"
+              },
+              {
+                "chord": "D",
+                "duration": "2"
+              },
+              {
+                "chord": "G",
+                "duration": "4"
+              }
+            ]
+          }
+        ],
+        "orchestration": [
+          {
+            "track": [
+              {
+                "type": "ZyaClip",
+                "gain": "0.4",
+                "pattern": "twelvedaysofchristmas"
+              },
+              {
+                "type": "SynthVocal",
+                "backend": "placeholder",
+                "gain": "0.9",
+                "pattern": "TwelveDaysofChristmas/48",
+                "maxSyllables": 48
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "backing": {
+    "style": "chill"
+  },
+  "melody": {
+    "tempo": 108,
+    "meter": "4/4",
+    "pickup": 1,
+    "gate": 0.85,
+    "notes": [
+      [
+        62,
+        0.5
+      ],
+      [
+        62,
+        0.5
+      ],
+      [
+        67,
+        1
+      ],
+      [
+        67,
+        0.5
+      ],
+      [
+        67,
+        0.5
+      ],
+      [
+        67,
+        1
+      ],
+      [
+        66,
+        0.5
+      ],
+      [
+        67,
+        0.5
+      ],
+      [
+        69,
+        0.5
+      ],
+      [
+        71,
+        0.5
+      ],
+      [
+        72,
+        0.5
+      ],
+      [
+        69,
+        0.5
+      ],
+      [
+        71,
+        1.5
+      ],
+      [
+        72,
+        0.5
+      ],
+      [
+        74,
+        1
+      ],
+      [
+        76,
+        0.5
+      ],
+      [
+        72,
+        0.5
+      ],
+      [
+        71,
+        0.5
+      ],
+      [
+        67,
+        0.5
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        67,
+        2
+      ],
+      [
+        null,
+        1
+      ]
+    ]
+  }
+}

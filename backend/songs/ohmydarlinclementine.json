@@ -1,0 +1,204 @@
+{
+  "_id": "ohmydarlinclementine",
+  "type": "song",
+  "source": "public-domain",
+  "Song": {
+    "title": "Oh My Darling, Clementine",
+    "artist": "Traditional",
+    "color": "blue",
+    "mood": "wacky",
+    "section": [
+      {
+        "name": "Hook",
+        "harmony": [
+          {
+            "key": "F",
+            "chord": [
+              {
+                "chord": "F",
+                "duration": "3"
+              },
+              {
+                "chord": "F",
+                "duration": "3"
+              },
+              {
+                "chord": "C",
+                "duration": "3"
+              },
+              {
+                "chord": "C",
+                "duration": "3"
+              },
+              {
+                "chord": "C",
+                "duration": "3"
+              },
+              {
+                "chord": "F",
+                "duration": "3"
+              },
+              {
+                "chord": "C",
+                "duration": "3"
+              },
+              {
+                "chord": "F",
+                "duration": "3"
+              }
+            ]
+          }
+        ],
+        "orchestration": [
+          {
+            "track": [
+              {
+                "type": "ZyaClip",
+                "gain": "0.4",
+                "pattern": "ohmydarlinclementine"
+              },
+              {
+                "type": "SynthVocal",
+                "backend": "placeholder",
+                "gain": "0.9",
+                "pattern": "OhMyDarlingClementine/60",
+                "maxSyllables": 60
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "backing": {
+    "style": "chill"
+  },
+  "melody": {
+    "tempo": 104,
+    "meter": "3/4",
+    "pickup": 1,
+    "gate": 0.85,
+    "notes": [
+      [
+        65,
+        0.75
+      ],
+      [
+        65,
+        0.25
+      ],
+      [
+        65,
+        1
+      ],
+      [
+        60,
+        1
+      ],
+      [
+        69,
+        0.75
+      ],
+      [
+        69,
+        0.25
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        65,
+        1
+      ],
+      [
+        65,
+        0.75
+      ],
+      [
+        69,
+        0.25
+      ],
+      [
+        72,
+        1.5
+      ],
+      [
+        72,
+        0.5
+      ],
+      [
+        70,
+        0.5
+      ],
+      [
+        69,
+        0.5
+      ],
+      [
+        67,
+        2
+      ],
+      [
+        67,
+        0.75
+      ],
+      [
+        69,
+        0.25
+      ],
+      [
+        70,
+        1
+      ],
+      [
+        70,
+        1
+      ],
+      [
+        69,
+        0.75
+      ],
+      [
+        67,
+        0.25
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        65,
+        1
+      ],
+      [
+        65,
+        0.75
+      ],
+      [
+        69,
+        0.25
+      ],
+      [
+        67,
+        1.5
+      ],
+      [
+        60,
+        0.5
+      ],
+      [
+        64,
+        0.5
+      ],
+      [
+        67,
+        0.5
+      ],
+      [
+        65,
+        2
+      ]
+    ]
+  }
+}

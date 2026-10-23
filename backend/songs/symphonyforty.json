@@ -1,0 +1,148 @@
+{
+  "_id": "symphonyforty",
+  "type": "song",
+  "source": "public-domain",
+  "Song": {
+    "title": "Symphony No. 40",
+    "artist": "Wolfgang Amadeus Mozart",
+    "color": "blue",
+    "mood": "sad",
+    "section": [
+      {
+        "name": "Hook",
+        "harmony": [
+          {
+            "key": "Gm",
+            "chord": [
+              {
+                "chord": "Gm",
+                "duration": "4"
+              },
+              {
+                "chord": "Gm",
+                "duration": "4"
+              },
+              {
+                "chord": "Cm",
+                "duration": "4"
+              },
+              {
+                "chord": "D",
+                "duration": "4"
+              }
+            ]
+          }
+        ],
+        "orchestration": [
+          {
+            "track": [
+              {
+                "type": "ZyaClip",
+                "gain": "0.4",
+                "pattern": "symphonyforty"
+              },
+              {
+                "type": "SynthVocal",
+                "backend": "placeholder",
+                "gain": "0.9",
+                "pattern": "SymphonyNo40/48",
+                "maxSyllables": 48
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "backing": {
+    "style": "chill"
+  },
+  "melody": {
+    "tempo": 116,
+    "meter": "4/4",
+    "pickup": 1,
+    "gate": 0.85,
+    "notes": [
+      [
+        75,
+        0.5
+      ],
+      [
+        74,
+        0.5
+      ],
+      [
+        74,
+        1
+      ],
+      [
+        75,
+        0.5
+      ],
+      [
+        74,
+        0.5
+      ],
+      [
+        74,
+        1
+      ],
+      [
+        75,
+        0.5
+      ],
+      [
+        74,
+        0.5
+      ],
+      [
+        74,
+        1
+      ],
+      [
+        82,
+        2
+      ],
+      [
+        82,
+        0.5
+      ],
+      [
+        81,
+        0.5
+      ],
+      [
+        79,
+        1
+      ],
+      [
+        79,
+        0.5
+      ],
+      [
+        77,
+        0.5
+      ],
+      [
+        75,
+        1
+      ],
+      [
+        75,
+        0.5
+      ],
+      [
+        74,
+        0.5
+      ],
+      [
+        72,
+        1
+      ],
+      [
+        72,
+        2
+      ]
+    ]
+  }
+}

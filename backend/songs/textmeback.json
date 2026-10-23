@@ -1,0 +1,69 @@
+{
+  "_id": "textmeback",
+  "type": "song",
+  "Song": {
+    "title": "Text Me Back",
+    "artist": "Ditty Revival (original)",
+    "color": "pink",
+    "mood": "happy",
+    "giphySearch": "phone",
+    "section": [
+      {
+        "name": "Hook",
+        "harmony": [
+          {
+            "key": "A",
+            "mode": "minor",
+            "chord": [
+              { "chord": "Am", "duration": "4" },
+              { "chord": "F", "duration": "4" },
+              { "chord": "Dm", "duration": "4" },
+              { "chord": "G", "duration": "4" },
+              { "chord": "Am", "duration": "4" },
+              { "chord": "F", "duration": "4" },
+              { "chord": "Dm", "duration": "4" },
+              { "chord": "G", "duration": "4" }
+            ]
+          }
+        ],
+        "orchestration": [
+          {
+            "track": [
+              {
+                "type": "ZyaClip",
+                "gain": "0.4",
+                "pattern": "textmeback",
+                "rule": [
+                  { "attribute": "numSyllables", "attributeLessThan": "16", "pattern": "textmebackshort" },
+                  { "attribute": "numSyllables", "attributeLessThan": "6", "pattern": "textmebackmicro" }
+                ]
+              },
+              {
+                "type": "SynthVocal",
+                "backend": "placeholder",
+                "gain": "0.9",
+                "pattern": "TextMeBack/48",
+                "maxSyllables": 48
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "backing": { "style": "pop" },
+  "melody": {
+    "tempo": 128,
+    "gate": 0.85,
+    "notes": [
+      [64, 0.5], [69, 0.5], [69, 0.5], [71, 0.5], [72, 1], [71, 0.5], [69, 0.5],
+      [69, 1], [67, 0.5], [65, 0.5], [69, 2],
+      [62, 0.5], [65, 0.5], [69, 0.5], [72, 0.5], [74, 1], [72, 1],
+      [71, 1.5], [67, 0.5], [67, 1], [null, 1],
+      [64, 0.5], [69, 0.5], [72, 0.5], [76, 0.5], [74, 1], [72, 0.5], [71, 0.5],
+      [72, 1], [69, 0.5], [65, 0.5], [72, 2],
+      [74, 0.5], [72, 0.5], [69, 0.5], [65, 0.5], [69, 1], [72, 1],
+      [71, 1], [69, 0.5], [67, 0.5], [69, 1], [null, 1]
+    ]
+  }
+}

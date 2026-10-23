@@ -1,0 +1,152 @@
+{
+  "_id": "germananthem",
+  "type": "song",
+  "source": "public-domain",
+  "Song": {
+    "title": "Kaiserhymne",
+    "artist": "Joseph Haydn",
+    "color": "blue",
+    "mood": "wacky",
+    "section": [
+      {
+        "name": "Hook",
+        "harmony": [
+          {
+            "key": "C",
+            "chord": [
+              {
+                "chord": "C",
+                "duration": "2"
+              },
+              {
+                "chord": "G",
+                "duration": "2"
+              },
+              {
+                "chord": "C",
+                "duration": "2"
+              },
+              {
+                "chord": "G",
+                "duration": "2"
+              },
+              {
+                "chord": "F",
+                "duration": "2"
+              },
+              {
+                "chord": "C",
+                "duration": "2"
+              },
+              {
+                "chord": "G",
+                "duration": "2"
+              },
+              {
+                "chord": "C",
+                "duration": "2"
+              }
+            ]
+          }
+        ],
+        "orchestration": [
+          {
+            "track": [
+              {
+                "type": "ZyaClip",
+                "gain": "0.4",
+                "pattern": "germananthem"
+              },
+              {
+                "type": "SynthVocal",
+                "backend": "placeholder",
+                "gain": "0.9",
+                "pattern": "Kaiserhymne/48",
+                "maxSyllables": 48
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "backing": {
+    "style": "anthem"
+  },
+  "melody": {
+    "tempo": 96,
+    "meter": "4/4",
+    "pickup": 0,
+    "gate": 0.85,
+    "notes": [
+      [
+        60,
+        1.5
+      ],
+      [
+        62,
+        0.5
+      ],
+      [
+        64,
+        1
+      ],
+      [
+        62,
+        1
+      ],
+      [
+        65,
+        1
+      ],
+      [
+        64,
+        1
+      ],
+      [
+        62,
+        0.5
+      ],
+      [
+        59,
+        0.5
+      ],
+      [
+        60,
+        1
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        67,
+        1
+      ],
+      [
+        65,
+        1
+      ],
+      [
+        64,
+        1
+      ],
+      [
+        62,
+        1
+      ],
+      [
+        64,
+        0.5
+      ],
+      [
+        60,
+        0.5
+      ],
+      [
+        67,
+        2
+      ]
+    ]
+  }
+}

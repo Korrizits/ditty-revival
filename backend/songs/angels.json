@@ -1,0 +1,148 @@
+{
+  "_id": "angels",
+  "type": "song",
+  "source": "public-domain",
+  "Song": {
+    "title": "Angels We Have Heard On High",
+    "artist": "Traditional",
+    "color": "blue",
+    "mood": "christmas",
+    "section": [
+      {
+        "name": "Hook",
+        "harmony": [
+          {
+            "key": "F",
+            "chord": [
+              {
+                "chord": "F",
+                "duration": "2"
+              },
+              {
+                "chord": "C",
+                "duration": "2"
+              },
+              {
+                "chord": "F",
+                "duration": "2"
+              },
+              {
+                "chord": "C",
+                "duration": "1"
+              },
+              {
+                "chord": "F",
+                "duration": "1"
+              },
+              {
+                "chord": "F",
+                "duration": "2"
+              },
+              {
+                "chord": "C",
+                "duration": "2"
+              },
+              {
+                "chord": "F",
+                "duration": "1"
+              },
+              {
+                "chord": "C",
+                "duration": "1"
+              },
+              {
+                "chord": "F",
+                "duration": "2"
+              }
+            ]
+          }
+        ],
+        "orchestration": [
+          {
+            "track": [
+              {
+                "type": "ZyaClip",
+                "gain": "0.4",
+                "pattern": "angels"
+              },
+              {
+                "type": "SynthVocal",
+                "backend": "placeholder",
+                "gain": "0.9",
+                "pattern": "AngelsWeHaveHeardOnHigh/48",
+                "maxSyllables": 48
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "backing": {
+    "style": "chill"
+  },
+  "melody": {
+    "tempo": 100,
+    "meter": "4/4",
+    "pickup": 0,
+    "gate": 0.85,
+    "notes": [
+      [
+        69,
+        1
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        72,
+        1
+      ],
+      [
+        72,
+        1.5
+      ],
+      [
+        70,
+        0.5
+      ],
+      [
+        69,
+        2
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        67,
+        1
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        72,
+        1
+      ],
+      [
+        69,
+        1.5
+      ],
+      [
+        67,
+        0.5
+      ],
+      [
+        65,
+        2
+      ]
+    ]
+  }
+}

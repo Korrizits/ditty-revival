@@ -1,0 +1,236 @@
+{
+  "_id": "bingo",
+  "type": "song",
+  "source": "public-domain",
+  "Song": {
+    "title": "Bingo",
+    "artist": "Traditional",
+    "color": "blue",
+    "mood": "happy",
+    "section": [
+      {
+        "name": "Hook",
+        "harmony": [
+          {
+            "key": "G",
+            "chord": [
+              {
+                "chord": "G",
+                "duration": "4"
+              },
+              {
+                "chord": "C",
+                "duration": "2"
+              },
+              {
+                "chord": "G",
+                "duration": "2"
+              },
+              {
+                "chord": "G",
+                "duration": "4"
+              },
+              {
+                "chord": "D",
+                "duration": "4"
+              },
+              {
+                "chord": "G",
+                "duration": "4"
+              },
+              {
+                "chord": "C",
+                "duration": "4"
+              },
+              {
+                "chord": "D",
+                "duration": "4"
+              },
+              {
+                "chord": "G",
+                "duration": "2"
+              },
+              {
+                "chord": "D",
+                "duration": "2"
+              },
+              {
+                "chord": "D",
+                "duration": "4"
+              },
+              {
+                "chord": "G",
+                "duration": "4"
+              }
+            ]
+          }
+        ],
+        "orchestration": [
+          {
+            "track": [
+              {
+                "type": "ZyaClip",
+                "gain": "0.4",
+                "pattern": "bingo"
+              },
+              {
+                "type": "SynthVocal",
+                "backend": "placeholder",
+                "gain": "0.9",
+                "pattern": "Bingo/66",
+                "maxSyllables": 66
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "backing": {
+    "style": "pop"
+  },
+  "melody": {
+    "tempo": 120,
+    "meter": "4/4",
+    "pickup": 1,
+    "gate": 0.85,
+    "notes": [
+      [
+        62,
+        1
+      ],
+      [
+        67,
+        1
+      ],
+      [
+        67,
+        1
+      ],
+      [
+        62,
+        1
+      ],
+      [
+        62,
+        1
+      ],
+      [
+        64,
+        1
+      ],
+      [
+        64,
+        1
+      ],
+      [
+        62,
+        1
+      ],
+      [
+        62,
+        1
+      ],
+      [
+        67,
+        1
+      ],
+      [
+        67,
+        1
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        71,
+        2
+      ],
+      [
+        67,
+        1
+      ],
+      [
+        null,
+        1
+      ],
+      [
+        71,
+        1
+      ],
+      [
+        71,
+        1
+      ],
+      [
+        72,
+        2
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        71,
+        2
+      ],
+      [
+        67,
+        1
+      ],
+      [
+        67,
+        1
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        71,
+        2
+      ],
+      [
+        67,
+        1
+      ],
+      [
+        62,
+        1
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        67,
+        1
+      ],
+      [
+        66,
+        1
+      ],
+      [
+        67,
+        3
+      ]
+    ]
+  }
+}

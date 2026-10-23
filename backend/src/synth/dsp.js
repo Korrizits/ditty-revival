@@ -1,0 +1,133 @@
+// Small DSP toolkit for the backing-track synth.
+
+export function midiToHz(midi) {
+  return 440 * 2 ** ((midi - 69) / 12);
+}
+
+// Seeded white noise, so the same render always sounds the same.
+export function noise(seed = 1) {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s ^= s << 13;
+    s ^= s >>> 17;
+    s ^= s << 5;
+    return ((s >>> 0) / 4294967296) * 2 - 1;
+  };
+}
+
+// RBJ biquad filter. type: lowpass | highpass | bandpass | peaking | highshelf
+// (`gainDb` is used by peaking and highshelf).
+export function biquad(type, freq, q, sampleRate, gainDb = 0) {
+  const w = (2 * Math.PI * Math.min(freq, sampleRate * 0.45)) / sampleRate;
+  const cos = Math.cos(w);
+  const alpha = Math.sin(w) / (2 * q);
+  const A = 10 ** (gainDb / 40);
+  let b0, b1, b2;
+  let a0 = 1 + alpha;
+  let a1 = -2 * cos;
+  let a2 = 1 - alpha;
+  if (type === 'lowpass') [b0, b1, b2] = [(1 - cos) / 2, 1 - cos, (1 - cos) / 2];
+  else if (type === 'highpass') [b0, b1, b2] = [(1 + cos) / 2, -(1 + cos), (1 + cos) / 2];
+  else if (type === 'peaking') {
+    [b0, b1, b2] = [1 + alpha * A, -2 * cos, 1 - alpha * A];
+    [a0, a1, a2] = [1 + alpha / A, -2 * cos, 1 - alpha / A];
+  } else if (type === 'highshelf') {
+    const s = 2 * Math.sqrt(A) * alpha;
+    [b0, b1, b2] = [A * (A + 1 + (A - 1) * cos + s), -2 * A * (A - 1 + (A + 1) * cos), A * (A + 1 + (A - 1) * cos - s)];
+    [a0, a1, a2] = [A + 1 - (A - 1) * cos + s, 2 * (A - 1 - (A + 1) * cos), A + 1 - (A - 1) * cos - s];
+  } else [b0, b1, b2] = [alpha, 0, -alpha];
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  return (x) => {
+    const y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+    x2 = x1;
+    x1 = x;
+    y2 = y1;
+    y1 = y;
+    return y;
+  };
+}
+
+// Band-limited-ish sawtooth via PolyBLEP.
+export function saw(phase, dt) {
+  let v = 2 * phase - 1;
+  if (phase < dt) {
+    const t = phase / dt;
+    v -= t + t - t * t - 1;
+  } else if (phase > 1 - dt) {
+    const t = (phase - 1) / dt;
+    v -= t * t + t + t + 1;
+  }
+  return v;
+}
+
+// Adds `src` into `dst` starting at sample `at`, scaled by `gain`.
+export function mixInto(dst, src, at, gain = 1) {
+  const start = Math.max(0, at);
+  for (let i = start; i < dst.length && i - at < src.length; i++) dst[i] += src[i - at] * gain;
+}
+
+export function rms(buf, from = 0, to = buf.length) {
+  let s = 0;
+  for (let i = from; i < to; i++) s += buf[i] * buf[i];
+  return Math.sqrt(s / Math.max(1, to - from));
+}
+
+// Clean look-ahead peak limiter: no waveshaping (so no added distortion),
+// just gain that dips ahead of peaks and recovers smoothly.
+// The gain curve is the minimum required gain over +-lookahead, averaged over
+// the same span: that guarantees the gain is already at or below what each
+// peak needs (so nothing is ever clipped) while ramping smoothly into it,
+// then it recovers with an exponential release.
+export function limit(buf, sampleRate, { ceiling = 0.84, lookaheadMs = 5, releaseMs = 120 } = {}) {
+  const n = buf.length;
+  const look = Math.max(1, Math.round((lookaheadMs / 1000) * sampleRate));
+  const need = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.abs(buf[i]);
+    need[i] = a > ceiling ? ceiling / a : 1;
+  }
+  const gmin = slidingMin(need, look);
+  // Moving average over +-look (prefix sums).
+  const prefix = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) prefix[i + 1] = prefix[i] + gmin[i];
+  const rel = 1 - Math.exp(-1 / ((releaseMs / 1000) * sampleRate));
+  let g = 1;
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - look);
+    const b = Math.min(n, i + look + 1);
+    const smooth = (prefix[b] - prefix[a]) / (b - a);
+    // Attack follows the smoothed curve instantly; release recovers slowly.
+    g = smooth < g ? smooth : g + (smooth - g) * rel;
+    buf[i] *= Math.min(g, need[i]);
+  }
+  return buf;
+}
+
+// Minimum over a centered window of +-r samples (monotonic deque, O(n)).
+function slidingMin(x, r) {
+  const n = x.length;
+  const out = new Float32Array(n);
+  const dq = new Int32Array(n);
+  let head = 0;
+  let tail = 0;
+  let next = 0;
+  for (let i = 0; i < n; i++) {
+    const hiEdge = Math.min(n - 1, i + r);
+    while (next <= hiEdge) {
+      while (tail > head && x[dq[tail - 1]] >= x[next]) tail--;
+      dq[tail++] = next++;
+    }
+    while (dq[head] < i - r) head++;
+    out[i] = x[dq[head]];
+  }
+  return out;
+}
+
+// Saturation: tanh, scaled so full scale maps to full scale (which also
+// lifts quiet parts), then hard-limited to [-1, 1]. Adds harmonics, so it
+// is kept off the vocal and master buses.
+export function softClip(buf, drive = 1.2) {
+  const norm = Math.tanh(drive);
+  for (let i = 0; i < buf.length; i++) buf[i] = Math.max(-1, Math.min(1, Math.tanh(buf[i] * drive) / norm));
+  return buf;
+}

@@ -1,0 +1,208 @@
+{
+  "_id": "wewishyou",
+  "type": "song",
+  "source": "public-domain",
+  "Song": {
+    "title": "We Wish You a Merry Christmas",
+    "artist": "Traditional",
+    "color": "blue",
+    "mood": "christmas",
+    "section": [
+      {
+        "name": "Hook",
+        "harmony": [
+          {
+            "key": "G",
+            "chord": [
+              {
+                "chord": "G",
+                "duration": "3"
+              },
+              {
+                "chord": "C",
+                "duration": "3"
+              },
+              {
+                "chord": "A",
+                "duration": "3"
+              },
+              {
+                "chord": "D",
+                "duration": "3"
+              },
+              {
+                "chord": "B",
+                "duration": "3"
+              },
+              {
+                "chord": "Em",
+                "duration": "3"
+              },
+              {
+                "chord": "C",
+                "duration": "2"
+              },
+              {
+                "chord": "D",
+                "duration": "1"
+              },
+              {
+                "chord": "G",
+                "duration": "3"
+              }
+            ]
+          }
+        ],
+        "orchestration": [
+          {
+            "track": [
+              {
+                "type": "ZyaClip",
+                "gain": "0.4",
+                "pattern": "wewishyou"
+              },
+              {
+                "type": "SynthVocal",
+                "backend": "placeholder",
+                "gain": "0.9",
+                "pattern": "WeWishYouaMerryChristmas/60",
+                "maxSyllables": 60
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "backing": {
+    "style": "pop"
+  },
+  "melody": {
+    "tempo": 120,
+    "meter": "3/4",
+    "pickup": 1,
+    "gate": 0.85,
+    "notes": [
+      [
+        62,
+        1
+      ],
+      [
+        67,
+        1
+      ],
+      [
+        67,
+        0.5
+      ],
+      [
+        69,
+        0.5
+      ],
+      [
+        67,
+        0.5
+      ],
+      [
+        66,
+        0.5
+      ],
+      [
+        64,
+        1
+      ],
+      [
+        64,
+        1
+      ],
+      [
+        64,
+        1
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        69,
+        0.5
+      ],
+      [
+        71,
+        0.5
+      ],
+      [
+        69,
+        0.5
+      ],
+      [
+        67,
+        0.5
+      ],
+      [
+        66,
+        1
+      ],
+      [
+        62,
+        1
+      ],
+      [
+        62,
+        1
+      ],
+      [
+        71,
+        1
+      ],
+      [
+        71,
+        0.5
+      ],
+      [
+        72,
+        0.5
+      ],
+      [
+        71,
+        0.5
+      ],
+      [
+        69,
+        0.5
+      ],
+      [
+        67,
+        1
+      ],
+      [
+        64,
+        1
+      ],
+      [
+        62,
+        0.5
+      ],
+      [
+        62,
+        0.5
+      ],
+      [
+        64,
+        1
+      ],
+      [
+        69,
+        1
+      ],
+      [
+        66,
+        1
+      ],
+      [
+        67,
+        2
+      ]
+    ]
+  }
+}

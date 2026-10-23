@@ -1,0 +1,61 @@
+{
+  "_id": "twinkle",
+  "type": "song",
+  "Song": {
+    "title": "Twinkle Twinkle Little Star",
+    "artist": "Traditional",
+    "color": "blue",
+    "mood": "happy",
+    "giphySearch": "stars",
+    "section": [
+      {
+        "name": "Verse",
+        "harmony": [
+          {
+            "key": "C",
+            "mode": "major",
+            "chord": [
+              { "chord": "C", "duration": "4" },
+              { "chord": "F", "duration": "2" },
+              { "chord": "C", "duration": "2" },
+              { "chord": "F", "duration": "2" },
+              { "chord": "C", "duration": "2" },
+              { "chord": "G", "duration": "2" },
+              { "chord": "C", "duration": "2" }
+            ]
+          }
+        ],
+        "orchestration": [
+          {
+            "track": [
+              {
+                "type": "ZyaClip",
+                "gain": "0.35",
+                "pattern": "twinkle",
+                "rule": [
+                  { "attribute": "numSyllables", "attributeLessThan": "10", "pattern": "twinkleshort" },
+                  { "attribute": "numSyllables", "attributeLessThan": "5", "pattern": "twinklemicro" }
+                ]
+              },
+              {
+                "type": "SynthVocal",
+                "backend": "placeholder",
+                "gain": "0.9",
+                "pattern": "Twinkle/28",
+                "maxSyllables": 28
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "backing": { "style": "chill" },
+  "melody": {
+    "tempo": 100,
+    "notes": [
+      [60, 1], [60, 1], [67, 1], [67, 1], [69, 1], [69, 1], [67, 2],
+      [65, 1], [65, 1], [64, 1], [64, 1], [62, 1], [62, 1], [60, 2]
+    ]
+  }
+}

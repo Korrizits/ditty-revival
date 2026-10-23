@@ -1,0 +1,152 @@
+{
+  "_id": "witchessabbath",
+  "type": "song",
+  "source": "public-domain",
+  "Song": {
+    "title": "Witches' Sabbath (Dies Irae)",
+    "artist": "Hector Berlioz",
+    "color": "blue",
+    "mood": "halloween",
+    "section": [
+      {
+        "name": "Hook",
+        "harmony": [
+          {
+            "key": "Dm",
+            "chord": [
+              {
+                "chord": "Dm",
+                "duration": "4"
+              },
+              {
+                "chord": "Dm",
+                "duration": "4"
+              },
+              {
+                "chord": "Dm",
+                "duration": "4"
+              },
+              {
+                "chord": "Gm",
+                "duration": "4"
+              },
+              {
+                "chord": "Dm",
+                "duration": "4"
+              },
+              {
+                "chord": "Dm",
+                "duration": "4"
+              }
+            ]
+          }
+        ],
+        "orchestration": [
+          {
+            "track": [
+              {
+                "type": "ZyaClip",
+                "gain": "0.4",
+                "pattern": "witchessabbath"
+              },
+              {
+                "type": "SynthVocal",
+                "backend": "placeholder",
+                "gain": "0.9",
+                "pattern": "WitchesSabbathDiesIrae/48",
+                "maxSyllables": 48
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "backing": {
+    "style": "anthem"
+  },
+  "melody": {
+    "tempo": 84,
+    "meter": "4/4",
+    "pickup": 0,
+    "gate": 0.85,
+    "notes": [
+      [
+        65,
+        1
+      ],
+      [
+        64,
+        1
+      ],
+      [
+        65,
+        1
+      ],
+      [
+        62,
+        1
+      ],
+      [
+        64,
+        1
+      ],
+      [
+        60,
+        1
+      ],
+      [
+        62,
+        2
+      ],
+      [
+        65,
+        1
+      ],
+      [
+        65,
+        1
+      ],
+      [
+        67,
+        1
+      ],
+      [
+        65,
+        1
+      ],
+      [
+        64,
+        1
+      ],
+      [
+        62,
+        1
+      ],
+      [
+        60,
+        1
+      ],
+      [
+        64,
+        1
+      ],
+      [
+        65,
+        1
+      ],
+      [
+        64,
+        1
+      ],
+      [
+        62,
+        2
+      ],
+      [
+        null,
+        4
+      ]
+    ]
+  }
+}

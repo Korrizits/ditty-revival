@@ -1,0 +1,131 @@
+// Shared by the singers: sung units (syllables with their held notes),
+// phrases (units with no rest between them) and the pitch line with its
+// glides, scoops and vibrato.
+
+// Notes closer than this are sung legato; a longer gap is a rest, which
+// ends the phrase.
+export const LEGATO_GAP_SEC = 0.3;
+
+// Groups assigned notes into sung units: one per syllable group, with any
+// held notes attached and the consonants it ends on.
+export function buildUnits(assigned) {
+  const units = [];
+  for (let i = 0; i < assigned.length; i++) {
+    const { note, syllables } = assigned[i];
+    if (!syllables.length) continue;
+    const segments = [{ startSec: note.startSec, endSec: note.startSec + note.durationSec, midi: note.midi }];
+    // A held syllable's coda waits for its last note.
+    let coda = syllables.at(-1).coda;
+    while (assigned[i + 1]?.hold) {
+      const { note: h, hold } = assigned[++i];
+      segments.push({ startSec: h.startSec, endSec: h.startSec + h.durationSec, midi: h.midi });
+      if (hold.coda.length) coda = hold.coda;
+    }
+    units.push({ wordIndex: note.wordIndex, syllables, coda, segments, startSec: segments[0].startSec, endSec: segments.at(-1).endSec });
+  }
+  return units;
+}
+
+export function splitPhrases(units) {
+  const phrases = [];
+  units.forEach((u, i) => {
+    if (i === 0 || u.startSec - units[i - 1].endSec >= LEGATO_GAP_SEC) phrases.push([]);
+    phrases.at(-1).push(u);
+  });
+  return phrases;
+}
+
+// How the voice moves between and within notes. SINGING_STYLE picks one.
+export const PITCH_STYLES = {
+  // 'natural' (default), fitted to an original Ditty render
+  // (REFERENCE_ANALYSIS.md section 7): notes sit flat on pitch, joined by
+  // 60-140 ms S-curve glides with a slight overshoot; each phrase scoops up
+  // into its first note; notes of half a second or more get a vibrato that
+  // starts ~0.4 s in, at ~6 Hz and about a semitone peak to peak, widening as
+  // it goes, with a matching swell in level.
+  natural: {
+    glideSec: 0.07, glidePerSemi: 0.01, maxGlideSec: 0.14, overshoot: 0.1,
+    scoopSemis: 1.5, scoopSec: 0.13,
+    vibratoDepth: 0.52, vibratoGrow: 0.2, vibratoHz: 5.9, vibratoDelay: 0.4, vibratoRamp: 0.25, minVibratoNote: 0.5, vibratoAm: 0.08,
+    accent: 0.15, legatoDip: 0,
+  },
+  // 'hardtune': the flat, stepped auto-tune and clipped notes of Ditty's
+  // faster songs.
+  hardtune: {
+    glideSec: 0.02, glidePerSemi: 0, maxGlideSec: 0.02, overshoot: 0,
+    scoopSemis: 0, scoopSec: 0,
+    vibratoDepth: 0, vibratoGrow: 0, vibratoHz: 0, vibratoDelay: 0, vibratoRamp: 1, minVibratoNote: Infinity, vibratoAm: 0,
+    accent: 0.3, legatoDip: 0.4,
+  },
+};
+
+const smoothstep = (p) => p * p * (3 - 2 * p);
+
+// One pitch line for the whole vocal, so syllables hand over without jumps.
+// `notes` are the sung notes in time order ({ startSec, endSec, midi }, held
+// notes included); a note joins the one before unless a rest of
+// LEGATO_GAP_SEC or more separates them. Returns pitchAt(t) in fractional
+// MIDI and vibratoAt(t), the vibrato's current swing (-1..1).
+export function pitchContour(notes, style = 'natural', seed = 0) {
+  const S = PITCH_STYLES[style] ?? PITCH_STYLES.natural;
+  const N = notes.map((n, i) => {
+    const prev = notes[i - 1];
+    const next = notes[i + 1];
+    const joined = prev != null && n.startSec - prev.endSec < LEGATO_GAP_SEC;
+    const sungEnd = next && next.startSec - n.endSec < LEGATO_GAP_SEC ? next.startSec : n.endSec;
+    const glide = joined
+      ? Math.min(S.maxGlideSec, S.glideSec + S.glidePerSemi * Math.abs(n.midi - prev.midi), 0.5 * (n.startSec - prev.startSec), 0.5 * (sungEnd - n.startSec))
+      : 0;
+    return { start: n.startSec, sungEnd, midi: n.midi, from: joined ? prev.midi : null, glide, rate: S.vibratoHz * (1 + 0.04 * Math.sin(seed + i * 2.3)) };
+  });
+  // Each note's pitch takes over halfway into the glide that leads to it.
+  const noteAt = (t) => {
+    let lo = 0;
+    let hi = N.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (N[mid].start - N[mid].glide / 2 <= t) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  };
+  // Vibrato swing and growth for note k at time t (0 outside the vibrato).
+  const vibrato = (k, t) => {
+    const n = N[k];
+    const len = n.sungEnd - n.start;
+    if (len < S.minVibratoNote) return { swing: 0, grow: 1 };
+    const into = t - n.start - Math.min(S.vibratoDelay, 0.45 * len);
+    if (into <= 0) return { swing: 0, grow: 1 };
+    // Settle before the glide into the next note.
+    const next = N[k + 1];
+    const stop = n.sungEnd - (next?.from != null ? next.glide / 2 : 0) - 0.03;
+    const fade = Math.max(0, Math.min(1, into / S.vibratoRamp, (stop - t) / 0.06));
+    return { swing: fade * Math.sin(2 * Math.PI * n.rate * into), grow: 1 + S.vibratoGrow * Math.min(1, into / 0.6) };
+  };
+  return {
+    pitchAt(t) {
+      if (!N.length) return 60;
+      const k = noteAt(t);
+      const n = N[k];
+      let m = n.midi;
+      if (n.from != null) {
+        const p = (t - (n.start - n.glide / 2)) / n.glide;
+        if (p < 1) {
+          m = n.from + (n.midi - n.from) * smoothstep(Math.max(0, p));
+        } else if (S.overshoot) {
+          // Lands a touch past the note and settles back.
+          const u = (t - n.start - n.glide / 2) / 0.04;
+          m += Math.max(-0.3, Math.min(0.3, (n.midi - n.from) * S.overshoot)) * u * Math.exp(1 - u);
+        }
+      } else if (S.scoopSemis) {
+        const len = n.sungEnd - n.start;
+        const p = Math.max(0, t - n.start) / Math.min(S.scoopSec, 0.4 * len);
+        if (p < 1) m -= S.scoopSemis * Math.min(1, len / 0.3) * (1 - p) ** 2;
+      }
+      const v = vibrato(k, t);
+      return m + S.vibratoDepth * v.grow * v.swing;
+    },
+    vibratoAt: (t) => (N.length ? vibrato(noteAt(t), t).swing : 0),
+  };
+}
+
