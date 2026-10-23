@@ -55,3 +55,17 @@ Every song is public domain or an original. The original catalog's licensed pop 
 - **Fallback voice:** Piper's ljspeech-medium voice, trained on the public-domain LJ Speech dataset.
 - **Pronunciations:** CMUdict, with its license in `backend/singers/diffsinger/data/LICENSE-cmudict`.
 - **Fonts:** open fonts under the SIL Open Font License and Apache 2.0. Their licenses are in `backend/assets/fonts/`.
+
+## License
+
+The project's own code and docs are under the [MIT license](LICENSE). Third-party files keep their own licenses:
+
+| Files | License |
+|---|---|
+| `backend/instruments/generaluser-gs/` | GeneralUser GS's license, in `LICENSE.txt` there |
+| `backend/assets/fonts/` | SIL Open Font License or Apache 2.0, per font, next to each font |
+| `backend/singers/diffsinger/data/cmudict.dict` | the CMUdict license, in `LICENSE-cmudict` |
+| `samples/` | the singing is the Milk - English - voicebank, so its terms apply: credit the voice, and get the author's approval for commercial use |
+| the voices you download (Milk - English -, Piper) | their own terms; see `backend/singers/utau/README.md` |
+
+"Ditty" is a trademark of its owner. The MIT license doesn't grant any rights to it.
