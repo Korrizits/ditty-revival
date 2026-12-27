@@ -1,5 +1,7 @@
 # Ditty Revival
 
+> **Project guide.** Start with [Quick start](#quick-start) for the repository workflow. Check [Credits](#credits) and [License](#license) before reusing any materials.
+
 A revival of Zya's Ditty (ditty.it), the app that turned a typed message into a short sung video. The original's servers are gone, so this rebuilds it from scratch:
 
 - **`backend/`:** a clean-room Node server for the API the original Android client used (`song/timing`, `song/play`), plus `song/video.mp4`, which renders the finished square lyric video. It fits the message to a melody, sings it with a real recorded singer (an UTAU voicebank) and mixes it over a band of sampled real instruments.
