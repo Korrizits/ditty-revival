@@ -1,8 +1,16 @@
 # Ditty Revival
 
-Type a message. Let a singer perform it to a tune. Add a reaction, a picture or a clip and save a square lyric video.
+Turn a text message into a short, sung lyric video. Pick a tune, try a singer, then add a reaction, photo or clip. Save the result as an MP4 or keep the music as a WAV.
 
-This is an independent, local web revival of Zya's Ditty. The browser handles the editor and saved library. A Node server on the same computer sings, plays the backing and produces the MP4. Both **Ditty 2.9** and the repository's earlier **Android revival** layout are available in **My Profile → Settings**. Android Studio and an emulator are no longer needed.
+<p align="center">
+  <img src="docs/screens/home.png" width="31%" alt="Ditty Home with the featured singing cat">
+  <img src="docs/screens/songs.png" width="31%" alt="Song picker with individual cover art and preview buttons">
+  <img src="docs/screens/enhance.png" width="31%" alt="Enhance preview with animated lyrics and Text 2 GIF">
+</p>
+
+[Watch the example](web/featured.mp4) · [Browse the song guide](SONGS.md) · [Meet the singers](backend/singers/diffsinger/README.md) · [See the original references](REFERENCE_ANALYSIS.md)
+
+This independent revival of Zya’s Ditty runs on your computer. A local Node server sings the words, plays the backing and makes the video. Your browser holds the editor and saved library. You can switch between **Ditty 2.9** and the repository’s **Android revival** layout in **My Profile → Settings**.
 
 ## Run it
 
@@ -12,7 +20,7 @@ Two neural singers perform the 19 built-in presets. **Nishiren DS v2.1 (Nishiren
 
 Setup downloads about 806 MB of models and related files from their creators. No singer software is required outside the Node app. After setup you can work offline. First renders may take tens of seconds, depending on your computer.
 
-From the repository root run
+Run these commands from the repository root.
 
 ```sh
 npm run setup
@@ -30,13 +38,15 @@ npm start
 
 ## Make a ditty
 
-1. Press **+**. Write up to 140 characters. For a first take, try *My cat just stole my PIZZA!* Capitalizing a word gives it extra emphasis.
+1. Press **+** or the center music note in the Android layout. Write up to 140 characters. For a first take, try *My cat just stole my PIZZA!* Capitalizing a word gives it extra emphasis.
 2. Tap the cover to listen. Tap the song title to choose a tune. Open the microphone button to audition different singers with your own words. Tap **Auto** to try Natural, Hard tune or Rap. In either list, the play button previews a take and the name selects it.
 3. Choose **Next**. Enhance shows a live, seekable preview. **Text 2 GIF** matches reactions to words. **Library** lets you crop, zoom or trim a file. **Record** captures silent video with lyric cues. **WAV** saves the sung track on its own.
 4. Follow the arrow to **Filter + Share**. Pick a color treatment and download the MP4, use your browser's share sheet, post to Home, or save privately. If file sharing is unavailable, Share downloads the video.
 5. Open a saved video. **Sing again** restores the words, song, voice, delivery, filter and built-in artwork. Personal photos and camera clips stay in the finished movie. Reselect those files to reuse them. **Use song** starts with a blank message and background. The three dots change captions and privacy. Download favorites before clearing site data.
 
 [Discover](http://localhost:8080/#discover) searches songs, artists and local tags. Open **Ditty archive** for the original catalog. **My Songs** accepts a local MIDI, a solo recording or a melody you hum. A separate backing is optional. See the [song guide](SONGS.md) for formats, timing and historical editions.
+
+In the Android layout, Home starts with **Make a Ditty** and song covers show their titles on colored backgrounds. Tap the message field to reveal the singer controls. The **Show featured ditty on Home** switch overrides either layout’s default.
 
 ## What you get
 
