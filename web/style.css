@@ -277,6 +277,7 @@ dialog::backdrop{background:#150a23aa}
 .audition.playing .play,.audition:hover .play{background:var(--pink)}
 .singers .audition.playing .icon,.singers .audition:hover .icon{color:white}
 .audition .spin{color:var(--pink)}
+#shell small.renderPhase{color:#bf2148;font-weight:700}
 @media(max-width:355px){.counter .voice{font-size:12px;gap:3px}.counter .voice .icon{width:15px}.counter{gap:10px}}
 .replies{max-height:38vh;overflow:auto}
 .sheet form{display:flex;gap:12px;padding:12px 0}

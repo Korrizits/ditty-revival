@@ -224,6 +224,45 @@ test('try different singers on the same message, close and keep the selected voi
   assert(await page.locator('.counter').evaluate(el => el.scrollWidth <= el.clientWidth));
 });
 
+test('slow auditions show progress in the selected row and restore its hint on cancellation', async t => {
+  const {page,click,action} = await open(t,url,320,640);
+  await click('new');
+  if (!await action('singers').count()) return t.skip('Custom singer configured');
+  let finish;
+  const slow = new Promise(resolve=>{ finish=resolve; });
+  t.after(finish);
+  await page.route('**/song/play.wav?*',async route=>{
+    await slow;
+    await route.abort('aborted');
+  });
+  const polls = [];
+  await page.route('**/song/progress/*',async route=>{
+    polls.push(new URL(route.request().url()));
+    await route.fulfill({json:{phase:'singing'}});
+  });
+  const words = 'Which one of us can sing?';
+  await page.fill('#message',words);
+  await click('singers');
+  const initial = await action('singer:pop').innerText();
+  const plan = page.waitForResponse(r=>r.url().includes('/song/timing?'));
+  await click('audition:pop');
+  const response = await plan;
+  assert.equal(new URL(response.url()).searchParams.get('text'),words);
+  const id = (await response.json()).id;
+  await page.waitForSelector('[data-do="singer:pop"] [role="status"]');
+  assert.equal(await page.locator('.singers [role="status"]').innerText(),'Singing…');
+  assert.ok(polls.length && polls.every(p=>p.pathname==='/song/progress/'+id && !p.search));
+  await click('audition:pop');
+  assert.equal(await action('singer:pop').innerText(),initial);
+  assert.equal(await page.locator('.renderPhase').count(),0);
+  await click('close');
+  await click('play');
+  await page.waitForSelector('.songBar .renderPhase');
+  await page.fill('#message',words+' Me!');
+  assert.equal(await page.locator('.renderPhase').count(),0);
+  finish();
+});
+
 test('Android revival layout, song search, editor, vocals, GIF, save and private post', async t => {
   const { page, click, action } = await open(t);
   await click('profile');

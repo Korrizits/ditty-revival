@@ -100,19 +100,28 @@ export async function backgroundClip(file, signal, crop, pixels = 960) {
   return response.blob();
 }
 
-// Only the timing plan's opaque ID is sent while the audio is pending.
-export function renderStatus(canvas,signal,show) {
-  if (!canvas) return ()=>{};
+// The stage already has a timing ID. For an audio-only preview, resolve
+// it once, and only if the recording is still pending after half a second.
+// Subsequent polls use the ID alone.
+export function renderStatus(canvas,signal,show,draft) {
+  if (!canvas && !draft) return ()=>{};
   const labels = {
     queued:'Waiting for the singer…', preparing:'Getting ready…',
     timing:'Fitting words to notes…', expression:'Shaping the vocals…',
     singing:'Singing…', vocal:'Finishing the vocals…',
     band:'Adding the music…', mix:'Mixing…', ready:'Loading audio…',
   };
-  let done = false, previous;
+  let done = false, previous, id;
   async function refresh() {
     if (done || signal.aborted) return;
-    const id = canvas.dataset.render;
+    if (canvas) id = canvas.dataset.render;
+    else if (draft) {
+      const params = query(draft);
+      draft = null;
+      try { id = (await (await api('/song/timing?'+params,{signal})).json()).id; }
+      catch { /* Do not retry a failed timing request on each poll. */ }
+    }
+    if (done || signal.aborted) return;
     let phase;
     if (id) {
       try { phase = (await (await api('/song/progress/'+id,{signal})).json()).phase; }
@@ -131,17 +140,29 @@ export function renderStatus(canvas,signal,show) {
   };
 }
 
-function followRender(button,signal) {
+function followRender(button,signal,draft) {
   const player = button.closest('.stage') || button.closest('.take button');
-  if (!player) return ()=>{};
-  const status = document.createElement('span');
-  status.className = 'singingStatus';
+  const hint = button.closest('.row,.songBar')?.querySelector('.pick small,.change>small:last-child');
+  if (!player && !hint) return ()=>{};
+  const status = document.createElement(hint ? 'small' : 'span');
+  status.className = hint ? 'renderPhase' : 'singingStatus';
   status.setAttribute('role','status');
-  const stop = renderStatus(player.querySelector('canvas'), signal, label=>{
+  const stop = renderStatus(player?.querySelector('canvas'), signal, label=>{
     status.textContent = label;
-    if (!status.parentElement) player.append(status);
-  });
-  return () => { stop(); status.remove(); };
+    if (status.parentElement) return;
+    if (hint) hint.replaceWith(status);
+    else player.append(status);
+  }, draft);
+  const finish = () => {
+    stop();
+    if (hint) status.replaceWith(hint);
+    else status.remove();
+    signal.removeEventListener('abort',finish);
+  };
+  // Restore the row immediately so the next audition has its own hint,
+  // even if the cancelled request has not settled yet.
+  signal.addEventListener('abort',finish,{once:true});
+  return finish;
 }
 
 // A screen owns one transport. Selecting another cover, editing the message
@@ -197,7 +218,7 @@ export function playback(audio, signal, paint, report) {
     wantsPlay = autoplay;
     const controller = pending = new AbortController();
     if (autoplay) update('loading');
-    const finishProgress = followRender(target,controller.signal);
+    const finishProgress = followRender(target,controller.signal,draft);
     try {
       const response = await songApi('/song/play.wav',draft,{signal:controller.signal});
       const clip = await response.blob();
