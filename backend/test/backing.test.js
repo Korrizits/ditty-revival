@@ -2,17 +2,29 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { STYLES, backingTrack } from '../src/synth/backing.js';
-import { biquad, limit, rms } from '../src/synth/dsp.js';
+import { biquad, cascade, limit, rms } from '../src/synth/dsp.js';
 import { decodeWav } from '../src/audio.js';
 import { loadSongs } from '../src/songs.js';
 import { planRender } from '../src/timing.js';
 import { SAMPLE_RATE, renderWav } from '../src/render.js';
+import { measure, master } from '../src/master.js';
 
 const SR = 22050;
 const chords = [
   { chord: 'Am', startTime: 0, endTime: 2 },
   { chord: 'F', startTime: 2, endTime: 4 },
 ];
+
+test('block filtering gives the same samples and final state as the streaming filters', () => {
+  const input = Float32Array.from({length:9110},(_,i) => Math.sin(i*.21)*.3);
+  const filters = () => [biquad('peaking',1100,.82,SR,-4),biquad('highshelf',4100,.71,SR,4)];
+  const [first,second] = filters(), stages = filters();
+  const stream = x => second(first(x));
+  const reference = input.map(stream);
+  const fast = cascade(input,stages);
+  assert.deepEqual(fast,reference);
+  assert.equal(stages[1](stages[0](.1)),stream(.1));
+});
 
 // Energy in a band, via a band-pass filter.
 function bandRms(buf, freq) {
@@ -84,10 +96,32 @@ test('kick sidechain pumps the music on the beat', () => {
   assert.ok(justAfter > 0.01);
 });
 
+test('the loudness meter weights low and high tones and gates a silent ending', () => {
+  const lufs = (x,rate) => 10*Math.log10(measure(x,rate).power) - .691;
+  for (const rate of [44100,48000]) {
+    const tone = hz => Float32Array.from({length:rate*2},(_,i) => .1*Math.sin(2*Math.PI*hz*i/rate));
+    // Independent FFmpeg ebur128 readings for 0.1-peak, single-channel tones.
+    for (const [hz,target] of [[100,-24.8],[1000,-23],[6000,-19.7]]) {
+      const level = lufs(tone(hz),rate);
+      assert.ok(Math.abs(level-target)<.08, rate+' Hz, '+hz+' Hz tone measured '+level+' LUFS');
+    }
+    const padded = new Float32Array(rate*6);
+    padded.set(tone(1000));
+    assert.ok(Math.abs(lufs(padded,rate)+23) < .5);
+    const silence = new Float32Array(rate);
+    assert.equal(measure(silence,rate).power,0);
+    assert.ok(master(silence,rate).every(s=>s===0));
+  }
+});
+
 test('full render hits the reference loudness range', async () => {
   const songs = loadSongs(join(import.meta.dirname, '..', 'songs'));
   const plan = planRender(songs.get('textmeback'), 'pizza pasta I love you', '');
-  const { samples, sampleRate } = decodeWav(await renderWav(plan));
+  const cache = new Map();
+  const wav = await renderWav(plan,cache);
+  assert.equal(cache.size,1);
+  assert.ok(wav.equals(await renderWav(plan,cache)),'sidechain and outro gain do not accumulate between auditions');
+  const { samples, sampleRate } = decodeWav(wav);
   assert.equal(sampleRate, SAMPLE_RATE);
   const sung = rms(samples, 0, Math.round(plan.score.durationSec * sampleRate));
   const outro = rms(samples, Math.round((plan.score.durationSec + 0.3) * sampleRate), Math.round((plan.totalSec - 0.6) * sampleRate));

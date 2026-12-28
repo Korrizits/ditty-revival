@@ -1,21 +1,18 @@
-import { sing, singerName } from './synth/index.js';
+import { Worker } from 'node:worker_threads';
+import { recordingTags, sing, singerName } from './synth/index.js';
 import { backingTrack, styleFor } from './synth/backing.js';
 import { BAND_STYLES, bandTrack } from './synth/band.js';
 import { soundfontAvailable } from './synth/soundfont.js';
 import { vocalChain } from './synth/vocalfx.js';
-import { limit, rms } from './synth/dsp.js';
+import { master } from './master.js';
+import { rms } from './synth/dsp.js';
 import { encodeWav, mix } from './audio.js';
 import { toTiming } from './timing.js';
+import { importedBacking } from './import/backing.js';
 
-// 44.1 kHz like the reference clips (and DiffSinger vocoders, so no resampling).
+// 44.1 kHz like the reference clips.
 export const SAMPLE_RATE = Number(process.env.SAMPLE_RATE ?? 44100);
 
-// Master loudness: the references measure about -14.4 LUFS with very little
-// dynamic range (LRA ~2), i.e. a loud, squashed pop master.
-const MASTER_RMS = 0.21;
-// -2.9 dBFS sample peak: inter-sample peaks ride ~1.7 dB above it, so the
-// true peak stays under -1 dBFS and the AAC encode doesn't clip.
-const MASTER_PEAK = 0.72;
 // The music keeps going full-on under the end card, so lift the backing when
 // the vocal stops instead of letting the outro drop in level.
 const OUTRO_LIFT = 10 ** (4 / 20);
@@ -30,12 +27,35 @@ const BACKING_RATIO = 1.6;
 // The backing dips this much while the voice sings, so words aren't masked.
 const VOCAL_DUCK = 10 ** (-3 / 20);
 
+// A worker updates the first shared integer between expensive steps.
+// The second belongs to the request queue, which can retire a superseded
+// audition without destroying the worker and all its loaded models.
+const phases = ['queued','preparing','timing','expression','singing','vocal','band','mix'];
+export function monitorRender(state) {
+  return phase => {
+    if (Atomics.load(state,1)) throw new Error('Preview superseded');
+    Atomics.store(state,0,phases.indexOf(phase));
+  };
+}
+
 // Sings the plan's score over the song's backing track and returns WAV bytes.
-export async function renderWav(plan) {
-  // A recorded singer needs less EQ than a TTS voice (vocalfx.js).
-  const vocal = vocalChain(await sing(plan.score, SAMPLE_RATE), SAMPLE_RATE, { tone: singerName() === 'utau' ? 'singer' : 'tts' });
+export async function renderWav(plan, accompaniment, progress = ()=>{}) {
+  const engine = singerName(plan.score.voice);
+  progress('preparing');
+  const raw = await sing(plan.score, SAMPLE_RATE, progress);
+  progress('band');
+  const vocal = vocalChain(raw, SAMPLE_RATE, {
+    tone: engine==='diffsinger' ? 'neural' : engine==='utau' ? 'singer' : 'tts', voice: plan.score.voice,
+  });
   const timing = toTiming(plan);
+  const tags = recordingTags(timing.title,plan.score.voice);
   const song = plan.song;
+  if (song.backing?.acappella) {
+    const length = Math.round(plan.totalSec * SAMPLE_RATE);
+    const solo = new Float32Array(length);
+    solo.set(vocal.subarray(0, length));
+    return encodeWav(master(solo, SAMPLE_RATE), SAMPLE_RATE, tags);
+  }
   const options = {
     tempo: plan.score.tempo,
     style: styleFor(song.melody.meter, song.backing?.style ?? STYLE_BY_MOOD[song.Song.mood] ?? 'pop'),
@@ -44,14 +64,39 @@ export async function renderWav(plan) {
   };
   // Band styles play real sampled instruments when the bank is installed,
   // and fall back to the synthesized backing otherwise.
-  const backing = options.style in BAND_STYLES && soundfontAvailable()
-    ? bandTrack(timing.chords, plan.totalSec, SAMPLE_RATE, { ...options, downbeat: plan.score.downbeatSec, mood: song.Song.mood })
-    : backingTrack(timing.chords, plan.totalSec, SAMPLE_RATE, options);
+  let backing;
+  if (song.source === 'local') {
+    backing = importedBacking(song,plan.totalSec,SAMPLE_RATE);
+    const fade = Math.round(.15 * SAMPLE_RATE);
+    for (let i = 0; i < fade && i < backing.length; i++) backing[backing.length-1-i] *= i/fade;
+  } else {
+    // Singer auditions often change only the voice. Include the duration
+    // and key because a different delivery can move either. Work on a
+    // private copy so the vocal sidechain never changes the next audition.
+    const key = [plan.id.slice(0,16), plan.totalSec, options.style,
+      (plan.score.transpose % 12 + 12) % 12].join('/');
+    if (accompaniment?.has(key)) {
+      backing = accompaniment.get(key).slice();
+    } else {
+      backing = options.style in BAND_STYLES && soundfontAvailable()
+        ? bandTrack(timing.chords, plan.totalSec, SAMPLE_RATE, {
+            ...options, downbeat: plan.score.downbeatSec, mood: song.Song.mood,
+            line:song.melody, transpose:plan.score.transpose,
+          })
+        : backingTrack(timing.chords, plan.totalSec, SAMPLE_RATE, options);
+      if (accompaniment) {
+        accompaniment.set(key,backing.slice());
+        if (accompaniment.size > 3) accompaniment.delete(accompaniment.keys().next().value);
+      }
+    }
+  }
 
+  progress('mix');
   // Level-match by RMS over the sung part rather than by raw gain.
   const sungEnd = Math.min(vocal.length, Math.round(plan.score.durationSec * SAMPLE_RATE));
   const vocalGain = VOCAL_RMS / Math.max(1e-6, rms(vocal, 0, sungEnd));
-  const backingGain = (VOCAL_RMS * BACKING_RATIO * (plan.gains.backing / plan.gains.vocal)) / Math.max(1e-6, rms(backing, 0, sungEnd));
+  const level = Math.max(1e-6, rms(backing,0,sungEnd), rms(backing)*.5);
+  const backingGain = (VOCAL_RMS * BACKING_RATIO * (plan.gains.backing / plan.gains.vocal)) / level;
 
   duckUnder(backing, vocal, SAMPLE_RATE);
 
@@ -66,7 +111,7 @@ export async function renderWav(plan) {
     ],
     length,
   );
-  return encodeWav(master(mixed, sungEnd), SAMPLE_RATE);
+  return encodeWav(master(mixed.subarray(0, Math.round(plan.totalSec*SAMPLE_RATE)), SAMPLE_RATE), SAMPLE_RATE, tags);
 }
 
 // Lowers `backing` by up to VOCAL_DUCK while `vocal` is sounding (fast in,
@@ -86,34 +131,125 @@ export function duckUnder(backing, vocal, sr) {
   return backing;
 }
 
-// Gain up to the target loudness, then cap the peaks cleanly.
-function master(buf, sungEnd) {
-  const gain = MASTER_RMS / Math.max(1e-6, rms(buf, 0, sungEnd || buf.length));
-  for (let i = 0; i < buf.length; i++) buf[i] *= gain;
-  // A clean limiter instead of saturation: the old tanh stage measured 13.5%
-  // harmonic distortion at full level, which is what made the mix gritty.
-  return limit(buf, SAMPLE_RATE, { ceiling: MASTER_PEAK, lookaheadMs: 5, releaseMs: 150 });
-}
-
-// Small in-memory cache so song/play/{id}.{ext} can replay a recent render,
-// like the original's replay-by-id route.
+// Reuse the audio heard during preview for export. The in-flight map also
+// covers a user who advances to the next screen before preview completes.
 export class RenderCache {
-  constructor(limit = 100) {
+  constructor(limit = 24) {
     this.limit = limit;
     this.wavs = new Map();
+    this.pending = new Map();
+    this.queue = Promise.resolve();
   }
 
-  async get(plan) {
-    let wav = this.wavs.get(plan.id);
-    if (!wav) {
-      wav = await renderWav(plan);
-      this.wavs.set(plan.id, wav);
-      if (this.wavs.size > this.limit) this.wavs.delete(this.wavs.keys().next().value);
+  async get(plan, signal) {
+    signal?.throwIfAborted();
+    if (this.closed) throw new Error('Renderer is closed');
+    const id = plan.id;
+    if (this.wavs.has(id)) return this.byId(id);
+    let task = this.pending.get(id);
+    if (!task) {
+      if (this.pending.size >= 8) throw new RenderBusyError();
+      task = {songId:plan.song._id, listeners:0, started:false, plan, state:new Int32Array(new SharedArrayBuffer(8))};
+      this.pending.set(id,task);
+      task.job = this.queue.then(async () => {
+        // Skipping an abandoned preview lets the singer respond to rapid
+        // cover taps without encoding every song along the way.
+        if (!task.listeners || this.closed) return;
+        task.started = true;
+        const wav = await this.synthesize(task.plan,task.state);
+        if (!this.closed && !task.discard) {
+          this.wavs.set(id,{wav,songId:task.songId});
+          if (this.wavs.size > this.limit) this.wavs.delete(this.wavs.keys().next().value);
+        }
+        return wav;
+      }).finally(()=>{
+        if (this.pending.get(id) === task) this.pending.delete(id);
+      });
+      this.queue = task.job.then(()=>{},()=>{});
     }
-    return wav;
+
+    task.listeners++;
+    this.skipAbandoned();
+    let cancel;
+    try {
+      if (!signal) return await task.job;
+      const aborted = new Promise((_,reject)=>{
+        cancel = () => reject(signal.reason);
+        signal.addEventListener('abort',cancel,{once:true});
+      });
+      return await Promise.race([task.job,aborted]);
+    } finally {
+      signal?.removeEventListener('abort',cancel);
+      task.listeners--;
+      if (!task.listeners && !task.started) {
+        task.plan = null;
+        if (this.pending.get(id) === task) this.pending.delete(id);
+      }
+      this.skipAbandoned();
+    }
+  }
+
+  skipAbandoned() {
+    // Keep an orphaned preview warm for a retry or an upcoming export.
+    // Only interrupt if another requested job is actually waiting for it.
+    if (![...this.pending.values()].some(task=>!task.started && task.listeners)) return;
+    for (const [id,task] of this.pending) {
+      if (!task.started || task.listeners) continue;
+      task.discard = true;
+      Atomics.store(task.state,1,1);
+      this.pending.delete(id);
+    }
+  }
+
+  phase(id) {
+    if (this.wavs.has(id)) return 'ready';
+    const task = this.pending.get(id);
+    return task ? phases[Atomics.load(task.state,0)] : null;
+  }
+
+  synthesize(plan,state) {
+    return new Promise((resolve, reject) => {
+      if (!this.worker) {
+        this.worker = new Worker(new URL('./render-worker.js', import.meta.url));
+        this.worker.on('error', error => console.error('Voice worker:', error.message));
+      }
+      const worker = this.worker;
+      const receive = ({ wav, error }) => {
+        worker.off('exit', exit);
+        if (error) reject(new Error(error));
+        else resolve(Buffer.from(wav.buffer, wav.byteOffset, wav.byteLength));
+      };
+      const exit = () => {
+        this.worker = null;
+        reject(new Error('Voice worker stopped'));
+      };
+      worker.once('exit', exit);
+      worker.once('message', receive);
+      worker.postMessage({plan,state});
+    });
   }
 
   byId(id) {
-    return this.wavs.get(id);
+    const item = this.wavs.get(id);
+    if (item) {
+      this.wavs.delete(id);
+      this.wavs.set(id,item);
+    }
+    return item?.wav;
   }
+
+  forgetSong(id) {
+    for (const [key,item] of this.wavs) if (item.songId === id) this.wavs.delete(key);
+    for (const task of this.pending.values()) if (task.songId === id) task.discard = true;
+  }
+
+  close() {
+    this.closed = true;
+    this.worker?.terminate();
+    this.wavs.clear();
+  }
+}
+
+export class RenderBusyError extends Error {
+  constructor() { super('All rendering slots are busy. Try again in a moment.'); }
 }
