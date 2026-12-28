@@ -15,6 +15,25 @@ after(() => server.close());
 
 const headers = { 'x-api-key': 'test-key' };
 
+test('the app, launcher icons and shortcuts work before the API key is entered', async () => {
+  const response = await fetch(base + '/ditty.webmanifest');
+  assert.equal(response.headers.get('content-type'), 'application/manifest+json');
+  const manifest = await response.json();
+  for (const item of manifest.icons) {
+    const icon = await fetch(base + item.src);
+    assert.equal(icon.headers.get('content-type'), item.type);
+    if (item.type !== 'image/png') continue;
+    const bytes = Buffer.from(await icon.arrayBuffer());
+    assert.equal(bytes.toString('ascii', 1, 4), 'PNG');
+    assert.equal(bytes.readUInt32BE(16) + 'x' + bytes.readUInt32BE(20), item.sizes);
+  }
+  for (const path of [manifest.start_url, ...manifest.shortcuts.map(item => item.url)]) {
+    const page = await fetch(base + path);
+    assert.ok(page.ok, path);
+    assert.match(await page.text(), /rel="manifest" href="\/ditty.webmanifest"/);
+  }
+});
+
 test('rejects a wrong api key', async () => {
   const res = await fetch(`${base}/song/list`, { headers: { 'x-api-key': 'nope' } });
   assert.equal(res.status, 403);
@@ -54,11 +73,11 @@ test('chords run through the vocal and the end-card outro', async () => {
   assert.ok(Math.abs(t.duration - lastWord.endTime - 3.5) < 0.01);
 });
 
-test('melody is moved into the female vocal range with chords to match', async () => {
+test('catalog keys and tempos apply to melody and accompaniment together', async () => {
   const q = new URLSearchParams({ text: 'Pizza pasta', song: 'twinkle' });
   const t = await (await fetch(`${base}/song/timing?${q}`, { headers })).json();
-  // Twinkle's median note is F4 (65); the vocal center is 66, so +1 semitone.
-  assert.equal(t.chords[0].chord, 'C#');
+  assert.equal(t.chords[0].chord, 'G');
+  assert.equal(t.tempo, 66);
 });
 
 test('cleantext is what gets sung', async () => {
@@ -77,22 +96,28 @@ test('song/play.wav returns audio and replays by id', async () => {
   assert.ok(wav.length > 44 + 22050); // more than a second of audio
 
   const id = res.headers.get('x-render-id');
+  const phaseUrl = base+'/song/progress/'+id;
+  assert.equal((await fetch(phaseUrl)).status,403);
+  assert.deepEqual(await (await fetch(phaseUrl,{headers})).json(),{phase:'ready'});
   const replay = await fetch(`${base}/song/play/${id}.wav`, { headers });
   assert.equal(replay.status, 200);
-  assert.equal(Buffer.from(await replay.arrayBuffer()).length, wav.length);
+  assert.ok(Buffer.from(await replay.arrayBuffer()).equals(wav));
 });
 
-test("original app's song ids resolve: exact, alias, mood fallback", async () => {
+test('archive identifiers resolve to the advertised score or return 404', async () => {
   const get = (song) => fetch(`${base}/song/timing?${new URLSearchParams({ text: 'hi there', song })}`, { headers });
   let res = await get('jinglebells');
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('x-song-resolved'), null);
   res = await get('vivaldispringmicro');
   assert.equal(res.status, 200);
-  assert.match(res.headers.get('x-song-resolved'), /alias vivaldispring/);
-  res = await get('bigpoppa'); // copyrighted in Ditty's catalog -> same-mood song
-  assert.equal(res.status, 200);
-  assert.match(res.headers.get('x-song-resolved'), /mood wacky/);
+  assert.equal(res.headers.get('x-song-resolved'), null);
+  assert.ok((await res.json()).duration<10);
+  res = await get('beethoven5th_trigger');
+  assert.match(res.headers.get('x-song-resolved'), /alias beethoven5th/);
+  res = await get('bigpoppa');
+  assert.equal(res.status, 404);
+  assert.equal(res.headers.get('x-song-resolved'), null);
 });
 
 test('validation errors', async () => {
@@ -102,4 +127,32 @@ test('validation errors', async () => {
   assert.equal(res.status, 404);
   res = await fetch(`${base}/song/play/abc123.wav`, { headers });
   assert.equal(res.status, 404);
+});
+
+test('only installed singers are selectable and the timing credits the selected voice', async t => {
+  const status = await (await fetch(base+'/studio', {headers})).json();
+  const text = 'I love my cat';
+  const get = (voice, style = 'auto') => fetch(base+'/song/timing?'+new URLSearchParams({
+    voice, style, song:'textmeback', text,
+  }),{headers});
+  assert.equal((await get('not-installed')).status, 400);
+  assert.equal((await get('auto','not-a-style')).status, 400);
+  if (!status.voices.length) return t.skip('Using an external singer or the fallback synth');
+  const auto = await (await get('auto')).json();
+  const ids = new Set();
+  for (const {id,credit} of status.voices) {
+    const take = await (await get(id)).json();
+    assert.equal(take.voice, id);
+    assert.equal(take.credit, credit);
+    assert.equal(take.id.slice(0,8), auto.id.slice(0,8));
+    assert.equal(take.duration,auto.duration);
+    assert.deepEqual(take.words.map(w=>w.word),auto.words.map(w=>w.word));
+    ids.add(take.id);
+  }
+  assert.equal(ids.size, status.voices.length);
+  assert.ok(ids.has(auto.id));
+  const natural = await (await get(auto.voice,'natural')).json();
+  const hard = await (await get(auto.voice,'hardtune')).json();
+  assert.notEqual(natural.id,hard.id);
+  assert.equal(hard.style,'hardtune');
 });

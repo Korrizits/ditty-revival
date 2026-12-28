@@ -1,39 +1,19 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { SONGS, toDoc } from '../songs/scorebook.js';
+import { withCatalog } from './catalog.js';
 
 // Loads Ditty-format song documents from a directory of JSON files.
 export function loadSongs(dir) {
   const songs = new Map();
+  const builtIn = existsSync(join(dir,'scorebook.js'));
+  if (builtIn) for (const score of SONGS) songs.set(score.id,toDoc(score));
   for (const file of readdirSync(dir)) {
     if (!file.endsWith('.json') || file.startsWith('_')) continue;
     const doc = JSON.parse(readFileSync(join(dir, file), 'utf8'));
     songs.set(doc._id, doc);
   }
-  return songs;
-}
-
-// Resolves a song id the original app might send (from its bundled catalog)
-// to one of ours: exact id, then a known alias, then a song with the same
-// mood (songs/_ditty_compat.json), then the first song.
-export function loadCompat(dir) {
-  try {
-    return JSON.parse(readFileSync(join(dir, '_ditty_compat.json'), 'utf8'));
-  } catch {
-    return { aliases: {}, moods: {} };
-  }
-}
-
-export function resolveSong(songs, compat, id) {
-  if (songs.has(id)) return { song: songs.get(id), via: 'exact' };
-  const alias = compat.aliases?.[id];
-  if (alias && songs.has(alias)) return { song: songs.get(alias), via: `alias ${alias}` };
-  const mood = compat.moods?.[id];
-  if (mood !== undefined) {
-    const same = [...songs.values()].find((s) => s.Song.mood === mood);
-    const pick = same ?? songs.get('textmeback') ?? songs.values().next().value;
-    return { song: pick, via: `mood ${mood || '?'} -> ${pick._id}` };
-  }
-  return null;
+  return builtIn ? withCatalog(songs) : songs;
 }
 
 // Same semantics as the Ditty song docs: start from the track's default
@@ -69,15 +49,15 @@ export function getChords(song) {
   return harmony.flatMap((h) => h.chord.map((c) => ({ chord: c.chord, beats: Number(c.duration) })));
 }
 
-const COMPOSERS = /Beethoven|Mozart|Vivaldi|Bizet|Verdi|Haydn|Berlioz|Grieg|Offenbach|Leontovych/;
+const COMPOSERS = /Beethoven|Mozart|Vivaldi|Bizet|Verdi|Haydn|Berlioz|Grieg|Offenbach|Leontovych|Tchaikovsky|Denza|Mussorgsky|Leoncavallo|Elgar|Bach|Rossini/;
 
 // Explore-tab grouping for the app.
 export function categoryFor(song) {
   const { mood, artist = '' } = song.Song;
-  if (mood === 'christmas') return 'Holiday';
+  if (mood === 'christmas' || mood === 'hanukkah') return 'Holiday';
   if (mood === 'halloween') return 'Spooky';
   if (COMPOSERS.test(artist)) return 'Classical';
-  if (song.source !== 'public-domain') return 'Originals';
+  if (artist.includes('Ditty Revival')) return 'Originals';
   return 'Sing-Alongs';
 }
 
@@ -92,6 +72,9 @@ export function toSongList(songs) {
       artist: s.Song.artist ?? '',
       mood: s.Song.mood ?? '',
       category: categoryFor(s),
+      tempo: s.melody.tempo,
+      variantOf: s.variantOf,
+      cut: s.melody.cut,
     })),
   };
 }

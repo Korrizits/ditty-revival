@@ -39,7 +39,6 @@
               },
               {
                 "type": "SynthVocal",
-                "backend": "placeholder",
                 "gain": "0.9",
                 "pattern": "Twinkle/28",
                 "maxSyllables": 28
@@ -50,7 +49,7 @@
       }
     ]
   },
-  "backing": { "style": "chill" },
+  "backing": { "style": "lullaby" },
   "melody": {
     "tempo": 100,
     "notes": [

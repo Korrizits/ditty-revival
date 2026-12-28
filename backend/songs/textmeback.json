@@ -40,7 +40,6 @@
               },
               {
                 "type": "SynthVocal",
-                "backend": "placeholder",
                 "gain": "0.9",
                 "pattern": "TextMeBack/48",
                 "maxSyllables": 48
@@ -51,9 +50,10 @@
       }
     ]
   },
-  "backing": { "style": "pop" },
+  "backing": { "style": "dance" },
   "melody": {
     "tempo": 128,
+    "intro": 2,
     "gate": 0.85,
     "notes": [
       [64, 0.5], [69, 0.5], [69, 0.5], [71, 0.5], [72, 1], [71, 0.5], [69, 0.5],

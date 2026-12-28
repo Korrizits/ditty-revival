@@ -3,9 +3,53 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { loadSongs, toSongList } from '../src/songs.js';
 import { planRender, toTiming } from '../src/timing.js';
-import { SONGS, checkSong, parseChords, parseMelody, toDoc } from '../tools/build-songs.mjs';
+import { SONGS, checkSong, parseChords, parseMelody } from '../songs/scorebook.js';
+import { readCatalog } from '../src/catalog.js';
+import { vocalRegister } from '../src/music.js';
 
 const songs = loadSongs(join(import.meta.dirname, '..', 'songs'));
+
+test('a rapid run gives the message time before filling repeats', () => {
+  const line = 'Turn the lights off! The monsters are awake and hiding in my closet.';
+  const plan = planRender(songs.get('baldmountain'),line,'');
+  const {words} = toTiming(plan);
+  assert.deepEqual(words.filter(w=>w.word==='off').map(w=>w.breathMark),[false,false,true]);
+  for (const label of ['and','in','my']) {
+    const word = words.find(w=>w.word===label);
+    assert.ok(word.endTime-word.startTime>.2,label);
+  }
+  assert.ok(words.filter(w=>w.word==='closet').length>1);
+  const quick = planRender(songs.get('1812overture'),'The train is running late','');
+  assert.ok(quick.score.notes.filter(n=>!n.hold).length<36);
+});
+
+test('a complete thought can end in an instrumental rest while the band stays on the beat', () => {
+  const song = songs.get('textmeback');
+  const plan = planRender(song, 'He not like the banana. Angry cat no banana.', '');
+  const timing = toTiming(plan);
+  const split = timing.words.findIndex(w=>w.breathMark);
+  const pause = timing.words[split+1].startTime - timing.words[split].endTime;
+  assert.ok(pause >= .3 && pause <= 1.1);
+  assert.equal(timing.words[split+1].word,'Angry');
+  assert.equal(timing.style,'natural');
+  assert.ok(timing.chords.some(chord => chord.startTime <= timing.words[split].endTime &&
+    chord.endTime >= timing.words[split].endTime));
+  assert.ok(plan.score.notes.every(n=>n.durationSec>0));
+});
+
+test('instrumental lines change octave between phrases and stay in key', () => {
+  const line = [[73, 1], [72, 1], [null, 1], [57, 1], [55, .5], [53, 1]];
+  assert.deepEqual(vocalRegister(line,0),[[73,1],[72,1],[null,1],[69,1],[67,.5],[65,1]]);
+  assert.equal(line.at(-1)[0],53);
+  for (const [id, song] of songs) {
+    if (!song.reference) continue;
+    for (const [pitch] of song.melody.notes) {
+      if (pitch == null) continue;
+      const actual = pitch + song.melody.transpose;
+      assert.ok(actual >= 55 && actual <= 79, id + ': ' + actual);
+    }
+  }
+});
 
 test('song notation parses notes, sharps/flats and rests', () => {
   assert.deepEqual(parseMelody('C4/1 C#4/0.5 Bb3/0.5 -/2'), [[60, 1], [61, 0.5], [58, 0.5], [null, 2]]);
@@ -14,8 +58,39 @@ test('song notation parses notes, sharps/flats and rests', () => {
   assert.deepEqual(parseChords('Am:4 G7:2'), [{ chord: 'Am', duration: '4' }, { chord: 'G7', duration: '2' }]);
 });
 
-test('generated song files match the build script', () => {
-  for (const s of SONGS) assert.deepEqual(songs.get(s.id), JSON.parse(JSON.stringify(toDoc(s))), `${s.id} is stale: run node tools/build-songs.mjs`);
+test('registers share the same key, melody shape and downbeat', () => {
+  for (const id of ['twinkle','symphonyforty','popgoestheweasel']) {
+    const take = role => planRender(songs.get(id),'Can you hear me now?', '', 'natural',role).score;
+    const a = take({id:'tenor',shift:-12,bank:'aceloid',layer:'normal'}), b = take({id:'pop',shift:0,bank:'nishiren',layer:'Standard'});
+    assert.equal(a.downbeatSec,b.downbeatSec);
+    assert.deepEqual(a.notes.map(n=>[n.startSec,n.midi+12]),b.notes.map(n=>[n.startSec,n.midi]));
+    assert.ok(b.notes.every(n=>n.midi<=79));
+  }
+});
+
+test('the songbook loads every score and honors the archived tempos', () => {
+  for (const s of SONGS) assert.equal(songs.get(s.id).Song.title,s.title);
+  const rows = readCatalog();
+  assert.equal(rows.size,271);
+  for (const row of rows.values()) {
+    if (!row.score) continue;
+    const song = songs.get(row.id) ?? songs.get(row.score);
+    assert.equal(song.melody.tempo,row.tempo,row.id);
+    assert.equal(song.reference.voice,row.voice,row.id);
+    if (row.mood) assert.equal(song.Song.mood,row.mood,row.id);
+  }
+});
+
+test('alternate cuts and unaccompanied versions have their own arrangements', () => {
+  for (const id of ['bingo','rigoletto','vivaldispring']) {
+    const [normal,short,micro] = ['','short','micro'].map(suffix =>
+      planRender(songs.get(id+suffix), 'I love you', '').totalSec);
+    assert.ok(normal > short && short > micro, id);
+  }
+  for (const id of ['amazinggrace','beethoven5th']) {
+    assert.equal(songs.get(id+'aca').backing.acappella,true);
+    assert.ok(!songs.get(id).backing.acappella);
+  }
 });
 
 test('every song renders a Ditty-length clip in the vocal range', () => {
@@ -23,8 +98,13 @@ test('every song renders a Ditty-length clip in the vocal range', () => {
   for (const [id, song] of songs) {
     const plan = planRender(song, 'Pizza pasta I love you', '');
     const t = toTiming(plan);
-    assert.ok(t.duration > 13 && t.duration < 18, `${id}: ${t.duration}s`);
-    for (const n of plan.score.notes) assert.ok(n.midi >= 55 && n.midi <= 76, `${id}: note ${n.midi}`);
+    const [min,max] = {micro:[6,10],short:[10,14]}[song.melody.cut] || [13,18];
+    assert.ok(t.duration > min && t.duration < max, `${id}: ${t.duration}s`);
+    for (const n of plan.score.notes) {
+      const shift = plan.score.voice?.shift ?? 0;
+      const centered = n.midi - (song.reference ? Math.round(shift / 12) * 12 : shift);
+      assert.ok(centered >= 55 && centered <= 79, `${id}: note ${n.midi}`);
+    }
     assert.ok(t.chords.length > 0 && t.words.length > 0, id);
   }
 });
@@ -33,6 +113,9 @@ test('chord passes stay locked to melody passes when the tune loops', () => {
   // Jingle Bells: 64 melody beats vs 44 chord beats.
   const song = songs.get('jinglebells');
   const plan = planRender(song, 'la '.repeat(60), '');
+  // Force two passes for this synthetic long score. Normal messages
+  // now subdivide notes to fit into a single short clip.
+  plan.totalSec = plan.score.downbeatSec + 128 * plan.score.spb;
   const t = toTiming(plan);
   const passSec = plan.score.downbeatSec + 64 * plan.score.spb;
   // Some chord change happens exactly at the start of the second melody pass.
@@ -58,4 +141,48 @@ test('every generated song is whole bars with matching chords', () => {
 test('song list includes the public-domain catalog', () => {
   const ids = toSongList(songs).data.map((s) => s.id);
   for (const id of ['happybirthday', 'jinglebells', 'odetojoy', 'furelise', 'bingo']) assert.ok(ids.includes(id), id);
+});
+
+test('all 140 characters fit without silently dropping the last word', () => {
+  for (const [id, song] of songs) {
+    const timing = toTiming(planRender(song, 'a '.repeat(68) + 'done', ''));
+    assert.equal(timing.words.at(-1).word, 'done', id);
+    assert.ok(timing.duration < 20, id + ' took ' + timing.duration);
+    assert.equal(timing.words.length, 69);
+  }
+});
+
+test('dense messages use long notes before subdividing a fast ornament', () => {
+  const song = songs.get('toccatafugue');
+  const short = planRender(song,'Turn the lights down.','');
+  for (const count of [42,70,90]) {
+    const {score,totalSec} = planRender(song,'ha '.repeat(count).trim(),'');
+    const notes = score.notes.filter(n=>!n.hold);
+    assert.equal(notes.length,count);
+    assert.equal(score.tempo,short.score.tempo);
+    assert.ok(totalSec < 20);
+    if (count===42) assert.equal(totalSec,short.totalSec);
+    if (count===70) assert.ok(totalSec>short.totalSec);
+    for (const [i,n] of notes.entries()) {
+      const span = (notes[i+1]?.startSec ?? score.durationSec) - n.startSec;
+      assert.ok(span >= .09,'syllable '+i+' only had '+span+' seconds');
+    }
+  }
+});
+
+test('the singer keeps words together through rests, even on long words', () => {
+  for (const [id,song] of songs) {
+    for (const message of ['My cat just stole my pizza!', 'microelectronics', 'university', 'elaborate unnecessary fluorescent conditionally']) {
+      const {score,words} = planRender(song,message,'');
+      assert.equal(score.notes.filter(n=>!n.hold).length, words.flatMap(w=>w.syllables).length);
+      let last;
+      for (const n of score.notes) {
+        if (n.wordIndex === last?.wordIndex) {
+          const gap = n.startSec - last.startSec - last.durationSec;
+          assert.ok(gap >= -1e-6 && gap < .23, id + ': ' + n.word + ' gap ' + gap);
+        }
+        last = n;
+      }
+    }
+  }
 });
