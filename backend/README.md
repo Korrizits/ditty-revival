@@ -66,6 +66,8 @@ The browser stores saved imports in IndexedDB and restores them when needed. The
 
 Concurrent requests for the same take share work. A server holds 24 recent mixes and accepts up to eight distinct pending renders, two concurrent video or loop requests and two imports. The worker keeps up to 16 neural phrases or 60 seconds of vocals in memory, excluding imported scores. Playback, export and the camera can share a take. A new request can interrupt a superseded preview between stages after its last listener leaves. The render ID identifies a plan. Recreating a vocal after eviction or restart can give a slightly different performance.
 
+After three minutes without a new render, the server stops the worker to release the voice models, vocal phrases and instrument samples. Recent WAVs stay available for playback and export. The next uncached performance loads the models again.
+
 Progress can move through `queued`, `preparing`, `timing`, `expression`, `singing`, `vocal`, `band`, `mix` and `ready`. Some stages repeat when phrases have long rests between them. Poll the status with the ID from the timing endpoint. The status call itself never starts a render.
 
 A busy server or missing default singer returns 503. Error responses include a JSON `error` message. Invalid song choices return 404, unavailable singer IDs or unsupported settings return 400, oversized files return 413, unsupported media types return 415 and unreadable media returns 422. FFmpeg-dependent operations return 501 if the binary is unavailable.

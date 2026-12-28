@@ -134,8 +134,9 @@ export function duckUnder(backing, vocal, sr) {
 // Reuse the audio heard during preview for export. The in-flight map also
 // covers a user who advances to the next screen before preview completes.
 export class RenderCache {
-  constructor(limit = 24) {
+  constructor(limit = 24, idleMs = 3 * 60 * 1000) {
     this.limit = limit;
+    this.idleMs = idleMs;
     this.wavs = new Map();
     this.pending = new Map();
     this.queue = Promise.resolve();
@@ -156,7 +157,17 @@ export class RenderCache {
         // cover taps without encoding every song along the way.
         if (!task.listeners || this.closed) return;
         task.started = true;
-        const wav = await this.synthesize(task.plan,task.state);
+        clearTimeout(this.idleTimer);
+        let wav;
+        try {
+          wav = await this.synthesize(task.plan,task.state);
+        } finally {
+          // An idle server can release the loaded models without losing
+          // a single recent WAV or changing what an export will sound like.
+          if (this.worker && !this.closed) {
+            this.idleTimer = setTimeout(()=>this.releaseWorker(),this.idleMs).unref();
+          }
+        }
         if (!this.closed && !task.discard) {
           this.wavs.set(id,{wav,songId:task.songId});
           if (this.wavs.size > this.limit) this.wavs.delete(this.wavs.keys().next().value);
@@ -210,8 +221,12 @@ export class RenderCache {
   synthesize(plan,state) {
     return new Promise((resolve, reject) => {
       if (!this.worker) {
-        this.worker = new Worker(new URL('./render-worker.js', import.meta.url));
-        this.worker.on('error', error => console.error('Voice worker:', error.message));
+        const created = new Worker(new URL('./render-worker.js', import.meta.url));
+        created.on('error', error => console.error('Voice worker:', error.message));
+        created.once('exit',()=>{
+          if (this.worker===created) this.worker = null;
+        });
+        this.worker = created;
       }
       const worker = this.worker;
       const receive = ({ wav, error }) => {
@@ -220,7 +235,7 @@ export class RenderCache {
         else resolve(Buffer.from(wav.buffer, wav.byteOffset, wav.byteLength));
       };
       const exit = () => {
-        this.worker = null;
+        worker.off('message',receive);
         reject(new Error('Voice worker stopped'));
       };
       worker.once('exit', exit);
@@ -243,9 +258,16 @@ export class RenderCache {
     for (const task of this.pending.values()) if (task.songId === id) task.discard = true;
   }
 
+  releaseWorker() {
+    clearTimeout(this.idleTimer);
+    const worker = this.worker;
+    this.worker = null;
+    worker?.terminate();
+  }
+
   close() {
     this.closed = true;
-    this.worker?.terminate();
+    this.releaseWorker();
     this.wavs.clear();
   }
 }

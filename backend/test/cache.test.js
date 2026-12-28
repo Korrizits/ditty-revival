@@ -1,8 +1,34 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
 import { RenderCache, monitorRender } from '../src/render.js';
 
 const plan = id => ({id,song:{_id:'test-'+id}});
+
+test('idle model cleanup never interrupts a take or discards a finished recording',async t=>{
+  const cache = new RenderCache(3,15);
+  t.after(()=>cache.close());
+  let loads = 0, releases = 0;
+  cache.synthesize = async input=>{
+    if (!cache.worker) {
+      loads++;
+      cache.worker = {terminate(){ releases++; }};
+    }
+    if (input.id==='long') await delay(40);
+    return Buffer.from(input.id);
+  };
+  const clip = await cache.get(plan('first'));
+  await cache.get(plan('long'));
+  assert.equal(loads,1);
+  assert.equal(releases,0);
+  await delay(40);
+  assert.equal(releases,1);
+  assert.equal(cache.worker,null);
+  assert.equal(await cache.get(plan('first')),clip);
+  assert.equal(loads,1);
+  assert.equal(String(await cache.get(plan('next'))),'next');
+  assert.equal(loads,2);
+});
 
 test('a new request can stop a superseded take between neural stages', async()=>{
   const cache = new RenderCache();
