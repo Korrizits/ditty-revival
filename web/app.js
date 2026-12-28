@@ -122,7 +122,24 @@ function back() {
   if (history.state?.depth) history.back();
   else navigate('home', true);
 }
-window.addEventListener('popstate', () => render(history.state));
+// A pasted fragment or a link within this document has no history state.
+// Resolve it the same way as a fresh visit, including gallery remixes.
+function openLink() {
+  const name = location.hash.slice(1);
+  const sample = /^example\/(\d+)$/.exec(name);
+  const take = sample && localExample(Number(sample[1]),songs,studio.voices);
+  if (!draft.id || take) {
+    draft = {id:crypto.randomUUID(),song:draft.song,text:'',voice:'auto',style:'auto',caption:'',...take};
+    tool = classic || draft.loop ? 'GIFS' : 'LIBRARY';
+  }
+  if (name==='discover') {
+    search = category = '';
+    playable = false;
+  }
+  const compose = (name==='compose' || take) && draft.song;
+  navigate(sections.includes(name) ? name : compose ? 'compose' : 'home',true);
+}
+window.addEventListener('popstate', event => event.state?.name ? render(event.state) : openLink());
 window.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !dialog.open && !sections.includes(page)) page === 'intro' ? finishIntro() : back();
 });
@@ -973,16 +990,7 @@ async function start() {
     navigate('intro',true);
   }
   await Promise.all([loading,local]);
-  if (page !== 'intro') {
-    if (!draft.id) draft = {id:crypto.randomUUID(),song:draft.song,text:'',voice:'auto',style:'auto',caption:''};
-    tool = classic ? 'GIFS' : 'LIBRARY';
-    const name = location.hash.slice(1);
-    const sample = /^example\/(\d+)$/.exec(name);
-    const take = sample && localExample(Number(sample[1]),songs,studio.voices);
-    if (take) Object.assign(draft,take);
-    navigate(sections.includes(name) ? name : (name === 'compose' || take) && draft.song?'compose':'home',true);
-
-  }
+  if (page !== 'intro') openLink();
   if (failure) notify(failure);
 }
 start().catch(report);

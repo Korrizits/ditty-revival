@@ -117,6 +117,27 @@ test('first launch, intro, main screens, display name, hide featured ditty', asy
   assert.equal(await page.inputValue('#message'), '');
 });
 
+test('direct Discover and remix links also work inside an open editor tab', async t=>{
+  const {page,click} = await open(t);
+  await click('new');
+  await page.fill('#message','Keep this draft');
+  await click('songs');
+  await page.fill('#search','nothing here');
+  await page.goto(url+'/#discover');
+  await page.waitForSelector('.discover #search');
+  assert.equal(await page.inputValue('#search'),'');
+  await page.goBack();
+  await page.waitForSelector('.songs #search');
+  await click('back');
+  await page.waitForSelector('#message');
+  assert.equal(await page.inputValue('#message'),'Keep this draft');
+  await page.goto(url+'/#example/1');
+  await page.waitForFunction(()=>document.querySelector('#message')?.value==='Do not wake up the sleeping monster!');
+  assert.equal((await page.locator('[data-do="singers"]').innerText()).trim(),'Spooky');
+  await page.goto(url+'/#profile');
+  await page.waitForSelector('.bio');
+});
+
 test('a profile photo can be cropped, saved, restored, cancelled and removed', async t => {
   const {page,click}=await open(t,url,340,640);
   await click('profile');
