@@ -36,8 +36,13 @@ export function biquad(type, freq, q, sampleRate, gainDb = 0) {
     [b0, b1, b2] = [A * (A + 1 + (A - 1) * cos + s), -2 * A * (A - 1 + (A + 1) * cos), A * (A + 1 + (A - 1) * cos - s)];
     [a0, a1, a2] = [A + 1 - (A - 1) * cos + s, 2 * (A - 1 - (A + 1) * cos), A + 1 - (A - 1) * cos - s];
   } else [b0, b1, b2] = [alpha, 0, -alpha];
+  return filterSection(b0, b1, b2, a0, a1, a2);
+}
+
+// Also used with the prescribed coefficients for loudness measurement.
+export function filterSection(b0, b1, b2, a0, a1, a2) {
   let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-  return (x) => {
+  const step = (x) => {
     const y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
     x2 = x1;
     x1 = x;
@@ -45,6 +50,35 @@ export function biquad(type, freq, q, sampleRate, gainDb = 0) {
     y1 = y;
     return y;
   };
+  // Bulk processing keeps the filter state local to the loop. The
+  // transfer function and histories are identical to single-sample use.
+  step.process = (buffer, count = buffer.length) => {
+    let u1=x1, u2=x2, v1=y1, v2=y2;
+    for (let i=0; i<count; i++) {
+      const value=buffer[i];
+      const result=(b0*value+b1*u1+b2*u2-a1*v1-a2*v2)/a0;
+      buffer[i]=result;
+      u2=u1; u1=value;
+      v2=v1; v1=result;
+    }
+    x1=u1; x2=u2;
+    y1=v1; y2=v2;
+    return buffer;
+  };
+  return step;
+}
+
+// Apply successive filters at full precision before rounding to the
+// destination sample format.
+export function cascade(input, filters, out=input) {
+  const frame = new Float64Array(4096);
+  for (let i=0; i<input.length; i+=frame.length) {
+    const end = Math.min(input.length,i+frame.length);
+    frame.set(input.subarray(i,end));
+    for (const filter of filters) filter.process(frame,end-i);
+    out.set(frame.subarray(0,end-i),i);
+  }
+  return out;
 }
 
 // Band-limited-ish sawtooth via PolyBLEP.
@@ -121,13 +155,4 @@ function slidingMin(x, r) {
     out[i] = x[dq[head]];
   }
   return out;
-}
-
-// Saturation: tanh, scaled so full scale maps to full scale (which also
-// lifts quiet parts), then hard-limited to [-1, 1]. Adds harmonics, so it
-// is kept off the vocal and master buses.
-export function softClip(buf, drive = 1.2) {
-  const norm = Math.tanh(drive);
-  for (let i = 0; i < buf.length; i++) buf[i] = Math.max(-1, Math.min(1, Math.tanh(buf[i] * drive) / norm));
-  return buf;
 }

@@ -16,16 +16,36 @@ export function mix(tracks, length) {
   return out;
 }
 
+// RIFF INFO keeps the credit attached when exporting the song alone. Chunk
+// lengths exclude their padding. Text lengths include their trailing NUL.
+function infoChunk(tags) {
+  const entries = [];
+  for (const [key,value] of [['INAM',tags?.title],['IART',tags?.artist],['ICMT',tags?.comment]]) {
+    if (!value) continue;
+    const text = Buffer.from(value.replaceAll('\0','')+'\0');
+    const entry = Buffer.alloc(8 + text.length + text.length%2);
+    entry.write(key);
+    entry.writeUInt32LE(text.length,4);
+    text.copy(entry,8);
+    entries.push(entry);
+  }
+  if (!entries.length) return Buffer.alloc(0);
+  const header = Buffer.from('LIST    INFO');
+  header.writeUInt32LE(entries.reduce((n,x)=>n+x.length,4),4);
+  return Buffer.concat([header,...entries]);
+}
+
 // 16-bit PCM mono WAV.
-export function encodeWav(samples, sampleRate) {
+export function encodeWav(samples, sampleRate, tags) {
   const data = Buffer.alloc(samples.length * 2);
   for (let i = 0; i < samples.length; i++) {
     const s = Math.max(-1, Math.min(1, samples[i]));
     data.writeInt16LE(Math.round(s * 32767), i * 2);
   }
-  const header = Buffer.alloc(44);
+  const metadata = infoChunk(tags);
+  const header = Buffer.alloc(44 + metadata.length);
   header.write('RIFF', 0);
-  header.writeUInt32LE(36 + data.length, 4);
+  header.writeUInt32LE(header.length-8 + data.length, 4);
   header.write('WAVE', 8);
   header.write('fmt ', 12);
   header.writeUInt32LE(16, 16);
@@ -35,13 +55,14 @@ export function encodeWav(samples, sampleRate) {
   header.writeUInt32LE(sampleRate * 2, 28);
   header.writeUInt16LE(2, 32);
   header.writeUInt16LE(16, 34);
-  header.write('data', 36);
-  header.writeUInt32LE(data.length, 40);
+  metadata.copy(header,36);
+  header.write('data', header.length-8);
+  header.writeUInt32LE(data.length, header.length-4);
   return Buffer.concat([header, data]);
 }
 
-// Reads 16-bit PCM WAV (any channel count) into mono float samples.
-export function decodeWav(buf) {
+// Walk RIFF chunks so a credited WAV can be decoded like a plain one.
+function wavPayload(buf) {
   if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') {
     throw new Error('Not a WAV file');
   }
@@ -59,19 +80,26 @@ export function decodeWav(buf) {
         bits: buf.readUInt16LE(body + 14),
       };
     } else if (id === 'data') {
-      if (!fmt || fmt.format !== 1 || fmt.bits !== 16) throw new Error('Only 16-bit PCM WAV is supported');
-      const frames = Math.floor(size / (2 * fmt.channels));
-      const samples = new Float32Array(frames);
-      for (let f = 0; f < frames; f++) {
-        let s = 0;
-        for (let c = 0; c < fmt.channels; c++) s += buf.readInt16LE(body + (f * fmt.channels + c) * 2);
-        samples[f] = s / fmt.channels / 32768;
-      }
-      return { sampleRate: fmt.sampleRate, samples };
+      if (!fmt?.channels || !fmt.sampleRate) throw new Error('Missing WAV format');
+      return { ...fmt, data: buf.subarray(body, body + size) };
     }
     offset = body + size + (size % 2);
   }
   throw new Error('WAV has no data chunk');
+}
+
+// Reads 16-bit PCM WAV (any channel count) into mono float samples.
+export function decodeWav(buf) {
+  const { format, bits, channels, sampleRate, data } = wavPayload(buf);
+  if (format !== 1 || bits !== 16) throw new Error('Only 16-bit PCM WAV is supported');
+  const frames = Math.floor(data.length / (2 * channels));
+  const samples = new Float32Array(frames);
+  for (let f = 0; f < frames; f++) {
+    let s = 0;
+    for (let c = 0; c < channels; c++) s += data.readInt16LE((f * channels + c) * 2);
+    samples[f] = s / channels / 32768;
+  }
+  return { sampleRate, samples };
 }
 
 const FFMPEG_ARGS = {

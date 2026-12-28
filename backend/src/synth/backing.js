@@ -1,5 +1,5 @@
-import { biquad, limit, midiToHz, mixInto, noise, rms, saw } from './dsp.js';
-import { chordToMidi } from './placeholder.js';
+import { biquad, cascade, limit, midiToHz, mixInto, noise, rms, saw } from './dsp.js';
+import { chordToMidi } from '../music.js';
 
 // Original backing tracks synthesized from a song's chords and tempo:
 // drums, sub-heavy bass, detuned-saw chords and an optional arp, with kick
@@ -75,6 +75,8 @@ export const STYLES = {
 
 // Drum style for a time signature, keeping 4/4 songs on their own style.
 export function styleFor(meter, style) {
+  if (meter === '3/4' && ['chamber','ranchera','lullaby','ballad'].includes(style)) return style+'3';
+  if (meter === '6/8' && ['lullaby','ballad'].includes(style)) return style+'3';
   if (meter === '3/4') return 'waltz';
   if (meter === '6/8') return 'jig';
   return style;
@@ -185,7 +187,7 @@ export function masterBacking(out, durationSec, sampleRate) {
   const mudCut = biquad('peaking', 300, 0.9, sampleRate, -5);
   const pocket = biquad('peaking', 3000, 0.8, sampleRate, -3);
   const air = biquad('highshelf', 5000, 0.7, sampleRate, 3);
-  for (let i = 0; i < out.length; i++) out[i] = air(pocket(mudCut(out[i])));
+  cascade(out, [mudCut, pocket, air]);
   limit(out, sampleRate, { ceiling: 0.95, lookaheadMs: 3, releaseMs: 80 });
   const fadeStart = Math.round(Math.max(0, durationSec - 0.5) * sampleRate);
   for (let i = fadeStart; i < out.length; i++) out[i] *= Math.max(0, 1 - (i - fadeStart) / (0.5 * sampleRate));

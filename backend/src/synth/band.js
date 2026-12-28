@@ -1,6 +1,8 @@
 import { biquad, noise } from './dsp.js';
 import { masterBacking } from './backing.js';
-import { chordToMidi } from './placeholder.js';
+import { chordToMidi, melodyOffsetBeats } from '../music.js';
+import { bassRoot, chordVoicing, fifthOf, guitarVoicing, placeIn } from './voicings.js';
+import { ARRANGEMENTS } from './arrangements.js';
 import { findPreset, loadSoundfont, renderEvents } from './soundfont.js';
 import { reverb } from './vocalfx.js';
 
@@ -27,6 +29,7 @@ import { reverb } from './vocalfx.js';
 // in and where the end card starts. Christmas songs add sleigh bells and a
 // glockenspiel.
 export const BAND_STYLES = {
+  ...ARRANGEMENTS,
   pop: {
     parts: {
       drums: { gm: [128, 0], level: 0.16 },
@@ -120,16 +123,53 @@ const SHAKER = 82;
 const BELLS = 83;
 const TOMS = [50, 48, 47, 45]; // high to low
 
-export function bandTrack(chords, durationSec, sampleRate, { tempo, style = 'pop', outroStart = null, downbeat = null, mood = '', seed = 1 } = {}) {
+// A different instrument takes the written tune during the count-in and
+// final card. Leave the lead to the singer for the whole sung section.
+const SOLO = {
+  pop:2, chill:11, country:25, anthem:60, jig:21, waltz:46,
+  dance:80, breakbeat:5, swing:66, march:56, organ:19, chamber:40,
+  ranchera:56, habanera:23, island:12, lullaby:8, ballad:0, sabbath:71, klezmer:71, tango:23,
+};
+
+export function instrumentalLine(line, transpose, outroStart, duration) {
+  const beat = 60/line.tempo;
+  const first = Math.max(0, melodyOffsetBeats(line)*beat);
+  const melody = line.notes.filter(([midi])=>midi!=null).map(([midi])=>midi+transpose).sort((a,b)=>a-b);
+  if (!melody.length || line.exact) return [];
+  const shift = transpose + 12*Math.round((71 - melody[Math.floor(melody.length/2)])/12);
+  const events = [];
+  function phrase(origin, start, end, velocity) {
+    let t = origin;
+    for (let i=0; t < end-.035; i++) {
+      const [pitch,beats] = line.notes[i%line.notes.length];
+      const next = t+beats*beat;
+      if (!(next>t)) break;
+      const at = Math.max(t,start);
+      const dur = Math.min(next,end) - at;
+      if (pitch != null && dur >= .055) {
+        events.push({ key:pitch+shift, start:at, dur:dur*.91, velocity:velocity+(i%4===0 ? 7 : 0) });
+      }
+      t = next;
+    }
+  }
+  if (first > .42) phrase(0,0,first-.09,59);
+  if (outroStart != null) phrase(first,outroStart+.055,duration,82);
+  return events;
+}
+
+export function bandTrack(chords, durationSec, sampleRate, { tempo, style = 'pop', outroStart = null, downbeat = null, mood = '', seed = 1, line, transpose=0 } = {}) {
   const S = BAND_STYLES[style] ?? BAND_STYLES.pop;
   const spec = { ...S.parts, ...(mood === 'christmas' ? CHRISTMAS : {}) };
+  const solo = line ? instrumentalLine(line,transpose,outroStart,durationSec) : [];
+  if (solo.length) spec.solo = {gm:[0,SOLO[style.replace(/3$/,'')] ?? 0],level:.038,highpass:180};
   const sf = loadSoundfont();
   const preset = Object.fromEntries(Object.entries(spec).map(([part, { gm }]) => [part, findPreset(sf, ...gm)]));
   const events = Object.fromEntries(Object.keys(spec).map((part) => [part, []]));
   const barBeats = S.beats ?? 4;
   const spb = 60 / tempo;
   const barLen = barBeats * spb;
-  const vocalBar = Math.round((downbeat ?? barLen) / barLen);
+  const vocalBar = Math.ceil((downbeat ?? barLen) / barLen - 1e-7);
+  const barZero = (downbeat ?? barLen) - vocalBar * barLen;
   const rand = noise(seed);
   // What a bar's writer gets: the chords, a player's feel (a few ms of
   // timing drift, some velocity spread) and ways to play notes and strums.
@@ -138,27 +178,29 @@ export function bandTrack(chords, durationSec, sampleRate, { tempo, style = 'pop
     durationSec,
     spb,
     barBeats,
-    chordAt: (t) => (chords.find((ch) => t >= ch.startTime - 1e-6 && t < ch.endTime - 1e-6) ?? chords[chords.length - 1]).chord,
-    feel: (t, ms = 4) => Math.max(0, t + (rand() * ms) / 1000),
+    sustain: (...args) => sustain(c,...args),
+    chordAt: (t) => (t<0 ? chords[0] : chords.find((ch) => t >= ch.startTime - 1e-6 && t < ch.endTime - 1e-6) ?? chords[chords.length - 1]).chord,
+    feel: (t, ms = 4) => t + (rand() * ms) / 1000,
     vel: (v, spread = 5) => Math.max(1, Math.min(127, Math.round(v + rand() * spread))),
-    note: (part, key, v, start, dur) => events[part].push({ preset: preset[part], key, vel: v, start: Math.max(0, start - (spec[part].ahead ?? 0)), dur }),
+    note: (part, key, v, start, dur) => start >= -.025 && events[part].push({ preset: preset[part], key, vel: v, start: Math.max(0, start - (spec[part].ahead ?? 0)), dur }),
     strum: (part, keys, at, v, dur, down = true) => {
       (down ? keys : [...keys].reverse()).forEach((k, i) => c.note(part, k, c.vel(v - 2 * i, 3), at + i * (down ? 0.009 : 0.006), dur));
     },
   };
-  for (let b = 0; b * barLen < durationSec; b++) {
+  for (let b = 0; barZero + b * barLen < durationSec; b++) {
     c.b = b;
-    c.t0 = b * barLen;
+    c.t0 = barZero + b * barLen;
     c.beat = (n) => c.t0 + n * spb;
     // The bar before each new 4-bar phrase (and the count-in) ends in a fill.
     c.fill = (b + 1 - vocalBar) % 4 === 0;
     S.bar(c);
     if (mood === 'christmas') christmasBar(c);
   }
-  const crash = (t) => c.note('drums', CRASH, c.vel(S.crash), t, 1.5);
-  if (vocalBar * barLen < durationSec) crash(vocalBar * barLen);
+  const crash = (t) => S.crash && c.note('drums', CRASH, c.vel(S.crash), t, 1.5);
+  if (barZero + vocalBar * barLen < durationSec) crash(barZero + vocalBar * barLen);
   // Where the voice stops and the end card starts, on the beat.
-  if (outroStart != null) crash(Math.ceil(outroStart / spb - 0.1) * spb);
+  if (outroStart != null) crash(barZero + Math.ceil((outroStart - barZero) / spb - 0.1) * spb);
+  for (const event of solo) c.note('solo',event.key,event.velocity,event.start,event.dur);
 
   // Render each part, balance them by level while playing, pump the
   // non-drum parts off the kick if the style asks, add a little room, master.
@@ -170,8 +212,7 @@ export function bandTrack(chords, durationSec, sampleRate, { tempo, style = 'pop
     const buf = renderEvents(sf, list, totalSec, sampleRate);
     const { level, highpass } = spec[part];
     if (highpass) {
-      const hp = biquad('highpass', highpass, 0.707, sampleRate);
-      for (let i = 0; i < total; i++) buf[i] = hp(buf[i]);
+      biquad('highpass', highpass, .707, sampleRate).process(buf);
     }
     const k = level / Math.max(1e-6, playingRms(buf, sampleRate));
     const pump = part !== 'drums' && part !== 'bells' ? duck : null;
@@ -401,36 +442,4 @@ function playingRms(buf, sr) {
   power.sort((a, b) => b - a);
   const top = power.slice(0, Math.max(1, Math.ceil(power.length / 3)));
   return Math.sqrt(top.reduce((s, p) => s + p, 0) / top.length);
-}
-
-// Bass roots sit in G1..F#2, a bass guitar's or upright's low register.
-function bassRoot(chord) {
-  return placeIn(chordToMidi(chord)[0], 31, 43);
-}
-
-function fifthOf(root) {
-  return root + 7 <= 45 ? root + 7 : root - 5;
-}
-
-// An open-position guitar shape: root in E2..D#3, then fifth, octave,
-// third, fifth and octave stacked up to G4, like six strummed strings.
-function guitarVoicing(chord) {
-  const [r, third] = chordToMidi(chord);
-  const root = placeIn(r, 40, 52);
-  return [root, root + 7, root + 12, root + 12 + (third - r), root + 19, root + 24].filter((m) => m <= 67);
-}
-
-// `count` rising chord tones from `bottom` up.
-function chordVoicing(chord, bottom, count) {
-  const pcs = chordToMidi(chord).map((m) => m % 12);
-  const tones = [];
-  for (let m = bottom; tones.length < count; m++) if (pcs.includes(m % 12)) tones.push(m);
-  return tones;
-}
-
-function placeIn(midi, lo, hi) {
-  let m = midi;
-  while (m < lo) m += 12;
-  while (m >= hi) m -= 12;
-  return m;
 }

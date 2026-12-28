@@ -1,20 +1,11 @@
-import { biquad } from './dsp.js';
+import { biquad, cascade } from './dsp.js';
 
 // Kept low: saturated top end reads as grit on a resynthesized voice.
 const EXCITER = Number(process.env.VOICE_EXCITER ?? 0.1);
 
-// The processed "app voice" of the reference clips: bright and upfront.
-// Chain: high-pass (rumble), mud cut, presence and air boosts, a fast
-// compressor that keeps every syllable equally loud, and a short, small room
-// reverb so the dry TTS doesn't sound pasted on.
-// Reverb kept light: more blurs consonants into the next syllable.
-// EQ by voice, fitted to the harmonic profile of four original Ditty
-// renders: their voice keeps harmonics 1-6 at about the same level (a
-// bright, pressed singing tone).
-//   tts:    a TTS reading voice, dominated by its first two harmonics: less
-//           low-mid body, a broad presence lift around 1.7 kHz, a little air
-//   singer: a recorded singer (UTAU bank), already strong up to the 4th but
-//           falling off above: a gentler cut near 900 Hz, presence higher up
+// A high-pass filter, presence EQ, light saturation, fast compression
+// and a short room keep the lead above the band. Guest recordings and
+// external speech programs need more high-frequency lift.
 const TONES = {
   tts: (sr) => [
     biquad('peaking', 320, 1.0, sr, -3),
@@ -29,26 +20,58 @@ const TONES = {
     biquad('peaking', 2400, 0.9, sr, 6),
     biquad('highshelf', 6500, 0.7, sr, 3),
   ],
+  // The neural source already supplies aspiration and a clear top end.
+  // Keep consonants present without turning sibilants into sharp peaks.
+  neural: sr => [
+    biquad('peaking', 370, .9, sr, -1.5),
+    biquad('peaking', 735, 2.1, sr, -2.8),
+    biquad('peaking', 1950, 1, sr, 3.6),
+    biquad('highshelf', 6100, .7, sr, 1.2),
+  ],
+  pop: sr => [
+    biquad('peaking', 350, .85, sr, -3.2),
+    biquad('peaking', 716, 2.25, sr, -5.7),
+    biquad('peaking', 1030, 2.25, sr, -.45),
+    biquad('peaking', 2200, 1.18, sr, 8.75),
+    biquad('highshelf', 4900, .7, sr, 3.1),
+  ],
 };
 
-export function vocalChain(x, sr, { reverbMix = 0.07, tone = 'tts', breath = tone === 'singer' ? 0 : Number(process.env.VOICE_BREATH ?? 0.015) } = {}) {
+export function vocalChain(x, sr, { reverbMix = 0.07, tone = 'tts', voice, breath = tone === 'tts' ? Number(process.env.VOICE_BREATH ?? 0.015) : 0 } = {}) {
   if (breath > 0) x = addBreath(x, sr, breath);
+  if (tone === 'singer' && voice?.shift > -6) tone = 'pop';
   const stages = [biquad('highpass', 120, 0.7, sr), ...(TONES[tone] ?? TONES.tts)(sr)];
   // Exciter: saturate only the top end to add the bright harmonics a
   // purpose-built singing synth has and a soft TTS voice lacks.
   const exciterHp = biquad('highpass', 2500, 0.7, sr);
   const y = new Float32Array(x.length);
+  const filtered = cascade(x, stages, new Float64Array(x.length));
   let peak = 0;
   for (const s of x) peak = Math.max(peak, Math.abs(s));
   const drive = peak > 0 ? 3 / peak : 1;
   for (let i = 0; i < x.length; i++) {
-    let s = x[i];
-    for (const f of stages) s = f(s);
+    const s = filtered[i];
     const hi = exciterHp(s);
     y[i] = s + (Math.tanh(hi * drive) / drive) * EXCITER;
   }
   compress(y, sr, { thresholdDb: -20, ratio: 4, attackMs: 3, releaseMs: 60 });
+  if (voice?.expression === 'metal') metallic(y, sr);
   return reverbMix > 0 ? reverb(y, sr, reverbMix) : y;
+}
+
+// Resonant short delays on the vocal body only. Leave the sibilants and
+// stops dry so they are not obscured by the modulated low frequencies.
+function metallic(samples, sr) {
+  const body = biquad('lowpass', 1800, .7, sr);
+  const echo = new Float32Array(Math.round(.0167 * sr));
+  const rate = 2 * Math.PI * 37 / sr;
+  for (let i=0; i<samples.length; i++) {
+    const low = body(samples[i]);
+    const at = i % echo.length;
+    const reflection = echo[at];
+    echo[at] = low + .54 * reflection;
+    samples[i] += .65 * low * Math.sin(rate * i) + .44 * reflection;
+  }
 }
 
 // Airy breath noise that follows the voice's level: high-passed noise scaled

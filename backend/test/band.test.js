@@ -3,12 +3,28 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { loadSongs } from '../src/songs.js';
 import { backingTrack, styleFor } from '../src/synth/backing.js';
-import { BAND_STYLES, bandTrack } from '../src/synth/band.js';
+import { BAND_STYLES, bandTrack, instrumentalLine } from '../src/synth/band.js';
+import { chordVoicing, guitarVoicing } from '../src/synth/voicings.js';
 import { biquad, rms } from '../src/synth/dsp.js';
 import { findPreset, loadSoundfont, renderEvents, soundfontAvailable } from '../src/synth/soundfont.js';
 
 const SR = 44100;
 const skip = !soundfontAvailable() && 'GeneralUser GS sample bank not installed';
+
+test('compact chord voicings retain the seventh', () => {
+  assert.deepEqual(chordVoicing('C7',60,3),[60,64,70]);
+  assert.deepEqual(chordVoicing('Cm7',60,4),[60,63,67,70]);
+  assert.ok(guitarVoicing('C7').includes(58));
+});
+
+test('instrumental melody replies use score notes and leave the sung line clear', () => {
+  const line = {tempo:120,intro:2,notes:[[60,1],[62,1],[null,1],[64,1]]};
+  const notes = instrumentalLine(line,0,5,7);
+  assert.ok(notes.length >= 4);
+  assert.ok(notes.every(n => n.start+n.dur<1 || n.start>=5));
+  assert.ok(notes.every(n => [0,2,4].includes(n.key%12) && n.start+n.dur<=7));
+  assert.deepEqual(instrumentalLine({...line,exact:true},0,5,7),[]);
+});
 
 // Autocorrelation pitch over 0.2-0.6 s: the first peak near the best one,
 // so a multiple of the period isn't mistaken for it.
@@ -64,7 +80,8 @@ function fourBars(beats, spb) {
 test('every band style is steady and limited, and the same seed gives the same track', { skip }, () => {
   const tempo = 120;
   const spb = 60 / tempo;
-  for (const [style, beats] of [['pop', 4], ['chill', 4], ['anthem', 4], ['country', 4], ['waltz', 3], ['jig', 3]]) {
+  for (const [style, arrangement] of Object.entries(BAND_STYLES)) {
+    const beats = arrangement.beats ?? 4;
     const bar = beats * spb;
     const opts = { tempo, style, outroStart: 3 * bar, downbeat: bar, seed: 7 };
     const a = bandTrack(fourBars(beats, spb), 4 * bar, SR, opts);

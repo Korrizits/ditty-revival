@@ -299,26 +299,54 @@ function playVoice(sf, { sample: s, g, key: k }, dst, at, held, cutAt, sr) {
   const gain = 10 ** (-Math.max(0, Math.min(1440, gv(G.attenuation))) / 200) * panToMono(gv(G.pan));
   const filtered = g[G.filterFc] < 13500 || gv(G.modEnvToFilterFc) !== 0 || gv(G.modLfoToFilterFc) !== 0;
   const q = 0.707 * 10 ** (gv(G.filterQ) / 200);
-  const lp = lowpass();
+  // Most samples have a fixed filter cutoff for many successive
+  // blocks. Keep the coefficients and filter delays in the voice loop
+  // so that only a moving envelope recalculates them.
+  let b0 = 1, b1 = 0, a1 = 0, a2 = 0, lastCutoff = -1;
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  const envPitch = gv(G.modEnvToPitch), modPitch = gv(G.modLfoToPitch), vibPitch = gv(G.vibLfoToPitch);
+  const envFilter = gv(G.modEnvToFilterFc), modFilter = gv(G.modLfoToFilterFc);
+  const modVolume = gv(G.modLfoToVolume);
+  const fixedStep = baseStep * 2 ** (baseCents / 1200);
 
   let pos = start;
   let amp0 = volAt(0);
   for (let i = 0; at + i < dst.length; i += BLOCK) {
-    const amp1 = volAt(i + BLOCK) * (gv(G.modLfoToVolume) ? 10 ** ((gv(G.modLfoToVolume) * modLfo(i)) / 200) : 1);
+    const amp1 = volAt(i + BLOCK) * (modVolume ? 10 ** ((modVolume * modLfo(i)) / 200) : 1);
     if (i >= off && amp0 < 1.6e-5) break; // released below -96 dB
-    const m = modAt(i);
-    const ml = modLfo(i);
-    const cents = baseCents + gv(G.modEnvToPitch) * m + gv(G.modLfoToPitch) * ml + gv(G.vibLfoToPitch) * vibLfo(i);
-    const step = baseStep * 2 ** (cents / 1200);
+    const m = envPitch || envFilter ? modAt(i) : 0;
+    const ml = modPitch || modFilter ? modLfo(i) : 0;
+    let step = fixedStep;
+    if (envPitch || modPitch || vibPitch) {
+      const cents = baseCents + envPitch * m + modPitch * ml + vibPitch * vibLfo(i);
+      step = baseStep * 2 ** (cents / 1200);
+    }
     if (filtered) {
-      const fc = Math.max(1500, Math.min(13500, g[G.filterFc] + gv(G.modEnvToFilterFc) * m + gv(G.modLfoToFilterFc) * ml));
-      lp.set(8.176 * timecents(fc), q, sr);
+      const fc = Math.max(1500, Math.min(13500, g[G.filterFc] + envFilter * m + modFilter * ml));
+      if (fc !== lastCutoff) {
+        const w = (2 * Math.PI * Math.min(8.176 * timecents(fc), sr * 0.45)) / sr;
+        const cos = Math.cos(w);
+        const alpha = Math.sin(w) / (2 * q);
+        const a0 = 1 + alpha;
+        b0 = (1 - cos) / 2 / a0;
+        b1 = (1 - cos) / a0;
+        a1 = (-2 * cos) / a0;
+        a2 = (1 - alpha) / a0;
+        lastCutoff = fc;
+      }
     }
     let done = false;
     for (let j = 0; j < BLOCK && at + i + j < dst.length; j++) {
       const ip = Math.floor(pos);
       let y = hermite(data[ip - 1] ?? 0, data[ip], data[ip + 1], data[ip + 2], pos - ip) / 32768;
-      if (filtered) y = lp.run(y);
+      if (filtered) {
+        const low = b0 * y + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2;
+        x2 = x1;
+        x1 = y;
+        y2 = y1;
+        y1 = low;
+        y = low;
+      }
       if (at + i + j >= 0) dst[at + i + j] += y * gain * (amp0 + ((amp1 - amp0) * j) / BLOCK);
       pos += step;
       if (loops && (mode === 1 || i + j < off)) {
@@ -338,33 +366,6 @@ function playVoice(sf, { sample: s, g, key: k }, dst, at, held, cutAt, sr) {
 function panToMono(pan) {
   const a = ((Math.max(-500, Math.min(500, pan)) + 500) / 1000) * (Math.PI / 2);
   return (Math.cos(a) + Math.sin(a)) / 2;
-}
-
-// RBJ low-pass whose cutoff can move while it runs.
-function lowpass() {
-  let b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
-  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-  return {
-    set(fc, q, sr) {
-      const w = (2 * Math.PI * Math.min(fc, sr * 0.45)) / sr;
-      const cos = Math.cos(w);
-      const alpha = Math.sin(w) / (2 * q);
-      const a0 = 1 + alpha;
-      b0 = (1 - cos) / 2 / a0;
-      b1 = (1 - cos) / a0;
-      b2 = b0;
-      a1 = (-2 * cos) / a0;
-      a2 = (1 - alpha) / a0;
-    },
-    run(x) {
-      const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-      x2 = x1;
-      x1 = x;
-      y2 = y1;
-      y1 = y;
-      return y;
-    },
-  };
 }
 
 // 4-point, 3rd-order Hermite interpolation.
