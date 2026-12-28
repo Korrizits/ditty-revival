@@ -1,73 +1,73 @@
 # Ditty Revival
 
-> **Project guide.** Start with [Quick start](#quick-start) for the repository workflow. Check [Credits](#credits) and [License](#license) before reusing any materials.
+Type a message. Let a singer perform it to a tune. Add a reaction, a picture or a clip and save a square lyric video.
 
-A revival of Zya's Ditty (ditty.it), the app that turned a typed message into a short sung video. The original's servers are gone, so this rebuilds it from scratch:
+This is an independent, local web revival of Zya's Ditty. The browser handles the editor and saved library. A Node server on the same computer sings, plays the backing and produces the MP4. Both **Ditty 2.9** and the repository's earlier **Android revival** layout are available in **My Profile → Settings**. Android Studio and an emulator are no longer needed.
 
-- **`backend/`:** a clean-room Node server for the API the original Android client used (`song/timing`, `song/play`), plus `song/video.mp4`, which renders the finished square lyric video. It fits the message to a melody, sings it with a real recorded singer (an UTAU voicebank) and mixes it over a band of sampled real instruments.
-- **`android/`:** a native Kotlin / Jetpack Compose app with the original's screens and flow. You pick a song, type a message, add a background video or GIF, and share.
-- **`samples/`:** example videos rendered by the backend.
-- **Docs:**
-  - `SONGS.md`: the song list, and how to add your own song.
-  - `REFERENCE_ANALYSIS.md`: how the original sounded and looked.
-  - `backend/README.md`: how a render works.
-  - `android/README.md`: the screens, the build and the tests.
+## Run it
 
-"Ditty Revival" is a placeholder name. This project isn't affiliated with Zya or with the owners of the Ditty name.
+Use Node.js 20.11 or newer with npm, and FFmpeg with libx264 and AAC. The video tests also use FFprobe. Install `unzip` on Linux.
 
-## Quick start
+Two neural singers perform the 19 built-in presets. **Nishiren DS v2.1 (Nishiren Gard) by Gardanana** sings the higher parts. **Aceloid 01 by ArtSpace 02 /Aden 03** sings the lower parts with OpenVPI’s PC-NSF-HiFiGAN vocoder. The Home video uses Nishiren. This setup is for noncommercial use. Read the [voice terms and credits](backend/singers/diffsinger/README.md) before installing. Content restrictions apply.
 
-1. **Backend** (Node 20+ and ffmpeg):
-   ```bash
-   cd backend
-   npm install
-   npm start
-   ```
-   It listens on http://localhost:8080. `npm test` runs the tests.
-2. **Singer:** download the voice; it isn't in the repo (see below). Without it, the backend falls back to Piper, and then to a plain tone synth.
-3. **App:** open `android/` in Android Studio (or run `gradlew assembleDebug`) and install it on an emulator. It talks to `http://10.0.2.2:8080`, which is the PC as seen from the emulator.
+Setup downloads about 806 MB of models and related files from their creators. No singer software is required outside the Node app. After setup you can work offline. First renders may take tens of seconds, depending on your computer.
 
-## Not in the repo (download these)
+From the repository root run
 
-| What | Where it goes | Get it from |
-|---|---|---|
-| **Milk - English -**, the default singing voice: an UTAU voicebank by Xepheris, about 350 MB to download and 520 MB unpacked | Extract `Milk - English -.rar` into `backend/singers/utau/voices/milk-en/` | https://xepheris.wixsite.com/milk/milk-english |
-| **Piper `en_US-ljspeech-medium`**, the fallback voice, about 61 MB | `en_US-ljspeech-medium.onnx` and `.onnx.json` in `backend/singers/piper/voices/` | https://huggingface.co/rhasspy/piper-voices (`en/en_US/ljspeech/medium`) |
+```sh
+npm run setup
+npm start
+```
 
-The band's instrument samples (GeneralUser GS, 31 MB) are included, in `backend/instruments/`.
+Open [Ditty](http://localhost:8080/), [hear the example gallery](http://localhost:8080/about#examples) or [find original Ditty videos](http://localhost:8080/about#originals). Leave the local server running while you use the app. On later runs, `npm start` checks for the two singers, installs any missing files and serves the app on the loopback interface.
 
-Also left out on purpose:
-- Zya's original APKs, the patched test build of the original app, and its patcher;
-- the reverse-engineering notes;
-- the reference clips of original Ditty videos.
+The optional [guest singers](backend/singers/utau/README.md) add three independent recorded voices. They require about 466 MB of downloads and 460 MiB on disk. On Linux, install `bsdtar` for this step. Run the following with the server stopped, then restart it.
 
-These are Zya's or other people's work.
+```sh
+npm run setup:voices
+npm start
+```
 
-## Songs
+## Make a ditty
 
-Every song is public domain or an original. The original catalog's licensed pop songs can't be recreated without permission. See `SONGS.md`.
+1. Press **+**. Write up to 140 characters. For a first take, try *My cat just stole my PIZZA!* Capitalizing a word gives it extra emphasis.
+2. Tap the cover to listen. Tap the song title to choose a tune. Open the microphone button to audition different singers with your own words. Tap **Auto** to try Natural, Hard tune or Rap. In either list, the play button previews a take and the name selects it.
+3. Choose **Next**. Enhance shows a live, seekable preview. **Text 2 GIF** matches reactions to words. **Library** lets you crop, zoom or trim a file. **Record** captures silent video with lyric cues. **WAV** saves the sung track on its own.
+4. Follow the arrow to **Filter + Share**. Pick a color treatment and download the MP4, use your browser's share sheet, post to Home, or save privately. If file sharing is unavailable, Share downloads the video.
+5. Open a saved video. **Sing again** restores the words, song, voice, delivery, filter and built-in artwork. Personal photos and camera clips stay in the finished movie. Reselect those files to reuse them. **Use song** starts with a blank message and background. The three dots change captions and privacy. Download favorites before clearing site data.
+
+[Discover](http://localhost:8080/#discover) searches songs, artists and local tags. Open **Ditty archive** for the original catalog. **My Songs** accepts a local MIDI, a solo recording or a melody you hum. A separate backing is optional. See the [song guide](SONGS.md) for formats, timing and historical editions.
+
+## What you get
+
+| Area | Included |
+| --- | --- |
+| Music | 70 arrangements from 60 distinct scores. Ten are alternate cuts or mixes. |
+| Archive | 271 listings, 62 linked to built-in arrangements. Eight additional scores are outside the archive. A missing tune requires a local source. |
+| Voices | English and Spanish pronunciation, multiple registers, held vowels, rhythmic attacks and selectable phrasing. Standard setup has 19 presets across two performers. The three guests bring the total to 22. |
+| Video | 480 × 480 H.264 at 30 fps, 44.1 kHz AAC by default, usually about 16 seconds. Short edits and imported melodies vary. |
+| Library | Posts, private videos, comments, likes, profile photo and imported songs live in this browser. Home and Discover are local views. Nothing is published by the server. |
+
+The original Voctro voices, Zya mixes, licensed pop recordings and public social service are unavailable here. The revival uses its own synthesis and arrangements. See the [reference analysis](REFERENCE_ANALYSIS.md) for sources, limitations and the distinction between archived observations and local measurements.
+
+## Development
+
+```sh
+npm ci
+npm run setup:singers
+npm test
+npx playwright install chromium
+npm run test:web
+```
+
+`npm run setup` omits development dependencies. Use `npm ci` for browser tests. They run against a temporary server in isolated browser contexts with silent playback and simulated devices. The suite can use installed Chrome when Chromium is absent. To run other engines, install them with Playwright and set `BROWSER=firefox` or `BROWSER=webkit`. Physical camera and microphone behavior depends on the browser and device.
+
+- `npm run dev` restarts Node on source changes.
+- `npm run build:songs` writes individual song documents to `dist/songs/` for external tools. The server reads the source scores directly.
+- `npm run build:gifs` regenerates the 24 local reaction thumbnails.
+- `npm run build:featured` rebuilds the [Home example](web/featured.mp4) from its [message](web/example.js), artwork, Nishiren's Pop preset and original song.
+- [Backend guide](backend/README.md) covers the API, settings, caches and render pipeline.
 
 ## Credits
 
-- **Voice:** "Milk - English -" by Xepheris (oto by Infoholic and Gehenna).
-  - Its terms: published work must state its name, commercial use needs the author's approval, and political content isn't allowed.
-  - Every rendered video shows `voice: Milk - English -`.
-  - See `backend/singers/utau/README.md`.
-- **Instruments:** GeneralUser GS by S. Christian Collins. See `backend/instruments/README.md`.
-- **Fallback voice:** Piper's ljspeech-medium voice, trained on the public-domain LJ Speech dataset.
-- **Pronunciations:** CMUdict, with its license in `backend/singers/diffsinger/data/LICENSE-cmudict`.
-- **Fonts:** open fonts under the SIL Open Font License and Apache 2.0. Their licenses are in `backend/assets/fonts/`.
-
-## License
-
-The project's own code and docs are under the [MIT license](LICENSE). Third-party files keep their own licenses:
-
-| Files | License |
-|---|---|
-| `backend/instruments/generaluser-gs/` | GeneralUser GS's license, in `LICENSE.txt` there |
-| `backend/assets/fonts/` | SIL Open Font License or Apache 2.0, per font, next to each font |
-| `backend/singers/diffsinger/data/cmudict.dict` | the CMUdict license, in `LICENSE-cmudict` |
-| `samples/` | the singing is the Milk - English - voicebank, so its terms apply: credit the voice, and get the author's approval for commercial use |
-| the voices you download (Milk - English -, Piper) | their own terms; see `backend/singers/utau/README.md` |
-
-"Ditty" is a trademark of its owner. The MIT license doesn't grant any rights to it.
+Code is under the [project MIT license](LICENSE). Third-party assets have separate terms. Retain the [neural singer and vocoder credits](backend/singers/diffsinger/README.md), [optional voicebank credits](backend/singers/utau/README.md), [GeneralUser GS license](backend/instruments/generaluser-gs/LICENSE.txt) by [S. Christian Collins](https://www.schristiancollins.com/), [CMUdict notice](backend/assets/english/LICENSE-cmudict), [font licenses](backend/assets/fonts/) and [Lucide notice](web/LICENSE-lucide). The cat photograph, palm backdrop and cover illustrations are generated artwork for this project. Ditty and Zya are referenced for identification. This is a fan project with no affiliation or endorsement.
