@@ -9,7 +9,7 @@
     "node": ">=20.11"
   },
   "scripts": {
-    "setup": "npm ci --omit=dev && npm run setup:singers",
+    "setup": "npm ci --omit=dev --ignore-scripts && npm run setup:singers",
     "setup:singers": "node backend/tools/voice.mjs --standard",
     "setup:lead": "node backend/tools/voice.mjs --nishiren",
     "setup:tenor": "node backend/tools/voice.mjs --aceloid",

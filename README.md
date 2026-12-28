@@ -53,14 +53,16 @@ The original Voctro voices, Zya mixes, licensed pop recordings and public social
 ## Development
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm run setup:singers
 npm test
 npx playwright install chromium
 npm run test:web
 ```
 
-`npm run setup` omits development dependencies. Use `npm ci` for browser tests. They run against a temporary server in isolated browser contexts with silent playback and simulated devices. The suite can use installed Chrome when Chromium is absent. To run other engines, install them with Playwright and set `BROWSER=firefox` or `BROWSER=webkit`. Physical camera and microphone behavior depends on the browser and device.
+`npm run setup` omits development dependencies. The locked packages include the CPU runtime and the Mac acceleration libraries. Skipping dependency install scripts avoids downloading unused CUDA libraries on Linux. The separate singer installer still runs and checks its downloads.
+
+The browser tests use a temporary server in isolated browser contexts with silent playback and simulated devices. The suite can use installed Chrome when Chromium is absent. To run other engines, install them with Playwright and set `BROWSER=firefox` or `BROWSER=webkit`. Physical camera and microphone behavior depends on the browser and device.
 
 - `npm run dev` restarts Node on source changes.
 - `npm run build:songs` writes individual song documents to `dist/songs/` for external tools. The server reads the source scores directly.
