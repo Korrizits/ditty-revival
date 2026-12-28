@@ -1,3 +1,5 @@
+import FFT from 'fft.js';
+
 // TD-PSOLA pitch/time modification for the tuned singing sound: every voiced
 // grain is re-spaced to the target pitch line (glides and vibrato come from
 // the caller), the vowel is sustained or squeezed to fill the note, and
@@ -8,6 +10,39 @@
 // (never truncated), marks advance steadily by the smoothed period and only
 // snap a little to the waveform, and the overlap-add is normalized by the
 // summed window so shifting up doesn't cause an amplitude ripple.
+
+// For long analysis frames, get every YIN difference from one
+// cross-correlation and two running energies. Zero-padding to win + lag
+// keeps all lags we use free of wraparound.
+function differences(win, maxLag) {
+  const n = 2 ** Math.ceil(Math.log2(win + maxLag + 1));
+  const fft = new FFT(n);
+  const a = new Float64Array(n);
+  const b = new Float64Array(n);
+  const A = new Float64Array(2 * n);
+  const B = new Float64Array(2 * n);
+  const corr = new Float64Array(2 * n);
+  return (x, offset, energy, d) => {
+    a.set(x.subarray(offset, offset + win));
+    b.set(x.subarray(offset, offset + win + maxLag + 1));
+    fft.realTransform(A, a);
+    fft.realTransform(B, b);
+    // conj(A) * B, followed by the inverse transform.
+    for (let k = 0; k <= n; k += 2) {
+      const re = A[k] * B[k] + A[k + 1] * B[k + 1];
+      const im = A[k] * B[k + 1] - A[k + 1] * B[k];
+      A[k] = re;
+      A[k + 1] = im;
+    }
+    fft.completeSpectrum(A);
+    fft.inverseTransform(corr, A);
+    let shifted = energy;
+    for (let lag = 1; lag <= maxLag + 1; lag++) {
+      shifted += b[lag + win - 1] ** 2 - b[lag - 1] ** 2;
+      d[lag] = Math.max(0, energy + shifted - 2 * corr[2 * lag]);
+    }
+  };
+}
 
 // YIN pitch per hop. Returns { hop, f0: Float32Array (0 = unvoiced), level }.
 export function trackPitch(x, sr, { minHz = 70, maxHz = 500, hopSec = 0.005 } = {}) {
@@ -20,19 +55,13 @@ export function trackPitch(x, sr, { minHz = 70, maxHz = 500, hopSec = 0.005 } = 
   const level = new Float32Array(n);
   const d = new Float64Array(maxLag + 2);
   const frames = Math.max(0, Math.floor((x.length - win - maxLag) / hop));
+  const fill = differences(win, maxLag);
   for (let fi = 0; fi < frames; fi++) {
     const s = fi * hop;
     let e = 0;
     for (let i = 0; i < win; i++) e += x[s + i] * x[s + i];
     level[fi] = Math.sqrt(e / win);
-    for (let lag = 1; lag <= maxLag; lag++) {
-      let sum = 0;
-      for (let i = 0; i < win; i++) {
-        const v = x[s + i] - x[s + i + lag];
-        sum += v * v;
-      }
-      d[lag] = sum;
-    }
+    fill(x, s, e, d);
     let run = 0;
     for (let lag = 1; lag <= maxLag; lag++) {
       run += d[lag];
@@ -272,17 +301,23 @@ function harmonicShape(x, at, period, harmonics = 12) {
   const n = Math.max(4, Math.round(2 * period));
   const a = Math.round(at - n / 2);
   const out = new Float64Array(harmonics);
+  // A windowed Goertzel pass per harmonic. It gives the same DFT
+  // magnitudes without sin/cos calls at every sample of every partial.
+  const windowed = new Float64Array(n);
+  for (let k = 0; k < n; k++) {
+    windowed[k] = (x[a + k] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * k) / n));
+  }
   let mean = 0;
   for (let h = 1; h <= harmonics; h++) {
-    let re = 0;
-    let im = 0;
+    const c = 2 * Math.cos(2 * Math.PI * h / period);
+    let p = 0, q = 0;
     for (let k = 0; k < n; k++) {
-      const v = (x[a + k] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * k) / n));
-      const ph = (2 * Math.PI * h * k) / period;
-      re += v * Math.cos(ph);
-      im -= v * Math.sin(ph);
+      const v = windowed[k] + c * p - q;
+      q = p;
+      p = v;
     }
-    out[h - 1] = Math.log(1e-6 + Math.hypot(re, im));
+    const amplitude = Math.sqrt(Math.max(0, p * p + q * q - c * p * q));
+    out[h - 1] = Math.log(1e-6 + amplitude);
     mean += out[h - 1] / harmonics;
   }
   for (let h = 0; h < harmonics; h++) out[h] -= mean;
@@ -334,13 +369,52 @@ export function tuneToNote(x, sr, targetHz, outLen, { maxConsonant = 0.08, head:
   return out;
 }
 
+// The same vowel can arrive from two different recordings with their
+// pulses out of phase. Only intervene for substantial cancellation in
+// the center of a crossfade. Shift the pulse train, never the lyric timing.
+export function joinVowel(out, at, incoming, fade, period, synthesize) {
+  if (fade < 4 * period || incoming.length < fade || at + fade > out.length) return incoming;
+  const edge = Math.floor(.2 * fade);
+  const correlation = (samples, lag) => {
+    let xx = 0, yy = 0, xy = 0;
+    for (let i = edge; i < fade - edge; i += 4) {
+      const x = out[at + i], y = samples[i + lag];
+      xx += x * x;
+      yy += y * y;
+      xy += x * y;
+    }
+    return xy / Math.sqrt(1e-8 + xx * yy);
+  };
+  // At equal levels, -0.5 means a dip of at least 3 dB at the midpoint.
+  if (correlation(incoming, 0) > -.5) return incoming;
+  const radius = Math.floor(period / 2);
+  let best = .2, lag = 0;
+  for (let k = -radius; k <= radius; k++) {
+    const fit = correlation(incoming, k);
+    if (fit > best) { best = fit; lag = k; }
+  }
+  if (!lag) return incoming;
+  const aligned = synthesize(-lag);
+  const fit = correlation(aligned, 0);
+  if (fit < .1) return incoming;
+  // Equal-power fades assume uncorrelated signals. Compensate for the
+  // additional power now that the two vowels move together.
+  for (let i = 0; i < fade; i++) {
+    const gain = 1 / Math.sqrt(1 + fit * Math.sin(Math.PI * i / fade));
+    out[at + i] *= gain;
+    aligned[i] *= gain;
+  }
+  return aligned;
+}
+
 // TD-PSOLA along a time map: the grain for output sample ts comes from
 // around source sample mapTime(ts). Voiced grains are re-spaced to hzAt(ts)
 // (read `formant` times faster to raise the formants); unvoiced ones keep
 // their natural spacing. Where hold(ts) is true (a sustained vowel) only
 // voiced grains are used, optionally wandering over neighbors. Voiced
 // grains are re-pitched where repitch(ts) is true (default: where held).
-export function psolaAlong(x, sr, marks, mapTime, outLen, { hzAt, formant = 1, hold = () => false, repitch = hold, wander = [0] } = {}) {
+// phase shifts the first grain's center by a fraction of a period in samples.
+export function psolaAlong(x, sr, marks, mapTime, outLen, { hzAt, formant = 1, hold = () => false, repitch = hold, wander = [0], phase = 0 } = {}) {
   const out = new Float32Array(Math.max(0, outLen));
   if (outLen <= 0 || !marks.length) return out;
   const nearestIndex = (ta, voicedOnly) => {
@@ -362,11 +436,11 @@ export function psolaAlong(x, sr, marks, mapTime, outLen, { hzAt, formant = 1, h
   };
 
   const weight = new Float32Array(out.length);
-  let ts = 0;
+  let ts = phase;
   let grain = 0;
   while (ts < outLen) {
     const held = hold(ts);
-    let idx = nearestIndex(mapTime(ts), held);
+    let idx = nearestIndex(mapTime(Math.max(0, ts)), held);
     if (held && wander.length > 1) {
       const j = idx + wander[grain++ % wander.length];
       if (marks[j]?.voiced) idx = j;

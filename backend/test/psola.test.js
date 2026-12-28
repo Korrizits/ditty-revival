@@ -1,26 +1,58 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { DEFAULT_VOICE, phonemeIds, piperAvailable, pitchContour, singPiper, wordIpa } from '../src/synth/piper.js';
-import { DURATIONS, patchPiper } from '../src/synth/onnxpatch.js';
-import { trackPitch, tuneToNote } from '../src/synth/psola.js';
+import { clipRap, pitchContour, rapContour } from '../src/synth/phrasing.js';
 
-const syl = (onset, vowel, coda, stress) => ({ onset, vowel, coda, stress });
+test('rap attacks fall in pitch and leave rests only at word boundaries', () => {
+  const parts = [0,0,1].map((wordIndex,i) => ({
+    wordIndex, startSec:i*.5, endSec:(i+1)*.5,
+    syllables:[{stress:1}], segments:[{midi:54}], boundary:i===2,
+  }));
+  const clipped = clipRap(parts);
+  assert.equal(clipped[0].endSec,.5);
+  assert.ok(clipped[1].endSec<.72 && clipped[2].endSec<1.22);
+  const {pitchAt} = rapContour(parts,{id:'rap',shift:-12});
+  assert.ok(pitchAt(.04)-pitchAt(.32)>2.5);
+  assert.ok(pitchAt(1.32)<pitchAt(.32));
+  assert.equal(parts[1].endSec,1);
+});
+import { joinVowel, trackPitch, tuneToNote } from '../src/synth/psola.js';
 
-test('words are spelled the way the voice was trained (espeak-style American English)', () => {
-  // Reduced unstressed vowels, a short final "ee", tapped t/d, stress marks.
-  assert.equal(wordIpa([syl(['b'], 'ah', [], 0), syl(['n'], 'ae', [], 1), syl(['n'], 'ah', [], 0)]), 'bənˈænə');
-  assert.equal(wordIpa([syl(['p'], 'aa', [], 1), syl(['r', 't'], 'iy', [], 0)]), 'pˈɑːɹɾi');
-  assert.equal(wordIpa([syl(['n'], 'eh', [], 1), syl(['v'], 'er', [], 0)]), 'nˈɛvɚ');
-  // Function words stay unstressed, as in a sentence.
-  assert.equal(wordIpa([syl(['dh'], 'ah', [], 0)]), 'ðə');
-  // A word the dictionary doesn't know stresses its first vowel.
-  assert.equal(wordIpa([syl(['p'], 'iy', []), syl(['t', 's'], 'ah', [])]), 'pˈiːtsʌ');
+test('a cancelling vowel crossfade recovers its level without shifting either endpoint', () => {
+  const period = 100, fade = 1000, at = 45;
+  const sine = i => Math.sin(2 * Math.PI * i / period);
+  const make = phase => Float32Array.from({length: fade + 100}, (_, i) => -sine(i - phase));
+  const out = new Float32Array(at + fade);
+  for (let i = 0; i < fade; i++) out[at + i] = sine(i) * Math.cos(Math.PI / 2 * i / fade);
+  const aligned = joinVowel(out, at, make(0), fade, period, make);
+  for (let i = 0; i < fade; i++) {
+    const sum = out[at + i] + Math.sin(Math.PI / 2 * i / fade) * aligned[i];
+    assert.ok(Math.abs(sum - sine(i)) < .03, `sample ${i} has a hole or a spike`);
+  }
+  assert.equal(aligned.length, fade + 100);
+  assert.ok(out.subarray(0, at).every(x => x === 0));
 });
 
-test('phoneme ids follow Piper BOS / phoneme+pad / EOS layout', () => {
-  const idMap = { '^': [1], $: [2], _: [0], a: [14], b: [15] };
-  assert.deepEqual(phonemeIds(idMap, 'ab?'), [1, 14, 0, 15, 0, 2]);
+test('short, silent and already aligned joins do not re-synthesize a recording', () => {
+  const same = Float32Array.from({length:1000}, (_, i) => Math.sin(i * Math.PI / 50));
+  const silence = new Float32Array(same.length);
+  const opposite = same.map(x => -x);
+  for (const [a,b,n] of [[same,same,750], [same,silence,750], [same,opposite,300]]) {
+    assert.equal(joinVowel(a, 0, b, n, 100, () => assert.fail('should keep original')), b);
+  }
+});
+
+test('Natural holds the start of a 600 ms note as still as a long one', () => {
+  const contour = (duration, style) => pitchContour([{startSec:0, endSec:duration, midi:66}], style);
+  for (const d of [.6, .66, .8, 1.35]) {
+    const line = contour(d, 'natural');
+    for (let ms = 150; ms < 470; ms += 5) assert.equal(line.pitchAt(ms / 1000), 66);
+    assert.ok(Math.abs(line.vibratoAt(.51)) > .1);
+  }
+  const held = contour(1.35, 'natural');
+  const cents = Array.from({length:500}, (_, i) => (held.pitchAt(.74 + i/1000) - 66) * 100);
+  const span = Math.max(...cents) - Math.min(...cents);
+  assert.ok(span >= 110 && span <= 130, `vibrato span ${span}`);
+  assert.equal(contour(1.35, 'hardtune').vibratoAt(.51), 0);
 });
 
 // A 200 Hz pulse-ish "voice" with a short noise "consonant" in front.
@@ -102,6 +134,9 @@ test('pitch line: S-curve glides, phrase scoops and delayed vibrato on long note
   }
   assert.ok(hi - lo > 0.7 && hi - lo < 1.5, `vibrato ${hi - lo} semitones peak to peak`);
   assert.equal(vibratoAt(1.1), 0, 'no vibrato on short notes');
+  assert.equal(vibratoAt(1.70), 0, 'holds start on a steady pitch');
+  assert.ok(Math.abs(pitchAt(1.40) - 67) < .04, 'the short overshoot settles within the note');
+  assert.ok(Math.abs(pitchAt(3) - 60) < .01, 'a two semitone scoop for a new phrase');
   assert.ok(pitchAt(3) < 61, `scoops up into a phrase start: ${pitchAt(3)}`);
   assert.ok(Math.abs(pitchAt(3.2) - 62) < 0.05);
   const flat = pitchContour(notes, 'hardtune');
@@ -202,69 +237,4 @@ test('formant shift brightens the timbre without changing pitch', () => {
     return f[f.length >> 1];
   };
   assert.ok(Math.abs(pitchOf(bright) - 300) < 10, `pitch ${pitchOf(bright)}`);
-});
-
-test('Piper sings a short score when the voice is installed', { skip: !piperAvailable() && 'Piper voice not installed' }, async () => {
-  const score = {
-    durationSec: 1,
-    notes: [
-      { word: 'hello', lyric: 'hel', wordIndex: 0, midi: 66, startSec: 0, durationSec: 0.4 },
-      { word: 'hello', lyric: 'lo', wordIndex: 0, midi: 69, startSec: 0.5, durationSec: 0.4 },
-    ],
-  };
-  const out = await singPiper(score, 22050);
-  assert.ok(out.length >= 22050);
-  const { f0 } = trackPitch(out, 22050);
-  const voiced = [...f0].filter((f) => f > 0).sort((a, b) => a - b);
-  assert.ok(voiced.length > 20, 'has voiced singing');
-  const median = voiced[voiced.length >> 1];
-  // Notes 66 (370 Hz) and 69 (440 Hz).
-  assert.ok(median > 340 && median < 470, `median ${median} Hz`);
-});
-
-test('patched voice reports phoneme durations and takes them back', { skip: !piperAvailable() && 'Piper voice not installed' }, async () => {
-  const ort = await import('onnxruntime-node');
-  const path = process.env.PIPER_VOICE ?? DEFAULT_VOICE;
-  const cfg = JSON.parse(readFileSync(path + '.json', 'utf8'));
-  const bytes = readFileSync(path);
-  const measure = await ort.InferenceSession.create(patchPiper(bytes, 'durations-out'));
-  const speak = await ort.InferenceSession.create(patchPiper(bytes, 'durations-in'));
-  const ids = phonemeIds(cfg.phoneme_id_map, 'hˈɛloʊ.');
-  const feeds = (d) => {
-    const f = {
-      input: new ort.Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]),
-      input_lengths: new ort.Tensor('int64', BigInt64Array.of(BigInt(ids.length)), [1]),
-      scales: new ort.Tensor('float32', Float32Array.of(0, 1, 0), [3]),
-    };
-    if (d) f[DURATIONS] = new ort.Tensor('float32', Float32Array.from(d), [1, 1, ids.length]);
-    return f;
-  };
-  const r = await measure.run(feeds());
-  const frames = Array.from(r[DURATIONS].data);
-  assert.equal(frames.length, ids.length);
-  const total = frames.reduce((a, b) => a + b, 0);
-  assert.equal(r.output.data.length, total * 256);
-  // Doubling every duration doubles the audio.
-  const doubled = await speak.run(feeds(frames.map((f) => 2 * f)));
-  assert.equal(doubled.output.data.length, 2 * total * 256);
-});
-
-test('phrase singing lands each note on its pitch, legato', { skip: !piperAvailable() && 'Piper voice not installed' }, async () => {
-  const note = (lyric, word, wordIndex, midi, startSec) => ({ lyric, word, wordIndex, midi, startSec, durationSec: 0.45 });
-  const score = { durationSec: 2, notes: [note('la', 'la', 0, 64, 0.3), note('la', 'la', 1, 67, 0.8), note('la', 'la', 2, 71, 1.3)] };
-  const sr = 22050;
-  const out = await singPiper(score, sr);
-  const { f0, hop } = trackPitch(out, sr, { minHz: 150, maxHz: 700 });
-  for (const n of score.notes) {
-    const vals = [];
-    for (let t = n.startSec + 0.15; t < n.startSec + 0.4; t += 0.01) {
-      const v = f0[Math.floor((t * sr) / hop)];
-      if (v > 0) vals.push(v);
-    }
-    vals.sort((a, b) => a - b);
-    const med = vals[vals.length >> 1];
-    const want = 440 * 2 ** ((n.midi - 69) / 12);
-    assert.ok(vals.length > 15, `note at ${n.startSec}s is sung`);
-    assert.ok(Math.abs(1200 * Math.log2(med / want)) < 60, `note at ${n.startSec}s: ${med?.toFixed(0)} Hz, want ${want.toFixed(0)}`);
-  }
 });

@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { analyzeText } from './syllables.js';
+import { analyzeLyrics } from './lyrics.js';
 import { buildScore } from './melody.js';
+import { roleFor } from './voices.js';
 import { findTrack, getChords, resolvePattern } from './songs.js';
 import { melodyOffsetBeats, transposeChord } from './music.js';
-import { FILL_SEC, WORD_SHARE, fillArrangement, melodyCapacity } from './arrange.js';
+import { FILL_SEC, WORD_SHARE, fillArrangement, melodyCapacity, exactCapacity } from './arrange.js';
 
 // Ditty clips ended on a ~3.5 s card showing the whole message while the
 // backing track played out (REFERENCE_ANALYSIS.md section 3).
@@ -13,41 +14,88 @@ export function renderId(songId, text, cleanText) {
   return createHash('sha1').update(`${songId}\n${text}\n${cleanText ?? ''}`).digest('hex').slice(0, 16);
 }
 
+// Distinguish short syllables from a single vowel held through a run of
+// short notes. The latter wants a smooth pitch line, even at high tempo.
+export function delivery(score,voice) {
+  const lengths = score.notes.map(n => n.durationSec).sort((a,b) => a-b);
+  const median = lengths[Math.floor(lengths.length/2)];
+  const onsets = score.notes.filter(n => !n.hold);
+  if (!onsets.length) return 'natural';
+  const rate = onsets.length / (score.durationSec - onsets[0].startSec);
+  const short = onsets.filter((n,i) => (onsets[i+1]?.startSec ?? score.durationSec) - n.startSec < .266);
+  const melismatic = onsets.length < score.notes.length * .9;
+  // Short repeats on an upbeat hook read as stepped speech. A word
+  // stretched over the same fast backing still deserves its long glide.
+  const hook = voice?.bank==='nishiren' && ['pop','power'].includes(voice.id)
+    && score.tempo>=110 && !score.exact && rate>=2.5;
+  const quick = short.length / onsets.length >= .46 && rate >= (melismatic ? 2.65 : 2.1);
+  return hook || quick || rate >= 3.1 || median < .216 ? 'hardtune' : 'natural';
+}
+
 // Everything one render needs: the parsed text, the sung score and the
 // patterns Ditty's rules would have picked.
-export function planRender(song, text, cleanText) {
+export function planRender(song, text, cleanText, style = 'auto', voice = roleFor(song)) {
   // The client sends both; the filtered text is what gets sung.
   const sungText = cleanText || text;
-  const words = analyzeText(sungText);
+  const words = analyzeLyrics(sungText, voice?.language);
   const numSyllables = words.reduce((n, w) => n + w.syllables.length, 0);
 
   const vocal = findTrack(song, 'SynthVocal');
   const backing = findTrack(song, 'ZyaClip');
-  const maxSyllables = vocal?.maxSyllables ?? numSyllables;
+  const exact = song.melody.exact && exactCapacity(song.melody);
+  const maxSyllables = exact ? exact.limit : Math.max(vocal?.maxSyllables ?? 48, Math.min(90, numSyllables));
   // The count-in eats into the fill time so clips stay ~16 s.
   const introSec = (melodyOffsetBeats(song.melody) * 60) / song.melody.tempo;
-  // Notes to fill; repeated words take up to WORD_SHARE of them and held
-  // (melisma) notes the rest. Holds are capped in length, so when they
-  // can't use their share, more words are repeated instead.
-  const target = melodyCapacity(song.melody, Math.max(4, FILL_SEC - introSec));
-  let sungWords;
-  let score;
-  for (const share of [WORD_SHARE, 0.85, 0.95, 1]) {
-    sungWords = fillArrangement(words, Math.min(maxSyllables, Math.round(target * share)));
-    score = buildScore(song, sungWords, maxSyllables, target);
-    if (score.notes.length >= 0.9 * target) break;
+  // Allow longer lines more singing time even on micro and short edits.
+  const cut = song.melody.cut;
+  const fillSec = cut ? Math.max(cut === 'micro' ? 6 : 9, Math.min(FILL_SEC, introSec + .2 * numSyllables)) : FILL_SEC;
+  // Some original clips ran close to 20 seconds. Use that headroom for
+  // dense lyrics instead of packing words into their shortest ornaments.
+  const target = song.melody.exact ? song.melody.notes.filter(([m]) => m != null).length
+    : melodyCapacity(song.melody, Math.max(4, fillSec - introSec), Math.min(numSyllables,90), 16.3 - introSec);
+  // Adding repetitions to an already fast passage makes the original
+  // words harder to hear. Cap added words, never the typed message.
+  const repeatTarget = exact ? exact.repeatTarget : Math.min(maxSyllables, Math.floor((fillSec-introSec)*2.85));
+  const sungWords = fillArrangement(words, Math.min(repeatTarget,Math.round(target * WORD_SHARE)));
+  const score = buildScore(song, sungWords, maxSyllables, target);
+
+  // A very short line on a slow tune may hit the hold limits early.
+  // Sustain the last word through the cadence without adding another pass.
+  if (!song.melody.exact && words.length && score.durationSec < fillSec - 1.5) {
+    const gap = fillSec - score.durationSec;
+    const tail = score.notes.at(-1);
+    tail.durationSec += Math.min(gap, 1.2);
+    score.durationSec += Math.min(gap, 1.2);
+  }
+  score.style = style === 'auto'
+    ? (process.env.SINGING_STYLE ?? voice?.style ?? delivery(score,voice)) : style;
+  score.voice = voice;
+  if (voice) {
+    // Keep a catalog song in its listed key across singer auditions.
+    const shift = song.reference || song.melody.exact ? Math.round(voice.shift / 12) * 12 : voice.shift;
+    score.transpose += shift;
+    for (const note of score.notes) {
+      note.midi += shift;
+      if (score.style === 'rap' && note.lastInWord && !note.hold) note.durationSec *= .81;
+    }
   }
 
+  // Keep the seed for the band and animation fixed between auditions.
+  const take = voice || style !== 'auto'
+    ? createHash('sha1').update([voice?.bank,voice?.layer,voice?.id,score.style].join('/')).digest('hex').slice(0, 8)
+    : '';
+
   return {
-    id: renderId(song._id, text, cleanText),
+    id: renderId(song._id, text, cleanText) + take,
     song,
     sungText,
     // The message as typed, and the words actually sung (with repeats).
     messageWords: words,
     words: sungWords,
     numSyllables,
+    capacity:exact ? exact.limit : 90,
     score,
-    totalSec: score.durationSec + OUTRO_SEC,
+    totalSec: score.durationSec + (cut === 'micro' ? 2 : cut === 'short' ? 2.8 : OUTRO_SEC),
     patterns: {
       vocal: vocal ? resolvePattern(vocal, numSyllables) : null,
       backing: backing ? resolvePattern(backing, numSyllables) : null,
@@ -71,6 +119,7 @@ export function toTiming(plan) {
       const last = notes[notes.length - 1];
       return {
         word: w.word,
+        ...(w.display ? {display:w.display} : {}),
         pos: 'NN', // placeholder: no part-of-speech tagger yet
         breathMark: w.breathMark,
         isEnd: false,
@@ -107,6 +156,8 @@ export function toTiming(plan) {
     spb: round(score.spb),
     id: plan.id,
     title: song.Song.title,
+    voice: score.voice?.id,
+    style: score.style,
     chords,
     text: plan.sungText,
     mood: song.Song.mood ?? '',

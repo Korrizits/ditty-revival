@@ -5,11 +5,13 @@
 // Notes closer than this are sung legato; a longer gap is a rest, which
 // ends the phrase.
 export const LEGATO_GAP_SEC = 0.3;
+export const IMPORT_GAP_SEC = 0.14;
 
 // Groups assigned notes into sung units: one per syllable group, with any
 // held notes attached and the consonants it ends on.
 export function buildUnits(assigned) {
   const units = [];
+  const mixedCase = assigned.some(({note})=>/[a-z]/.test(note.word || ''));
   for (let i = 0; i < assigned.length; i++) {
     const { note, syllables } = assigned[i];
     if (!syllables.length) continue;
@@ -21,32 +23,97 @@ export function buildUnits(assigned) {
       segments.push({ startSec: h.startSec, endSec: h.startSec + h.durationSec, midi: h.midi });
       if (hold.coda.length) coda = hold.coda;
     }
-    units.push({ wordIndex: note.wordIndex, syllables, coda, segments, startSec: segments[0].startSec, endSec: segments.at(-1).endSec });
+    const emphatic = mixedCase && /^[A-Z][A-Z']+$/.test(note.word);
+    units.push({ wordIndex: note.wordIndex, boundary:note.boundary, emphatic, syllables, coda, segments,
+      startSec: segments[0].startSec, endSec: segments.at(-1).endSec });
   }
   return units;
 }
 
-export function splitPhrases(units) {
+// Short messages can hold one vowel across several separated notes on an
+// imported score. Release it for the written rest and re-enter without
+// repeating the word's consonants. Keep its coda on the final note only.
+export function rearticulate(units, gap = IMPORT_GAP_SEC) {
+  return units.flatMap(unit => {
+    const parts = [];
+    let start = 0;
+    for (let i = 1; i <= unit.segments.length; i++) {
+      const next = unit.segments[i], prev = unit.segments[i-1];
+      if (next && next.startSec - prev.endSec < gap) continue;
+      if (!next && !start) return unit;
+      const segments = unit.segments.slice(start,i);
+      const syllables = start ? [{...unit.syllables.at(-1),onset:[],coda:[]}] : unit.syllables;
+      parts.push({...unit,segments,syllables,startSec:segments[0].startSec,endSec:prev.endSec,
+        coda:next ? [] : unit.coda, boundary:!next && unit.boundary});
+      start = i;
+    }
+    return parts;
+  });
+}
+
+export function splitPhrases(units, gap = LEGATO_GAP_SEC) {
   const phrases = [];
   units.forEach((u, i) => {
-    if (i === 0 || u.startSec - units[i - 1].endSec >= LEGATO_GAP_SEC) phrases.push([]);
+    if (i === 0 || u.startSec - units[i - 1].endSec >= gap) phrases.push([]);
     phrases.at(-1).push(u);
   });
   return phrases;
+}
+
+// A clipped word can leave a rest before the next beat. Keep the actual
+// consonant release, and never insert that rest in the middle of a word.
+export function clipRap(units) {
+  return units.map((u,i) => {
+    const next = units[i+1];
+    if (next && (u.wordIndex === next.wordIndex || next.startSec - u.startSec <= .43)) return u;
+    return {...u, endSec: Math.min(u.endSec,u.startSec+.205)};
+  });
+}
+
+// A spoken attack rises quickly, then falls through the vowel. Preserve
+// the note onsets and some melodic motion around the middle of the part.
+export function rapContour(units, voice) {
+  const upper = (voice?.shift ?? 0) > -6;
+  const pitches = units.map(u => u.segments[0].midi).sort((a,b) => a-b);
+  const middle = pitches[Math.floor(pitches.length/2)] ?? 60;
+  const center = upper ? Math.max(59, Math.min(68,middle)) : Math.max(47,Math.min(56,middle));
+  const attacks = units.map((u,i) => {
+    const next = units[i+1];
+    const span = next ? Math.max(.025, Math.min(.33, next.startSec - u.startSec)) : .33;
+    const weight = u.emphatic ? 2.2 : u.syllables[0]?.stress === 1 ? 1.25 : 0;
+    const root = u.segments[0].midi;
+    const pitch = center + (root - center)*.42 + weight - (voice?.id === 'lowrap' ? 1.47 : .47);
+    return { at:u.startSec, pitch, span, drop:u.boundary ? 4.3 : weight ? 2.7 : 1.75 };
+  });
+  return {
+    pitchAt(t) {
+      if (!attacks.length) return center;
+      let lo = 0, hi = attacks.length - 1;
+      while (lo < hi) {
+        const mid = (lo+hi+1)>>1;
+        if (attacks[mid].at - .05 <= t) lo = mid;
+        else hi = mid - 1;
+      }
+      const { at, pitch, span, drop } = attacks[lo];
+      const p = Math.max(-.15,Math.min(1,(t-at)/span));
+      return pitch + .85 * Math.exp(-((p-.12)**2)/.029) - drop * p * (.8 + .2*p);
+    },
+    vibratoAt: () => 0,
+  };
 }
 
 // How the voice moves between and within notes. SINGING_STYLE picks one.
 export const PITCH_STYLES = {
   // 'natural' (default), fitted to an original Ditty render
   // (REFERENCE_ANALYSIS.md section 7): notes sit flat on pitch, joined by
-  // 60-140 ms S-curve glides with a slight overshoot; each phrase scoops up
-  // into its first note; notes of half a second or more get a vibrato that
-  // starts ~0.4 s in, at ~6 Hz and about a semitone peak to peak, widening as
+  // 44-140 ms S-curve glides with a slight overshoot; each phrase scoops up
+  // into its first note; notes near 0.6 s or longer get a vibrato that
+  // starts ~0.47 s in, at ~6 Hz and about a semitone peak to peak, widening as
   // it goes, with a matching swell in level.
   natural: {
-    glideSec: 0.07, glidePerSemi: 0.01, maxGlideSec: 0.14, overshoot: 0.1,
-    scoopSemis: 1.5, scoopSec: 0.13,
-    vibratoDepth: 0.52, vibratoGrow: 0.2, vibratoHz: 5.9, vibratoDelay: 0.4, vibratoRamp: 0.25, minVibratoNote: 0.5, vibratoAm: 0.08,
+    glideSec: .044, glidePerSemi: .013, maxGlideSec: .14, overshoot: .084,
+    scoopSemis: 2, scoopSec: .13,
+    vibratoDepth: .53, vibratoGrow: .2, vibratoHz: 6, vibratoDelay: .47, vibratoRamp: .19, minVibratoNote: .58, vibratoAm: .08,
     accent: 0.15, legatoDip: 0,
   },
   // 'hardtune': the flat, stepped auto-tune and clipped notes of Ditty's
@@ -61,13 +128,22 @@ export const PITCH_STYLES = {
 
 const smoothstep = (p) => p * p * (3 - 2 * p);
 
+// The singer shapes the transitions while the delivery switch controls
+// whether notes step or glide. Hard-tuned takes always stay on pitch.
+const inflections = {
+  opera: { vibratoHz: 5.45, vibratoDepth: .7, vibratoDelay: .25, minVibratoNote: .38, vibratoRamp: .2, scoopSemis: 2 },
+  soul: { glideSec: .095, maxGlideSec: .175, scoopSec: .18, scoopSemis: 2.3, vibratoDepth: .39, vibratoDelay: .32 },
+  haunt: { vibratoHz: 3.1, vibratoDepth: .53, vibratoDelay: .16, minVibratoNote: .3, glideSec: .11, maxGlideSec: .2 },
+  twang: { glideSec: .045, maxGlideSec: .09, overshoot: .17, scoopSemis: 2.5, scoopSec: .095, vibratoHz: 6.2, vibratoDepth: .28 },
+};
+
 // One pitch line for the whole vocal, so syllables hand over without jumps.
 // `notes` are the sung notes in time order ({ startSec, endSec, midi }, held
 // notes included); a note joins the one before unless a rest of
 // LEGATO_GAP_SEC or more separates them. Returns pitchAt(t) in fractional
 // MIDI and vibratoAt(t), the vibrato's current swing (-1..1).
-export function pitchContour(notes, style = 'natural', seed = 0) {
-  const S = PITCH_STYLES[style] ?? PITCH_STYLES.natural;
+export function pitchContour(notes, style = 'natural', seed = 0, expression) {
+  const S = style === 'hardtune' ? PITCH_STYLES.hardtune : { ...PITCH_STYLES.natural, ...inflections[expression] };
   const N = notes.map((n, i) => {
     const prev = notes[i - 1];
     const next = notes[i + 1];
@@ -94,7 +170,9 @@ export function pitchContour(notes, style = 'natural', seed = 0) {
     const n = N[k];
     const len = n.sungEnd - n.start;
     if (len < S.minVibratoNote) return { swing: 0, grow: 1 };
-    const into = t - n.start - Math.min(S.vibratoDelay, 0.45 * len);
+    // Shorter notes get less of the tail. Moving the vibrato earlier
+    // makes even a single short vowel wobble before it settles.
+    const into = t - n.start - S.vibratoDelay;
     if (into <= 0) return { swing: 0, grow: 1 };
     // Settle before the glide into the next note.
     const next = N[k + 1];
@@ -114,8 +192,8 @@ export function pitchContour(notes, style = 'natural', seed = 0) {
           m = n.from + (n.midi - n.from) * smoothstep(Math.max(0, p));
         } else if (S.overshoot) {
           // Lands a touch past the note and settles back.
-          const u = (t - n.start - n.glide / 2) / 0.04;
-          m += Math.max(-0.3, Math.min(0.3, (n.midi - n.from) * S.overshoot)) * u * Math.exp(1 - u);
+          const u = (t - n.start - n.glide / 2) / .022;
+          m += Math.max(-.22, Math.min(.22, (n.midi - n.from) * S.overshoot)) * u * Math.exp(1 - u);
         }
       } else if (S.scoopSemis) {
         const len = n.sungEnd - n.start;

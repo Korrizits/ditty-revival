@@ -2,8 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fillArrangement, keyWords, melodyCapacity } from '../src/arrange.js';
 import { analyzeText } from '../src/syllables.js';
+import { delivery } from '../src/timing.js';
 
 const syl = (words) => words.reduce((n, w) => n + w.syllables.length, 0);
+
+test('automatic delivery follows the sung syllables in a melody with quick notes', () => {
+  const notes = Array.from({length:12}, (_,i) => ({startSec:i*.24,durationSec:.24}));
+  assert.equal(delivery({ notes, durationSec:2.88 }),'hardtune');
+  const held = notes.map((n,i) => ({ ...n, hold:i%3 !== 0 }));
+  assert.equal(delivery({ notes:held, durationSec:2.88 }),'natural');
+});
 
 test('melodyCapacity counts notes (not rests) within the time, looping', () => {
   const melody = { tempo: 60, notes: [[60, 1], [null, 1], [62, 1]] };

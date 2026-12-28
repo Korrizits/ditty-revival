@@ -1,34 +1,37 @@
 import { spawn } from 'node:child_process';
-import { singPlaceholder } from './placeholder.js';
-import { piperAvailable, singPiper } from './piper.js';
-import { singUtau, utauAvailable, voiceCredit } from './utau.js';
+import { singUtau, voiceCredit } from './utau.js';
 import { decodeWav } from '../audio.js';
+import { neuralBank } from './lead.js';
 
-// Picks the singing backend:
-//   SINGER_CMD set       -> external synth (README has the stdin/stdout contract)
-//   SINGER=placeholder   -> the built-in tone synth (SINGER=piper / utau force those)
-//   otherwise            -> the UTAU voicebank (real recorded singing) when
-//                           installed, else the Piper voice, else the tone synth
-export function singerName() {
+export function singerName(voice) {
   if (process.env.SINGER_CMD) return 'external';
-  const want = process.env.SINGER;
-  if (want === 'placeholder') return 'placeholder';
-  if (want !== 'piper' && utauAvailable()) return 'utau';
-  if (want !== 'utau' && piperAvailable()) return 'piper';
-  return 'placeholder';
+  if (process.env.UTAU_VOICE || !neuralBank(voice)) return 'utau';
+  return 'diffsinger';
 }
 
-// The credit a voice's terms ask for on published work, or null.
-export function singerCredit() {
-  return singerName() === 'utau' ? voiceCredit() : null;
+export function singerCredit(voice) {
+  switch (singerName(voice)) {
+    case 'diffsinger': return neuralBank(voice).credit;
+    case 'utau': return voiceCredit(voice);
+    default: return null;
+  }
 }
 
-export async function sing(score, sampleRate) {
-  const name = singerName();
-  if (name === 'external') return singExternal(process.env.SINGER_CMD, score, sampleRate);
-  if (name === 'utau') return singUtau(score, sampleRate);
-  if (name === 'piper') return singPiper(score, sampleRate);
-  return singPlaceholder(score, sampleRate);
+export function recordingTags(title, voice) {
+  const credit = singerCredit(voice);
+  if (!credit) return { title };
+  const comment = singerName(voice)==='diffsinger' ? credit+' · '+neuralBank(voice).terms
+    : credit;
+  return { title, artist:credit.replace(/^voice: /,''), comment };
+}
+
+export async function sing(score, sampleRate, progress) {
+  if (process.env.SINGER_CMD) return singExternal(process.env.SINGER_CMD, score, sampleRate);
+  if (singerName(score.voice)==='diffsinger') {
+    const {singDiffSinger} = await import('./diffsinger.js');
+    return singDiffSinger(score,sampleRate,progress);
+  }
+  return singUtau(score, sampleRate);
 }
 
 function singExternal(cmd, score, sampleRate) {
