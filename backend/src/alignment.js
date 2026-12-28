@@ -1,12 +1,13 @@
 import { barBeats } from './music.js';
 import { subdivisions } from './arrange.js';
+import { hasLowercase, singledOut } from './text.js';
 
 // A held note can highlight a stressed vowel. A short unstressed syllable
 // normally works better between beats. Keep rests outside of words.
 const light = new Set('a an the to of for in on at am is it and or my his her your its with as'.split(' '));
-function emphasis(syl) {
+function emphasis(syl, mixedCase) {
   if (syl.stress === '0') return 0;
-  if (syl.word === syl.word.toUpperCase() && syl.word.length > 1) return 1.2;
+  if (mixedCase && singledOut(syl.word)) return 1.2;
   if (syl.stress === '2' || light.has(syl.word.toLowerCase())) return .35;
   return 1;
 }
@@ -68,7 +69,8 @@ export function alignPerformance(template, fitted, sung) {
   const meter = barBeats(template.meter);
   const gaps = notes.map((note,i) => i+1 === m ? 0 : Math.max(0,
     (notes[i+1].startBeat - note.startBeat - note.beats) * beatSec));
-  const syllables = sung.map(s => ({ ...s, accent:emphasis(s) }));
+  const mixedCase = sung.some(s=>hasLowercase(s.word));
+  const syllables = sung.map(s => ({ ...s, accent:emphasis(s,mixedCase) }));
   if (!template.exact) {
     const total = notes.reduce((sum,n)=>sum+n.beats,0);
     const weights = syllables.map(s=>(s.repeat ? .67 : 1)*(.82+.38*s.accent+.17*s.sentenceEnd));

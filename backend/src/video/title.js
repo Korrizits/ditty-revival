@@ -1,3 +1,5 @@
+import { hasLowercase, singledOut } from '../text.js';
+
 // Measure ink instead of using fillText's horizontal compression. A narrow
 // headline, a script overhang and a color emoji can have very different boxes.
 const layouts = new WeakMap();
@@ -59,11 +61,8 @@ export function wrapRun(text, limit = 17) {
   return pieces;
 }
 
-const isUpper = text => /\p{Lu}/u.test(text) && !/\p{Ll}/u.test(text);
-export const singledOut = word => word.replace(/[^\p{L}]/gu,'').length > 1 && isUpper(word);
-
 export function titleWords(text) {
-  const mixed = /\p{Ll}/u.test(text) && /\p{Lu}/u.test(text);
+  const mixed = hasLowercase(text) && /\p{Lu}/u.test(text);
   const raw = text.trim().split(/\s+/);
   const message = raw.map(word => word.toUpperCase());
   let emphasis = mixed ? raw.findIndex(singledOut) : -1;

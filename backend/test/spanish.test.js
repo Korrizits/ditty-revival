@@ -12,6 +12,7 @@ import { buildScene } from '../src/video/scene.js';
 import { aliasChain, loadBank, phraseSyllables, SER0_BANK, singUtau } from '../src/synth/utau.js';
 import { assignPhonemes } from '../src/synth/phonemes.js';
 import { buildUnits } from '../src/synth/phrasing.js';
+import { leadPhrases } from '../src/synth/lead-timing.js';
 
 test('Spanish stress, glides, silent letters and the two r sounds', () => {
   assert.equal(spanishReading('cumpleaños').pattern, '0010');
@@ -29,6 +30,24 @@ test('Spanish stress, glides, silent letters and the two r sounds', () => {
 
 const song = loadSongs(join(import.meta.dirname,'..','songs')).get('textmeback');
 const ser0 = {id:'spanish', shift:-2, bank:'ser0', language:'es'};
+test('accented capitals cue the same words in the singer and video', () => {
+  for (const id of ['spanish','tenores']) {
+    const voice = roleFor(song,id);
+    const take = text => planRender(song,text,'','natural',voice);
+    const plan = take('Mi CORAZÓN canta para ti.');
+    const scene = buildScene(toTiming(plan));
+    const strong = scene.cards.filter(card=>card.move==='loud');
+    assert.ok(strong.length > 0 && strong.every(card=>card.label==='CORAZÓN'));
+    const groups = leadPhrases(plan.score).flatMap(phrase=>phrase.groups);
+    assert.deepEqual(groups.filter(g=>g.emphasized).map(g=>g.phones[0]),
+      strong.flatMap(()=>['ow','aa','ow']), id);
+    const allCaps = take('MI CORAZÓN CANTA PARA TI.');
+    assert.ok(leadPhrases(allCaps.score).every(p=>p.groups.every(g=>!g.emphasized)));
+    const timing = plan => plan.score.notes.map(n=>[n.startSec,n.durationSec,n.midi]);
+    assert.deepEqual(timing(allCaps),timing(take('mi corazón canta para ti.')));
+  }
+});
+
 test('Tenor ES keeps the t in bonito even when an English tapped t is available', () => {
   const bank = {folderFor:()=>'F3', pitches:{F3:{index:new Map([['dx ow',[{}]]])}}};
   const voice = roleFor(song, 'tenores');

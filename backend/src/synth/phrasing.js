@@ -1,6 +1,7 @@
 // Shared by the singers: sung units (syllables with their held notes),
 // phrases (units with no rest between them) and the pitch line with its
 // glides, scoops and vibrato.
+import { hasLowercase, singledOut } from '../text.js';
 
 // Notes closer than this are sung legato; a longer gap is a rest, which
 // ends the phrase.
@@ -11,7 +12,7 @@ export const IMPORT_GAP_SEC = 0.14;
 // held notes attached and the consonants it ends on.
 export function buildUnits(assigned) {
   const units = [];
-  const mixedCase = assigned.some(({note})=>/[a-z]/.test(note.word || ''));
+  const mixedCase = assigned.some(({note})=>hasLowercase(note.word || ''));
   for (let i = 0; i < assigned.length; i++) {
     const { note, syllables } = assigned[i];
     if (!syllables.length) continue;
@@ -23,7 +24,7 @@ export function buildUnits(assigned) {
       segments.push({ startSec: h.startSec, endSec: h.startSec + h.durationSec, midi: h.midi });
       if (hold.coda.length) coda = hold.coda;
     }
-    const emphatic = mixedCase && /^[A-Z][A-Z']+$/.test(note.word);
+    const emphatic = mixedCase && singledOut(note.word);
     units.push({ wordIndex: note.wordIndex, boundary:note.boundary, emphatic, syllables, coda, segments,
       startSec: segments[0].startSec, endSec: segments.at(-1).endSec });
   }

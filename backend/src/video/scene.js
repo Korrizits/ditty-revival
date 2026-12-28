@@ -1,7 +1,8 @@
 // The browser and MP4 encoder seek the same choreography by song time.
 import { lettering, palettesFor, rng } from './style.js';
 import { createLoops, matchSubject } from './loops.js';
-import { cardSize, layoutTitle, print, singledOut, titleWords, wrapRun } from './title.js';
+import { cardSize, layoutTitle, print, titleWords, wrapRun } from './title.js';
+import { singledOut } from '../text.js';
 
 export const SIZE = 480;
 export const FPS = 30;

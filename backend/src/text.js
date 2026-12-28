@@ -75,3 +75,8 @@ export function spokenInput(text, language = 'en') {
     .replace(/\p{Extended_Pictographic}/gu, c => names.has(c)?' '+names.get(c)+' ':' ');
 }
 export const canSing = text => /[a-z0-9]/i.test(spokenInput(text));
+
+// A word in capitals gets a stronger attack and a matching lyric card.
+// Callers check for lowercase elsewhere to leave all-caps messages alone.
+export const hasLowercase = text => /\p{Ll}/u.test(text);
+export const singledOut = word => /\p{Lu}.*\p{Lu}/u.test(word) && !hasLowercase(word);
