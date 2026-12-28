@@ -1,14 +1,4 @@
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
-import { loadFontMetrics } from './ttf.js';
-
-// The Ditty look (REFERENCE_ANALYSIS.md section 4), rebuilt with open fonts
-// and our own palettes: heavy display fonts for word cards, a script accent
-// font for one word on the end card, and 4-color palettes chosen by mood.
-
-export const FONTS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'fonts');
-
-const FONT_FILES = {
+export const FONT_FILES = {
   bebas: 'BebasNeue-Regular.ttf',
   anton: 'Anton-Regular.ttf',
   archivo: 'ArchivoBlack-Regular.ttf',
@@ -16,17 +6,23 @@ const FONT_FILES = {
   bungee: 'Bungee-Regular.ttf',
   marker: 'PermanentMarker-Regular.ttf',
   pacifico: 'Pacifico-Regular.ttf',
+  montserrat: 'Montserrat-ExtraBold.ttf',
+  creepster: 'Creepster-Regular.ttf',
+  jolly: 'JollyLodger-Regular.ttf',
+  pirata: 'PirataOne-Regular.ttf',
 };
 
-export const PRIMARY_FONTS = ['bebas', 'anton', 'archivo', 'alfaslab', 'bungee'];
-export const ACCENT_FONTS = ['marker', 'pacifico'];
-
-let metrics;
-export function fonts() {
-  metrics ??= Object.fromEntries(
-    Object.entries(FONT_FILES).map(([id, file]) => [id, { id, file, ...loadFontMetrics(join(FONTS_DIR, file)) }]),
-  );
-  return metrics;
+export function lettering(mood, random) {
+  const festive = mood === 'christmas' || mood === 'hanukkah';
+  const spooky = mood === 'halloween';
+  const body = random.pick(['bebas', 'montserrat', 'bebas', 'archivo']);
+  const accent = spooky ? random.pick(['creepster', 'pirata', 'jolly'])
+    : mood === 'stpatricksday' ? 'pirata' : random.pick(['marker', 'marker', 'pacifico']);
+  const main = spooky ? ['creepster', 'anton', 'jolly', 'bebas']
+    : festive ? ['bebas', 'montserrat', 'alfaslab', 'bungee']
+    : ['montserrat', 'bebas', 'montserrat', 'bebas', 'anton', 'archivo', body, body];
+  const display = spooky ? accent : body === 'bebas' ? 'bebas' : random.pick(['montserrat', 'anton', 'bebas']);
+  return { main, body, accent, display };
 }
 
 // Each palette: [background, accent, highlight, deep]. Text is white unless
@@ -38,12 +34,14 @@ const PALETTES = {
     ['#4B2340', '#2BE8E0', '#D9A95B', '#1F2752'],
   ],
   happy: [
-    ['#F2C94C', '#FF3B3B', '#4FD1E8', '#102A9E'],
+    ['#F2D45A', '#FB2834', '#55D3EB', '#031F9D'],
+    ['#E50079', '#009F29', '#1213C2', '#FA6100'],
+    ['#00A772', '#AC005C', '#F5363E', '#4A1BAC'],
     ['#FF6B9A', '#FFE45C', '#2E7BFF', '#1B1B3A'],
     ['#14B8A6', '#FFD23F', '#EE4266', '#1B1B3A'],
   ],
   sad: [
-    ['#2A1036', '#7BD3B0', '#6E7494', '#45306A'],
+    ['#2D0830', '#78C6A4', '#6E748E', '#462C60'],
     ['#1C2541', '#5BC0BE', '#3A506B', '#0B132B'],
   ],
   angry: [
@@ -53,6 +51,7 @@ const PALETTES = {
   wacky: [
     ['#0B0F14', '#00B4FF', '#FF2E88', '#C6FF00'],
     ['#19C3BE', '#B44BDB', '#15A01A', '#0D0A0B'],
+    ['#FE5100', '#123FFF', '#C6004F', '#009239'],
   ],
   romantic: [
     ['#2B00D6', '#FF2E63', '#FF6FB5', '#FFA41B'],
@@ -61,6 +60,10 @@ const PALETTES = {
   halloween: [
     ['#1A1423', '#F2762E', '#9FD356', '#0E0E0E'],
     ['#2E282A', '#E94F37', '#FCF6B1', '#0E0E0E'],
+  ],
+  stpatricksday: [
+    ['#009B44', '#E78F2C', '#004736', '#FFF6C8'],
+    ['#285148', '#EDCC62', '#F26B28', '#167D55'],
   ],
   christmas: [
     ['#0B6E2E', '#E63946', '#F1FAEE', '#073B1C'],
@@ -88,10 +91,4 @@ export function rng(seedHex) {
     int: (n) => Math.floor(next() * n),
     pick: (arr) => arr[Math.floor(next() * arr.length)],
   };
-}
-
-// Largest font size (px) at which `text` fits `maxWidth`, capped at maxSize.
-export function fitSize(font, text, maxWidth, maxSize) {
-  const em = font.measure(text);
-  return Math.max(10, Math.floor(Math.min(maxSize, em > 0 ? maxWidth / em : maxSize)));
 }
