@@ -44,8 +44,9 @@ let page = '', selectedId, profile = 'POSTS', category = '', tab = 'HOTTEST', se
 let noticeTimer, dialogLife, introTimer, preview, stageLife;
 let username = localStorage.getItem('username') || 'you';
 let photo, photoEdit, portraitUrl;
-let showFeatured = localStorage.getItem('showFeatured') !== 'no';
 let classic = localStorage.getItem('layout') !== 'android';
+const featuredDefault = classic => (localStorage.getItem('showFeatured') ?? (classic?'yes':'no'))==='yes';
+let showFeatured = featuredDefault(classic);
 const postById = id => id === featured.id ? featured : posts.find(p => p.id === id);
 const songById = id => songs.find(s => s.id === id);
 const singer = id => studio.voices?.find(v => v.id === (id && id !== 'auto' ? id : draft.song?.voice));
@@ -107,8 +108,8 @@ async function catalog() {
 function nav() {
   if (classic) return socialNav(page);
   return '<nav aria-label="Main">'+[
-    ['home','house','Home'], ['discover','search','Discover'], ['new','music','New ditty'],
-    ['activity','bell','Activity'], ['profile','user-round','My Profile'],
+    ['home','simple-home','Home'], ['discover','search','Discover'], ['new','note','New ditty'],
+    ['activity','bell','Activity'], ['profile','person','My Profile'],
   ].map(([name, symbol, label]) => name === 'new' ? btn('new',symbol,label,'create') :
     '<button data-do="'+name+'" '+(page===name?'aria-current="page"':'')+'>'+icon(symbol)+label+'</button>').join('')+'</nav>';
 }
@@ -165,7 +166,7 @@ function render(state = history.state) {
   document.title = (page === 'home' ? '' : ($('h1')?.textContent || 'Ditty Revival')+' · ')+'ditty.it';
   if (page === 'intro') introTimer = setTimeout(finishIntro, 4400);
   if (page === 'compose') bindComposer();
-  if (page === 'settings') bindPhoto();
+  if (page === 'settings') bindSettings();
   if (page === 'enhance') bindEnhance();
   if (page === 'watch') openVideo(current(), live.signal).catch(report);
   if (page === 'share') {
@@ -199,7 +200,7 @@ function home() {
   if (showFeatured) feed.push(featured);
   if (!feed.length) return header('Home')+'<section class="scroll first"><div class="start">'+
     '<strong>You text. It sings!</strong><p>Make every message a hit.</p><button data-do="new">MAKE A DITTY</button></div></section>';
-  return '<header class="brand"><h1>'+(classic?wordmark:logo)+'</h1>'+btn('help','circle-help','How it works')+'</header>'+
+  return (classic ? '<header class="brand"><h1>'+wordmark+'</h1>'+btn('help','circle-help','How it works')+'</header>' : header('Home'))+
     '<section class="scroll feed">'+feed.map(feedCard).join('')+'</section>';
 }
 function heart(p) {
@@ -267,7 +268,12 @@ function credits() {
     (extra ? '<p>Keep voice credits when publishing. Check each voicebank’s terms before commercial use. Canary also restricts political, hateful and illegal content.</p>' : '');
 }
 
-function bindPhoto() {
+function bindSettings() {
+  const featured = $('#featured');
+  $('#layout').onchange = event=>{
+    // Respect a user's saved choice or a toggle made in this same dialog.
+    if (!featured.dataset.changed) featured.setAttribute('aria-checked',String(featuredDefault(event.target.value==='classic')));
+  };
   const input = $('#newPhoto');
   const select = file => {
     photoEdit = file;
@@ -316,7 +322,7 @@ function results() {
   if (showTags && search.trim().startsWith('#')) return tags;
   return tags+(showTags && !search.trim()?'<h2 class="songsTitle">Songs</h2>':'')+songList({
     songs,archive,voices:studio.voices || [],used:new Set(posts.map(p=>p.songId)),
-    selected:page==='songs'?draft.song?.id:null,category,tab:page==='discover'?'EXPLORE':tab,search,playable,
+    selected:page==='songs'?draft.song?.id:null,category,tab:page==='discover'?'EXPLORE':tab,search,playable,titleCovers:!classic,
   });
 }
 function browse() {
@@ -359,8 +365,8 @@ function compose() {
   const spanish = voice?.language === 'es';
   const textarea = '<textarea id="message" maxlength="140" aria-label="Message" lang="'+(spanish?'es':'en')+'" placeholder="'+(spanish?'escribe tu mensaje':'type your message')+'">'+esc(draft.text)+'</textarea>';
   if (classic) return centeredComposer({draft,voice,style:styleLabel(),textarea,playIcon:'<span class="play">'+icon('play')+'</span>'});
-  return header('New ditty','back')+
-    '<div class="row selection"><button class="preview" data-do="play" aria-label="Play preview">'+art(song)+'<span class="play">'+icon('play')+'</span></button>'+
+  return header('','back')+
+    '<div class="row selection"><button class="preview" data-do="play" aria-label="Play preview">'+art(song,true)+'<span class="play">'+icon('play')+'</span></button>'+
     '<button class="change" data-do="songs">'+details(song)+'<small>tap to change song</small></button>'+btn('songs','chevron-right','Choose song')+'</div>'+
     '<div class="message">'+textarea+
     '<div class="counter">'+
@@ -423,6 +429,7 @@ function bindComposer() {
   input.oninput = change;
   change();
   if (classic) centerText(input,live.signal);
+  else input.addEventListener('focus',()=>input.parentElement.classList.add('editing'),{once:true});
 }
 
 function paintPlayButton(button, state) {
@@ -823,7 +830,10 @@ async function act(button) {
     case 'intro': return navigate('intro');
     case 'settings': return navigate('settings');
     case 'keepPrivate':
-    case 'featured': button.setAttribute('aria-checked', String(button.getAttribute('aria-checked') !== 'true')); return;
+    case 'featured':
+      button.setAttribute('aria-checked', String(button.getAttribute('aria-checked') !== 'true'));
+      if (action==='featured') button.dataset.changed = 'yes';
+      return;
     case 'saveSettings':
       if (photoEdit !== photo) {
         const updated = photoEdit;
@@ -837,7 +847,7 @@ async function act(button) {
       localStorage.setItem('layout',$('#layout').value);
       sessionStorage.setItem('key',$('#key').value.trim());
       showFeatured = $('#featured').getAttribute('aria-checked') === 'true';
-      localStorage.setItem('showFeatured', showFeatured?'yes':'no');
+      if ($('#featured').dataset.changed) localStorage.setItem('showFeatured',showFeatured?'yes':'no');
       await catalog();
       if (failure) notify(failure);
       else { back(); notify('Settings saved'); }

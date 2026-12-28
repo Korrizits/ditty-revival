@@ -47,7 +47,17 @@ const cuts = {
   bingomicro:'bingo',bingoshort:'bingo',lacucarachabeat:'lacucaracha',lacucarachalow:'lacucaracha',
   rigolettomicro:'rigoletto',rigolettoshort:'rigoletto',vivaldispringmicro:'vivaldispring',vivaldispringshort:'vivaldispring',
 };
-export function art(s) {
+// The earlier Android client used title lettering on a two-color cover.
+const androidColors = {
+  christmas:['#0b6e2e','#e63946'], halloween:['#1a1423','#f2762e'],
+  sad:['#1c2541','#5bc0be'], angry:['#14213d','#fc3d3d'],
+  wacky:['#00b4ff','#ff2e88'], stpatricksday:['#152e00','#8ad500'],
+};
+export function art(s, titleCover=false) {
+  if (titleCover) {
+    const [a,b] = androidColors[s.mood] || ['#f56c62','#e24c82'];
+    return '<span class="art titleCover" aria-hidden="true" style="--a:'+a+';--b:'+b+'"><span>'+esc(s.title)+'</span></span>';
+  }
   const sleeve = sleeves.get(s.local ? s.detail.mix : cuts[s.id] ?? s.id);
   if (sleeve) return '<span class="art sleeve" aria-hidden="true" style="'+sleeve+'"></span>';
   return '<span class="art" '+tint(s)+'><span>'+esc(s.title)+'</span></span>';
@@ -81,7 +91,7 @@ function listing(item, credits) {
     (item.artist?'<small>'+esc(item.artist)+'</small>':'')+'<small class="credits">'+esc(credits)+'</small></span>'+
     '<b>'+label+'</b></button>';
 }
-export function songList({songs, archive, voices, used, selected, category, tab, search, playable}) {
+export function songList({songs, archive, voices, used, selected, category, tab, search, playable, titleCovers=false}) {
   const isArchive = category === ARCHIVE;
   const mine = tab === 'MY SONGS';
   const query = fold(search.trim());
@@ -91,7 +101,7 @@ export function songList({songs, archive, voices, used, selected, category, tab,
   const credits = s => [names.get(s.voice),s.tempo+' BPM'].filter(Boolean).join(' · ');
   function songRow(s, more) {
     return '<div class="row song '+(selected===s.id?'selected':'')+'">'+
-      '<button class="sample" data-do="sample:'+esc(s.id)+'" aria-label="Preview '+esc(s.title)+'">'+art(s)+'<span class="play">'+icon('play')+'</span></button>'+
+      '<button class="sample" data-do="sample:'+esc(s.id)+'" aria-label="Preview '+esc(s.title)+'">'+art(s,titleCovers)+'<span class="play">'+icon('play')+'</span></button>'+
       '<button class="pick" data-do="pick:'+esc(s.id)+'">'+details(s,more)+(s.local?'':'<b>FREE</b>')+'</button>'+
       (s.local && mine ? btn('forget:'+s.id,'trash-2','Remove '+s.title):'')+'</div>';
   }

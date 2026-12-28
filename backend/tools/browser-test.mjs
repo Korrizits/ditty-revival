@@ -289,10 +289,22 @@ test('Android revival layout, song search, editor, vocals, GIF, save and private
   await click('profile');
   await click('settings');
   await page.selectOption('#layout','android');
+  assert.equal(await page.locator('#featured').getAttribute('aria-checked'),'false');
   await click('saveSettings');
   await page.waitForSelector('.bio');
   await page.reload();
   assert.equal(await page.locator('nav button').count(),5);
+  await click('home');
+  await page.waitForSelector('.first .start');
+  await click('new');
+  assert.equal(await page.locator('.compose header h1').innerText(),'');
+  assert.equal(await page.locator('.compose .titleCover').textContent(),'Text Me Back');
+  assert.equal(await page.locator('.compose .titleCover').evaluate(el=>el.clientWidth),72);
+  assert.equal(await action('singers').isVisible(),false);
+  await page.focus('#message');
+  assert.equal(await action('singers').isVisible(),true);
+  await click('back');
+  await page.waitForSelector('nav');
   await click('discover');
   await click('category:Classical');
   await page.fill('#search', 'No matches for this');
@@ -343,8 +355,11 @@ test('Android revival layout, song search, editor, vocals, GIF, save and private
   assert.equal(await action('post').textContent(), 'SAVE PRIVATE');
   await click('post');
   await page.waitForSelector('.gallery button');
+  assert.equal(await page.locator('.gallery button').count(),1);
   await click('home');
-  assert.equal(await page.locator('article').count(), 1);
+  await page.waitForSelector('.first .start');
+  assert.equal(await page.locator('article').count(),0);
+  assert.doesNotMatch(await page.innerText('main'),/Private #cat/);
   await page.reload();
   await click('profile');
   await click('profileTab:PRIVATE');
@@ -807,6 +822,9 @@ test('landscape controls leave the whole preview visible and the keyboard leaves
       await click('profile');
       await click('settings');
       await page.selectOption('#layout','android');
+      // Opt in to the featured post for the landscape movie check below.
+      await click('featured');
+      assert.equal(await page.locator('#featured').getAttribute('aria-checked'),'true');
       await click('saveSettings');
       await page.waitForSelector('.bio');
     }
