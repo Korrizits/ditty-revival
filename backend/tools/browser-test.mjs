@@ -3,7 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium, firefox, webkit } from 'playwright';
 import { createApp } from '../src/server.js';
@@ -32,7 +32,14 @@ before(async () => {
     if (process.env.CHROME_CHANNEL) options.channel = process.env.CHROME_CHANNEL;
     options.args = ['--mute-audio', '--use-fake-device-for-media-stream=device-count=2','--use-fake-ui-for-media-stream'];
   }
-  if (engine === 'firefox') options.firefoxUserPrefs = { 'media.volume_scale': '0.0' };
+  if (engine === 'firefox') {
+    options.firefoxUserPrefs = { 'media.volume_scale': '0.0' };
+    // On macOS a symlink such as /tmp in the browser path can prevent
+    // Firefox's audio decoder process from starting, even for PCM WAVs.
+    if (process.platform === 'darwin' && existsSync(firefox.executablePath())) {
+      options.executablePath = realpathSync(firefox.executablePath());
+    }
+  }
   browser = await browserType.launch(options);
 });
 after(async () => {
