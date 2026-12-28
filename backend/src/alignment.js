@@ -1,0 +1,163 @@
+import { barBeats } from './music.js';
+import { subdivisions } from './arrange.js';
+
+// A held note can highlight a stressed vowel. A short unstressed syllable
+// normally works better between beats. Keep rests outside of words.
+const light = new Set('a an the to of for in on at am is it and or my his her your its with as'.split(' '));
+function emphasis(syl) {
+  if (syl.stress === '0') return 0;
+  if (syl.word === syl.word.toUpperCase() && syl.word.length > 1) return 1.2;
+  if (syl.stress === '2' || light.has(syl.word.toLowerCase())) return .35;
+  return 1;
+}
+
+function metric(beat, meter) {
+  const step = Math.round(beat * 4);
+  if (step % (meter * 4) === 0) return 1;
+  if (meter === 4 && step % 8 === 0) return .7;
+  if (step % 4 === 0) return .38;
+  return step % 2 === 0 ? 0 : -.15;
+}
+
+function cost(s, beat, sec, rest, weight) {
+  const { lastInWord, sentenceStart, sentenceEnd, accent } = s;
+  let score = metric(beat, weight) * (.45 - .9 * accent - .5 * sentenceStart);
+  const min = .14 + .05 * accent;
+  if (sec < min) score += 200 * (min - sec) ** 2;
+  const max = .31 + .37 * accent + (sentenceEnd ? .55 : 0);
+  if (sec > max) score += 5 * (sec - max) + 3 * (sec - max) ** 2;
+  if (!lastInWord && sec > .5) score += 8 * (sec - .5);
+  if (rest > .075) score += !lastInWord ? 12 + 12 * rest : sentenceEnd ? -5 : 0;
+  if (sentenceEnd && sec < .3 && rest < .075) score += 1;
+  if (sentenceStart && sec >= .3) score -= .55;
+  // A long held repeat can push the next sentence onto a run of 16ths.
+  // Prefer durations near each syllable's share of the total vocal time.
+  // Halving or doubling a duration carries the same penalty.
+  if (s.target) score += 2.65 * Math.log(sec/s.target) ** 2 * (s.repeat ? .64 : 1);
+  return score;
+}
+
+// Keep rapid passing notes intact. A uniform subdivision limit can force
+// four syllables onto an eighth note while a long note only takes four.
+// Start with comfortable subdivisions, then give any extra syllable to
+// the note that would leave it the most time. Imports have a fixed limit.
+function splitCounts(notes, beatSec, count, exact) {
+  const seconds = notes.map(note => note.beats * beatSec);
+  if (exact) return seconds.map(subdivisions);
+  const limit = Math.max(3, Math.ceil(count / notes.length) + 2);
+  const splits = seconds.map(t => Math.min(limit, subdivisions(t)));
+  let capacity = splits.reduce((sum, n) => sum + n, 0);
+  while (capacity < count) {
+    let best = 0;
+    for (let i=1; i<notes.length; i++) {
+      if (seconds[i] / (splits[i]+1) > seconds[best] / (splits[best]+1)) best = i;
+    }
+    splits[best]++;
+    capacity++;
+  }
+  return splits;
+}
+
+// Find the least disruptive assignment of the actual sung vowels to the
+// song. Each step consumes one or more notes (a held vowel), or subdivides
+// one note among several syllables. Instrumental rests stay where written.
+export function alignPerformance(template, fitted, sung) {
+  const notes = fitted.notes;
+  const m = notes.length, n = sung.length;
+  const beatSec = 60 / template.tempo, pickup = template.pickup ?? 0;
+  const meter = barBeats(template.meter);
+  const gaps = notes.map((note,i) => i+1 === m ? 0 : Math.max(0,
+    (notes[i+1].startBeat - note.startBeat - note.beats) * beatSec));
+  const syllables = sung.map(s => ({ ...s, accent:emphasis(s) }));
+  if (!template.exact) {
+    const total = notes.reduce((sum,n)=>sum+n.beats,0);
+    const weights = syllables.map(s=>(s.repeat ? .67 : 1)*(.82+.38*s.accent+.17*s.sentenceEnd));
+    const share = total / weights.reduce((a,b)=>a+b,0);
+    for (let i=0;i<n;i++) {
+      syllables[i].target = Math.max(.138,Math.min(.53,share*beatSec*weights[i]));
+    }
+  }
+  const table = Array.from({length:m+1}, () => new Float64Array(n+1).fill(Infinity));
+  const path = Array.from({length:m+1}, () => new Int16Array(n+1));
+  // Short messages can leave an instrumental answer after a sentence.
+  // The MIDI/recording importer promises to play every supplied onset.
+  const spare = template.exact ? 0 : m - n;
+  const maxPause = spare >= 3 ? 3 : spare >= 1 ? 1 : 0;
+  // A positive step packs the number of notes sung and the following
+  // rest, a negative one counts subdivisions of a single note.
+  const stride = m + 1;
+  table[0][0] = 0;
+  const splitLimit = splitCounts(notes,beatSec,n,template.exact);
+  const holdLimit = template.exact ? Math.max(5,Math.ceil(m/n)+1) : 5;
+  for (let i = 0; i < m; i++) {
+    const note = notes[i], beat = note.startBeat - pickup;
+    const splits = splitLimit[i];
+    for (let j = 0; j < n; j++) {
+      const prior = table[i][j];
+      if (!Number.isFinite(prior)) continue;
+      const s = syllables[j];
+      let length = 0, breaks = 0;
+      for (let k = 1; k <= Math.min(holdLimit, m-i); k++) {
+        // A local performance cannot lose its last notes just because the
+        // lyric is short. Re-attack the vowel after a rest as a last resort.
+        if (k > 1 && gaps[i+k-2] > .001) {
+          if (!template.exact) break;
+          breaks += 6 + 7*gaps[i+k-2];
+        }
+        length += notes[i+k-1].beats * beatSec;
+        if (!template.exact && k > 1 && length > (s.sentenceEnd ? 2.1 : 1.55)) break;
+        const hold = (k-1) * (.63 - .35*s.accent - .24*s.sentenceEnd - .16*s.sentenceStart);
+        const value = prior + cost(s, beat, length, gaps[i+k-1], meter) + hold + breaks;
+        if (value < table[i+k][j+1]) {
+          table[i+k][j+1] = value;
+          path[i+k][j+1] = k;
+        }
+        if (!s.sentenceEnd || j+1===n || gaps[i+k-1]>.075) continue;
+        // Compare to a vowel held right through to the next phrase. The
+        // written rests still have priority. Reward pickup into a strong beat.
+        for (let skip=1; skip<=maxPause && i+k+skip<m; skip++) {
+          const after = i+k+skip;
+          const rest = (notes[after].startBeat-notes[i+k].startBeat)*beatSec;
+          if (rest > 1.03) break;
+          if (rest < .27 || gaps[after-1] > .075) continue;
+          const downbeat = metric(notes[after].startBeat-pickup,meter);
+          const restBonus = 2.6 - .64*skip + .44*downbeat - 4*(rest-.46)**2;
+          const breathed = value-restBonus;
+          if (breathed < table[after][j+1]) {
+            table[after][j+1] = breathed;
+            path[after][j+1] = k+skip*stride;
+          }
+        }
+      }
+      for (let k = 2; k <= Math.min(n-j,splits); k++) {
+        const b = note.beats / k;
+        let value = prior + (k-1) * 1.85;
+        for (let l = 0; l < k; l++) {
+          value += cost(syllables[j+l], beat+l*b, b*beatSec, l+1===k ? gaps[i] : 0, meter);
+        }
+        if (value < table[i+1][j+k]) {
+          table[i+1][j+k] = value;
+          path[i+1][j+k] = -k;
+        }
+      }
+    }
+  }
+  if (!Number.isFinite(table[m][n])) return null;
+  const result = [];
+  for (let i=m,j=n; i>0 && j>0;) {
+    const step = path[i][j];
+    const k = step > 0 ? step % stride : step;
+    if (step > 0) i -= Math.floor(step/stride);
+    if (k > 0) {
+      for (let l = 1; l <= k; l++) result.push({ ...notes[i-l], syllable:j-1, hold:l<k });
+      i-=k;
+      j--;
+    } else {
+      const base=notes[i-1], beats=base.beats / -k;
+      for (let l = 1; l <= -k; l++) result.push({ ...base, beats, startBeat:base.startBeat + (-k-l)*beats, syllable:j-l });
+      i--;
+      j+=k;
+    }
+  }
+  return { ...fitted, notes:result.reverse() };
+}

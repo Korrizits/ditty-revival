@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { analyzeText, countSyllables, expandToken, syllabifyWord } from '../src/syllables.js';
+import { analyzeLyrics } from '../src/lyrics.js';
+import { canSing } from '../src/text.js';
 import { resolvePattern } from '../src/songs.js';
 import { buildScore, fitMelody } from '../src/melody.js';
 import { decodeWav, encodeWav } from '../src/audio.js';
-import { chordToMidi } from '../src/synth/placeholder.js';
-import { autoTranspose, transposeChord } from '../src/music.js';
+import { autoTranspose, chordToMidi, transposeChord } from '../src/music.js';
 
 test('syllable counts for common words', () => {
   const cases = { pizza: 2, pasta: 2, twinkle: 2, little: 2, star: 1, cake: 1, happy: 2, banana: 3, the: 1, a: 1 };
@@ -22,6 +23,46 @@ test('analyzeText marks breaths at punctuation', () => {
   const words = analyzeText('Pizza, pasta!');
   assert.deepEqual(words.map((w) => w.word), ['Pizza', 'pasta']);
   assert.deepEqual(words.map((w) => w.breathMark), [true, true]);
+});
+
+test('birthday messages, times and prices have one pronunciation for lyrics and vocals', () => {
+  const text = 'Happy 21st birthday @Sam! Cya at 6:05 PM, #party';
+  const words = analyzeLyrics(text);
+  assert.equal(words.map(w=>w.word).join(' '),'Happy twenty first birthday Sam see ya at six oh five PM party');
+  assert.deepEqual(words.filter(w=>w.display).map(w=>w.display),['@Sam','#party']);
+  assert.deepEqual(words.filter(w=>w.breathMark).map(w=>w.word),['Sam','PM']);
+  assert.equal(words.at(-2).syllables.length,2);
+  const wake = analyzeLyrics('I am awake at 7am');
+  assert.equal(wake[1].stress,'1');
+  assert.equal(wake.at(-1).reading,'a.m.');
+  assert.equal(wake.at(-1).stress,'21');
+  const wordsOf = s=>analyzeLyrics(s).map(w=>w.word).join(' ');
+  assert.equal(wordsOf('1st 2nd 3rd 5th 11th 12th 20th 40th 100th'),'first second third fifth eleventh twelfth twentieth fortieth one hundredth');
+  assert.equal(wordsOf('1999 2000 2019 0007'),'nineteen ninety nine two thousand twenty nineteen zero zero zero seven');
+  assert.equal(wordsOf('$2.01 $0.40 $1 3.14%'),'two dollars and one cent forty cents one dollar three point one four percent');
+  assert.equal(analyzeLyrics('LMAO')[2].reading,'ay');
+});
+
+test('the performance uses sung vowels and keeps typed vowel extensions for captions', () => {
+  const line = analyzeLyrics('Memes games danced doing video banana NOOOOO!');
+  assert.deepEqual(line.map(w => w.syllables.length), [1,1,1,2,3,3,1]);
+  assert.deepEqual(line.map(w => w.stress), ['1','1','1','10','100','010','1']);
+  assert.equal(line.at(-1).word, 'NOOOOO');
+  assert.equal(line.at(-1).reading, 'no');
+  assert.equal(line.at(-1).breathMark, true);
+});
+
+test('the editor and singer agree on symbols, accented words and digits', () => {
+  assert.equal(canSing('...?!'), false);
+  for (const [text, words] of [
+    ['🐱 💙 🍕', ['cat','love','pizza']],
+    ['Café & crème', ['Cafe','and','creme']],
+    ['08 12 30 42!', ['zero','eight','twelve','thirty','forty','two']],
+    ['Can’t <3', ["Can't",'love']],
+  ]) {
+    assert.ok(canSing(text));
+    assert.deepEqual(analyzeLyrics(text).map(w => w.word), words);
+  }
 });
 
 // Mirrors the "bigpoppa" doc recovered from the APK: default BigPoppa/61,
@@ -132,6 +173,9 @@ test('chordToMidi parses major, minor and accidentals', () => {
   assert.deepEqual(chordToMidi('C'), [48, 52, 55]);
   assert.deepEqual(chordToMidi('Am'), [57, 60, 64]);
   assert.deepEqual(chordToMidi('Gb'), [54, 58, 61]);
+  assert.deepEqual(chordToMidi('G7'), [55, 59, 62, 65]);
+  assert.deepEqual(chordToMidi('Dm7'), [50, 53, 57, 60]);
+  assert.deepEqual(chordToMidi('Dbmaj7'), [49, 53, 56, 60]);
 });
 
 test('WAV round trip', () => {
@@ -139,4 +183,19 @@ test('WAV round trip', () => {
   const decoded = decodeWav(encodeWav(samples, 22050));
   assert.equal(decoded.sampleRate, 22050);
   decoded.samples.forEach((s, i) => assert.ok(Math.abs(s - samples[i]) < 1e-3));
+});
+
+test('a WAV with text credits keeps its sample payload and valid padded chunk lengths', () => {
+  const voice = new Float32Array([.95,-.13,.02,.32,-.88]);
+  const tags={title:'Corazón',artist:'Artist',comment:'Credit · CC BY 4.0'};
+  const wav=encodeWav(voice,44100,tags);
+  assert.equal(wav.readUInt32LE(4),wav.length-8);
+  assert.equal(wav.toString('ascii',36,40),'LIST');
+  assert.equal(wav.toString('ascii',44,48),'INFO');
+  for (const text of Object.values(tags)) assert.ok(wav.includes(Buffer.from(text)));
+  const start=44+wav.readUInt32LE(40);
+  assert.equal(start%2,0);
+  assert.equal(wav.toString('ascii',start,start+4),'data');
+  assert.equal(wav.readUInt32LE(start+4),voice.length*2);
+  assert.deepEqual(decodeWav(wav),decodeWav(encodeWav(voice,44100)));
 });

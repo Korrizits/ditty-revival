@@ -1,3 +1,4 @@
+import { alignPerformance } from './alignment.js';
 import { autoTranspose, melodyOffsetBeats } from './music.js';
 
 // Builds the sung score for a message: syllables fitted to the song's melody
@@ -55,42 +56,6 @@ export function fitMelody(template, numSyllables, { spare = 0, holds = () => 0, 
   return { tempo: template.tempo, totalBeats: last.startBeat + last.beats, notes };
 }
 
-// Who gets the spare notes: every sentence's last syllable first (held up
-// to the end of its phrase, like Ditty's long final "BANANA"); then, from
-// what's left, the message's first syllable and each sentence's first;
-// then one-syllable words. Within a tier the holds are spread evenly over
-// the message. Other syllables aren't held: a long note on an unstressed
-// syllable ("de-" in "deserve") is what makes a word hard to follow.
-const HOLD_TIERS = [
-  (s, i) => (i === 0 ? 2 : s.sentenceStart ? 1 : 0),
-  (s) => (s.firstInWord && s.lastInWord ? 1 : 0),
-];
-
-// Longest a held syllable may last: long holds keep the words hard to
-// follow, except a sentence's last syllable, which can ring out.
-const MAX_HOLD_SEC = 1;
-const MAX_FINAL_HOLD_SEC = 2;
-
-function planHolds(template, sung, spare) {
-  const caps = sung.map((s) => (s.sentenceEnd ? 3 : 0));
-  const maxBeats = (s) => ((sung[s].sentenceEnd ? MAX_FINAL_HOLD_SEC : MAX_HOLD_SEC) * template.tempo) / 60;
-  const fit = () => fitMelody(template, sung.length, { spare, holds: (s) => caps[s], maxBeats });
-  let fitted = fit();
-  for (const tier of HOLD_TIERS) {
-    let left = spare - fitted.notes.filter((n) => n.hold).length;
-    if (left <= 0) break;
-    const eligible = sung.map((_, i) => i).filter((i) => !caps[i] && tier(sung[i], i) > 0);
-    const stride = Math.max(1, eligible.length / left);
-    for (let j = 0; j < eligible.length && left > 0; j += stride) {
-      const i = eligible[Math.floor(j)];
-      caps[i] = Math.min(left, tier(sung[i], i));
-      left -= caps[i];
-    }
-    fitted = fit();
-  }
-  return fitted;
-}
-
 // Attaches syllables to notes and returns the score handed to a singer.
 // `target` is how many notes the vocal should fill: notes the syllables
 // don't need become melismas. melody.gate (0-1) sings only that fraction of
@@ -103,16 +68,22 @@ export function buildScore(song, words, maxSyllables, target = 0) {
       syllables.push({
         text: s,
         word: w.word,
+        reading: w.reading,
+        phones: si === 0 ? w.phones : undefined,
+        stress: w.stress?.[si],
         wordIndex: wi,
         lastInWord: last,
         firstInWord: si === 0,
+        repeat: w.repeat,
         sentenceStart: si === 0 && (wi === 0 || words[wi - 1].breathMark),
         sentenceEnd: last && (w.breathMark || wi === words.length - 1),
       });
     });
   });
   const sung = syllables.slice(0, maxSyllables);
-  const fitted = planHolds(song.melody, sung, Math.max(0, target - sung.length));
+  const frame = fitMelody(song.melody, target || sung.length);
+  const aligned = target && sung.length ? alignPerformance(song.melody, frame, sung) : null;
+  const fitted = aligned ?? fitMelody(song.melody, sung.length);
   const spb = 60 / fitted.tempo;
   const gate = song.melody.gate ?? 1;
   const transpose = autoTranspose(song.melody);
@@ -120,6 +91,7 @@ export function buildScore(song, words, maxSyllables, target = 0) {
 
   return {
     tempo: fitted.tempo,
+    exact: song.melody.exact,
     spb,
     transpose,
     // Downbeat of the melody's first full bar (after intro and pickup).
@@ -127,18 +99,28 @@ export function buildScore(song, words, maxSyllables, target = 0) {
     durationSec: (offset + fitted.totalBeats) * spb,
     notes: fitted.notes.map((note, i) => {
       const syl = sung[note.syllable];
-      const joined = fitted.notes[i + 1]?.hold;
+      const next = fitted.notes[i + 1];
+      // With fewer words than written phrases, there can be no assignment
+      // that puts every rest between words. In that case sustain the vowel
+      // across the rest, without moving the next syllable or the band.
+      const connects = next && sung[next.syllable]?.wordIndex === syl?.wordIndex;
+      const gap = connects && !song.melody.exact ? next.startBeat - note.startBeat - note.beats : 0;
+      const beats = connects ? note.beats + Math.max(0,gap) : note.beats * gate;
       return {
         midi: note.midi + transpose,
         startBeat: note.startBeat + offset,
         beats: note.beats,
         lyric: syl?.text ?? 'la',
         word: syl?.word ?? 'la',
+        reading: syl?.reading,
+        phones: syl?.phones,
+        stress: syl?.stress,
         wordIndex: syl?.wordIndex ?? -1,
         lastInWord: syl?.lastInWord ?? true,
+        boundary: syl?.sentenceEnd ?? false,
         hold: note.hold ?? false,
         startSec: (note.startBeat + offset) * spb,
-        durationSec: note.beats * spb * (joined ? 1 : gate),
+        durationSec: beats * spb,
       };
     }),
   };

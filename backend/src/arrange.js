@@ -3,12 +3,27 @@
 // ("...THE BANANA BANANA BANANA. ANGRY CAT NO BANANA BANANA BANANA BANANA",
 // "BEE BEE BEE"), and the rest of the time goes to held, melismatic notes
 // (melody.js). Very short messages get the whole phrase again.
-export const FILL_SEC = Number(process.env.FILL_SEC ?? 12);
+export const FILL_SEC = Number(process.env.FILL_SEC ?? 12.2);
 
 // Share of the melody's notes that sung words (with repeats) may take. The
 // rest are held notes, so the singing breathes instead of rattling off one
 // syllable per note.
-export const WORD_SHARE = 0.75;
+export const WORD_SHARE = 0.85;
+
+// Imported clips have fixed note times. Reserve at least 98 ms for each
+// subdivision and keep the overall delivery under 7.5 syllables/second.
+export const subdivisions = seconds => Math.max(1,Math.floor(seconds/.098));
+export function exactCapacity(melody) {
+  let seconds = 0, slots = 0;
+  for (const [midi,beats] of melody.notes) {
+    if (midi == null) continue;
+    const duration = beats * 60 / melody.tempo;
+    seconds += duration;
+    slots += subdivisions(duration);
+  }
+  const limit = Math.max(1, Math.min(90,slots, Math.floor(7.5*seconds)));
+  return {limit, repeatTarget:Math.min(limit, Math.round(4*seconds))};
+}
 
 // Words not worth repeating when they happen to end a sentence: Ditty
 // repeated the content word ("BANANA", "BEE"), not "the" or "them".
@@ -20,14 +35,20 @@ const FILLER = new Set([
 
 const syllableCount = (words, reps) => words.reduce((n, w, i) => n + w.syllables.length * reps[i], 0);
 
-// How many syllables the melody can hold within `seconds`, looping the tune.
-export function melodyCapacity(melody, seconds) {
+// Count the notes in a clip. When the written rests leave too little
+// singing time, let a long message take a few more notes at the same
+// tempo. Never extend a score just to fit added repetitions.
+export function melodyCapacity(melody, seconds, required = 0, latest = seconds) {
   const spb = 60 / melody.tempo;
   let t = 0;
-  let count = 0;
-  for (let i = 0; t < seconds; i = (i + 1) % melody.notes.length) {
+  let count = 0, slots = 0;
+  for (let i = 0; t < seconds || slots < required; i = (i + 1) % melody.notes.length) {
     const [midi, beats] = melody.notes[i];
-    if (midi != null) count++;
+    if (t >= seconds && t + beats * spb > latest) break;
+    if (midi != null) {
+      count++;
+      slots += subdivisions(beats * spb);
+    }
     t += beats * spb;
   }
   return count;
@@ -41,7 +62,7 @@ export function keyWords(words) {
   words.forEach((w, i) => {
     if (!w.breathMark && i < words.length - 1) return;
     let k = i;
-    while (k > start && FILLER.has(words[k].word.toLowerCase())) k--;
+    while (k > start && words[k].reading !== 'a.m.' && FILLER.has(words[k].word.toLowerCase())) k--;
     keys.push(k);
     start = i + 1;
   });
@@ -69,12 +90,20 @@ export function fillArrangement(words, target) {
   add(keys.at(-1), 1);
 
   const once = expand(words, reps);
+  // For a short message, lead with the complete thought. A second
+  // pass can emphasize its last word without crowding the first one.
+  const originalCount = words.reduce((sum,w)=>sum+w.syllables.length,0);
+  const fullCount = syllableCount(words,reps);
+  if (words.length >= 4 && fullCount < target * .7 && fullCount + originalCount <= target * 1.12) {
+    const verse = words.map((w,i) => ({...w, breathMark:w.breathMark||i===words.length-1}));
+    return verse.concat(once.map(w=>({...w,repeat:true})));
+  }
   const out = [...once];
-  let used = syllableCount(words, reps);
+  let used = fullCount;
   // Very short messages: the whole (repeated) phrase again, while it fits
   // (a little over is fine: there are just fewer held notes), with a breath
   // between the passes.
-  const phrase = syllableCount(words, reps);
+  const phrase = fullCount;
   while (used < target * 0.6 && used + phrase <= target * 1.15) {
     out[out.length - 1] = { ...out[out.length - 1], breathMark: true };
     out.push(...once.map((w) => ({ ...w, repeat: true })));
