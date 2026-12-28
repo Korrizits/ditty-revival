@@ -1,26 +1,18 @@
-# Not ours to publish: Zya's original app, the patched test build and its
-# patcher, the reverse-engineering notes, and other people's clips.
-/Ditty.apk
-/Ditty_v2.9.83.1201.apk
-/apk-test/
+# Downloaded singer assets and local configuration
+/backend/singers/utau/voices/
+/backend/singers/diffsinger/voices/
+.env
+.env.*
+!.env.example
+node_modules/
+/dist/
+*.log
+.DS_Store
+.idea/
+test-results/
+playwright-report/
+# Keep third-party references and original binaries out of the project.
+*.apk
 /APK_REVERSE_ENGINEERING.md
 /videos/
-
-# Third-party voices too big for the repo (README.md says where to get them).
-/backend/singers/utau/voices/
-/backend/singers/piper/voices/
-
-# Dependencies, builds, logs, test output and local settings.
-node_modules/
-.gradle/
-.kotlin/
-build/
-*.log
-/backend/logs/
-/android/local.properties
-/android/e2e/shots/
-/android/e2e/settings.xml
-/samples/*.wav
-.idea/
-*.iml
-.DS_Store
+/apk-test/
