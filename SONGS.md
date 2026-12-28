@@ -1,93 +1,67 @@
-# Song catalog
+# Songs and recordings
 
-The revival backend has **38 songs** in `backend/songs/`. 30 come from Ditty's catalog (all public domain), and the other 8 are new. All are free to use.
+[Discover](http://localhost:8080/#discover) has **70 playable arrangements from 60 scores**. Choose a song there or tap a song title in the composer. Every built-in score has a cover and a default vocal role. Open the microphone to audition another singer with the same message.
 
-The public-domain melodies are transcribed by hand in `backend/tools/build-songs.mjs`, which also holds Late Night Glow. Run `node tools/build-songs.mjs` to regenerate the song files. A test fails if the files go stale.
+## What's in the archive
 
-Every song plays over a band of real instrument samples in its style (pop, chill, anthem, country, waltz or jig; see `backend/README.md`). Old MacDonald is the country one. A song picks its style with `"backing": { "style": … }`; 3/4 songs get the waltz band and 6/8 songs the jig band.
+The [catalog](song_catalog.csv) lists **271** entries from Ditty. It includes identifiers, artists, moods, keys, tempos and singer names. The original service supplied the recordings separately. Here is how the archive works in this version.
 
-## Added
+| Listings | In the app |
+| ---: | --- |
+| 62 | Linked to local arrangements. The archive and song picker point to the same performances. |
+| 207 | Require a file. These include 143 commercial titles, 63 Zya originals and the Dreidel Song, for which I couldn't verify an early score. |
+| 2 | Listed only. The original project's two exclusions are retained. |
 
-**From Ditty's catalog (public domain)**
+The 62 include the original `beethoven5th_trigger` identifier, which opens Symphony No. 5. The 52 base tunes have ten additional versions. Amazing Grace and Symphony No. 5 have a cappella versions. Bingo, La Donna and Spring have short and micro cuts. La Cucaracha has Beat and Low Rider arrangements. Durations are estimates based on the clip format.
 
-| Group | Songs |
-|---|---|
-| Nursery and folk | Alouette, Bingo (and Ditty's "Bingo, micro"), The Farmer in the Dell, Frère Jacques, If You're Happy and You Know It, La Cucaracha (and its two beat variants), Oh My Darling Clementine, Pop Goes the Weasel, Take Me Out to the Ball Game, Irish Washerwoman, Twinkle Twinkle Little Star |
-| Hymns, holidays, bugle | Amazing Grace, Angels We Have Heard On High, Carol of the Bells, Jingle Bells, Joy to the World, O Christmas Tree, Twelve Days of Christmas, We Three Kings, We Wish You a Merry Christmas, Taps |
-| Classical | Beethoven's 5th, Für Elise, Ode to Joy, Mozart's Symphony No. 40, Vivaldi's Spring (plus its micro and short variants), Bizet's Habanera, Verdi's La Donna è Mobile (plus micro and short), Haydn's Kaiserhymne (Ditty's "German anthem"), Berlioz's Witches' Sabbath (Dies irae) |
+Eight more tunes are independent of the archive. These are Happy Birthday, Row Row Row Your Boat, Old MacDonald, In the Hall of the Mountain King, Can-Can, Yankee Doodle and the project's two originals, Text Me Back and Late Night Glow.
 
-**New:**
-- **Public domain:** Happy Birthday, Row Row Row Your Boat, Old MacDonald, In the Hall of the Mountain King, Can-Can, Yankee Doodle.
-- **Original:** Text Me Back and Late Night Glow.
+## Add a song from this device
 
-## Adding your own song
+1. Open **My Songs** or select an archive listing that needs a file. Choose a melody or use **Hum** on a browser with microphone recording. Only use material you have permission to use.
+2. Set the starting time in seconds. For a recording, enter its tempo. For a MIDI file, tap play once to analyze it, then choose a different track if the app picked the wrong part.
+3. Choose vocals alone, MIDI instruments or the original recording underneath. To use a separate backing, pick an audio file aligned to the same timeline as the lead. The same starting point applies to both files.
+4. Play the result. Check the detected note count and syllable limit, then press **Add to My Songs**. The app remembers your source in the current browser. Removing an import leaves any saved videos intact.
 
-Write the song in this plain-text form, and it goes into `tools/build-songs.mjs`:
+**MIDI** accepts Standard MIDI Files of type 0 or 1, up to 1.5 MB, with ticks per beat. The importer preserves note onsets through tempo changes and selects a single line for the voice. It can keep the remaining chord tones, other parts, instrument programs and drums. It skips long MIDI intros and leaves up to 450 ms before the first sung note.
 
-```text
-Title: Late Night Glow
-Mood: happy
-Style: chill
-Tempo: 120
-Key: Am
-Time: 4/4
-Pickup: 0
-Chords: Am:4 F:4 C:4 G:4
-Melody: A3/0.5 C4/0.5 E4/1 G4/0.5 E4/0.5 -/1 | F4/0.5 A4/0.5 G4/1 E4/0.5 C4/0.5 -/1 | ...
-```
+**Recordings** can be WAV, MP3, M4A, AAC, FLAC, OGG, WebM or MP4. Use a clear single voice or instrument. For a hum, leave a small gap between repeated notes. The pitch tracker can confuse a full band or chord with a single note. To use a full mix as backing, supply a separate lead as the melody.
 
-- **Mood:** happy, sad, wacky, angry, christmas, halloween or stpatricksday. It sets the video colors.
-- **Style:** pop, chill or anthem. 3/4 and 6/8 songs get a waltz or jig beat automatically.
-- **Pickup:** the beats of lead-in before the first full bar.
-- **Chords:** chord:beats. The allowed types are major, m, 7, m7 and maj7.
-- **Melody:** note/beats. C4 is middle C; 1 beat is a quarter note and 0.5 an eighth. `-` is a rest, and `|` between bars is optional.
-- **Lengths:** the melody and the chords must add up to the same whole number of bars.
-- **Range:** keep notes between about G3 and D5.
-- **Source:** the tune has to be an original or public domain.
+**Limits** are 50 MB combined and a start time between 0 and 3,600 seconds. The app reads up to 12.4 seconds of lead and 15.9 seconds of backing. It needs 2 to 160 notes spanning at least half a second. Long messages may need shortening to fit. Matching an archive entry supplies its title, default recording tempo, mood and singer. All imported notes and backing come from your files.
 
-## Not added
+## Score sources
 
-**1. Public domain, not added yet (23).** I didn't trust my transcription of the first 13. The last 10 were missing from the first extraction of Ditty's catalog:
-- Night on Bald Mountain
-- Brazilian National Anthem
-- Dance of the Sugar Plum Fairy
-- Waltz of the Flowers
-- Danny Boy
-- Dreidel Song
-- Ein Prosit (Ditty's "Oktoberfest!")
-- Funiculì Funiculà
-- Haru Ga Kita
-- Hava Nagila
-- La Cumparsita
-- Vesti la Giubba
-- Tarantella
-- 1812 Overture
-- Aloha ʻOe
-- Cielito Lindo
-- Deck the Halls
-- Silent Night
-- Jack and Jill
-- Pomp and Circumstance
-- Toccata and Fugue in D minor (Ditty's "Phantom")
-- La Borinqueña (Puerto Rico's anthem)
-- Do Your Ears Hang Low? (Ditty's "Does Your _____ Hang Low?")
+The [original repository](https://github.com/Korrizits/ditty-revival/tree/5f2b298/backend) supplied 38 scores. The [other 22](backend/songs/historic.js) use the following historical editions. Each entry is a short passage arranged for this app. The band plays its own accompaniment using [GeneralUser GS](backend/instruments/README.md).
 
-Ditty also had a short Bingo and an a cappella Beethoven's 5th, which are variants of songs we already have. A public-domain score or MIDI for any of these makes them quick to add.
+| Tune | Historical score or catalog record |
+| --- | --- |
+| 1812 Overture | [1812 Overture, op. 49, ed. Martin Schmeling, Breitkopf & Härtel, Orch.B. 2710, Violin I, mm. 380–387 (c. 1910)](<https://imslp.org/wiki/1812_Overture,_Op.49_(Tchaikovsky,_Pyotr)#IMSLP40750>) |
+| Aloha ʻOe | [Aloha Oe, Pacific Music Co., San Francisco, chorus, p. 4 (1890)](<https://commons.wikimedia.org/wiki/File:Aloha_oe_song_03.png>) |
+| Brazilian National Anthem | [Hymno Nacional Brazileiro, Theodoro Braga, vocal entrance, scan leaves 4 and 6 (1922)](<https://commons.wikimedia.org/wiki/File:Hymno_Nacional_Brazileiro_(Theodoro_Braga)_1922.pdf>) |
+| Cielito Lindo | [Cielito Lindo (Beautiful Heaven), Miller Music Corporation, plate 694-4, p. 5 (1923)](<https://web.ocpl.org/sheetmusic/viewfile.php?id=Cielito_lindo.pdf#page=5>) |
+| Dance of the Sugar Plum Fairy | [The Nutcracker Suite, Op. 71a, Schirmer vol. 1447, Esipoff and Deis, p. 16, bars 5–8 (1922)](<https://archive.org/details/nutcrackersuiteo00tcha/page/16/mode/1up>) |
+| Danny Boy | [Danny Boy, Boosey & Co., plate 2235-4, p. 2 (1913)](<https://commons.wikimedia.org/wiki/File:Danny_Boy_p4_-_sheet_music_1.jpg>) |
+| Deck the Halls | [Welsh Melodies with Welsh and English Poetry, vol. 2, no. 15, Nos Galan, John Thomas, p. 139 (1862)](<https://commons.wikimedia.org/wiki/File:Original_printed_version_of_Deck_the_Hall_with_Boughs_of_Holly.pdf>) |
+| Does Your \_\_\_\_\_ Hang Low? | [Turkey in the Straw, arr. A. J. Weidt, Walter Jacobs, plate 4779-1, finger style, first strain (1923)](<https://archive.org/details/turkey-in-the-straw-a.-j.-weidt>) |
+| Funiculì, Funiculà | [Funiculì-Funiculà, G. Schirmer, plate 4457, p. 7 (1886)](<https://archive.org/details/funiculfunicul00denz/page/7/mode/1up>) |
+| Haru Ga Kita | [尋常小学読本唱歌, 春が來た, Japanese Ministry of Education, Meiji 43 (1910), original print reproduced by Sayuri Ikeda](<https://www.ne.jp/asahi/sayuri/home/doyobook/doyo00okano.htm#harugakita>) |
+| Hava Nagila | [Ha-vah Na-gi-lah, Thelma Goldfarb, Echoes of Palestine, Brooklyn, p. 54, both endings of the opening strain (1929)](<https://www.zemereshet.co.il/UserFiles/Image/notes/hava_nagila_1271_3.jpg>) |
+| Jack and Jill | [Our Old Nursery Rhymes, Alfred Moffat, Augener, p. 43 (1911)](<https://www.gutenberg.org/cache/epub/61009/pg61009-images.html#JACK_AND_JILL>) |
+| La Borinqueña | [La Borinqueña, Porto Rican National Air and Dance, arr. W. S. Ripley, Carl Fischer No. 554, solo B-flat cornet, Allegro molto (1899)](<https://bandmusicpdf.org/laborinquena/>) |
+| La Cumparsita | [Pampa 3177, 88-note paper roll, Biblioteca Nacional de España RP/5194 (c. 1917, Autores.uy 15825)](<https://autores.uy/obra/15825>) |
+| Night on Bald Mountain | [Une nuit sur le mont chauve, ed. N. Rimsky-Korsakov, V. Bessel plate 1538, pp. 7–8 (1886), IMSLP 139196](<https://imslp.org/wiki/Special:ReverseLookup/139196>) |
+| Oktoberfest! | [Burschenliederbuch, 4th ed., no. 152, Ein Prosit der Gemütlichkeit, pp. 208–209, refrain (1910)](<https://commons.wikimedia.org/wiki/File:Ein_Prosit.jpg>) |
+| Phantom | [Toccata and Fugue in D minor, arr. C. Tausig, Rafael Joseffy’s Concert Repertoire I, no. 6, J. O. von Prochazka, opening Adagio (1885)](<https://www.loc.gov/item/2023855400/>) |
+| Pomp and Circumstance | [Land of Hope and Glory, Boosey & Co., plate 1978-9, p. 9, chorus (1902)](<https://archive.org/details/SM002155>) |
+| Silent Night | [The Popular Hymnal, no. 318, Silent Night! Holy Night! (1918)](<https://hymnary.org/hymn/PH1918/318>) |
+| Tarantella | [Soirées musicales, no. 8, La danza (Tarantella napoletana), Schott’s Söhne, plate 4267.8, pp. 24–25 (c. 1835)](<https://archive.org/details/imslp-musicales-rossini-gioacchino>) |
+| Vesti La Giubba | [Arioso (Canio) from Pagliacci, G. Schirmer, plate 19778, p. 3, Adagio (1906)](<https://archive.org/details/otufm-01-8-62>) |
+| Waltz of the Flowers | [The Nutcracker Suite, Op. 71a, Schirmer vol. 1447, Esipoff and Deis, p. 34, dolce cantando (1922)](<https://archive.org/details/nutcrackersuiteo00tcha/page/34/mode/1up>) |
 
-**2. Copyrighted songs (143):** these need a music-publishing license to ship. Examples:
-- Queen, Britney Spears, The Weeknd, Drake, Sia, Shakira, The Beatles, Maroon 5, Santana, Fetty Wap, Flo Rida, OneRepublic, Kenny Rogers
-- All the John Williams Star Wars cues
-- Ghostbusters, Monster Mash, Mr. Grinch, the Sesame Street "Mahna Mahna", Louie Louie
-- Fortnite emotes: The Hype, Honey Cake, Old Goldy, The Fresh
-- Chicken Dance (1950s), Guadalajara (1937) and Little Drummer Boy (1941), which are still under copyright
+For La Cumparsita, see also the [scan of the piano roll in the Spanish national library](https://archive.org/details/RP5194).
 
-Melodies of copyrighted songs can't be recreated and shipped without permission. Chord progressions alone are generally not protected.
+## Development
 
-**3. Zya's own originals (63):**
-- **Examples:** Good Day, Glitchin', Kung Fu, Bounze, Legendary, Psycho, Electric Sky, Gobbler's Delight, Letters From Camp, the "New Hip Hop" series, and New Town Road (named after Old Town Road).
-- **Not recoverable:** their melodies and audio lived on Zya's servers and aren't in the APK. It has only each song's tempo, key, voice and pattern names.
-- **Copyright:** they're Zya's work, so new originals in the same moods are the way to replace them.
+The server compiles [scorebook.js](backend/songs/scorebook.js) and the two JSON scores in [backend/songs](backend/songs/), then [applies the catalog](backend/src/catalog.js). It uses each listing's tempo, transposes the tune to its tonic and selects a vocal register. The backing follows the transposition. The band has [24 arrangement settings](backend/src/synth/band.js) including meter variants.
 
-**4. Political (2):** the Trump and Hillary campaign songs. They're left out, and the voicebank's terms forbid political content anyway.
-
-The full list of all 271, with what each one is and whether the revival has it, is in `song_catalog.csv`.
+For a new original, supply a unique ID, title, key, tempo, mood, style, chord progression and lead line in the scorebook. Its header explains beat lengths, pickups and rests. Cover assignments are in [the song picker](web/song-list.js). Run `npm test` to check the arrangements and `npm run build:songs` to export the compiled documents into `dist/songs/`. The server doesn't require that generated directory.
