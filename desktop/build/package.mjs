@@ -1,0 +1,70 @@
+import { packager } from '@electron/packager';
+import { flipFuses, FuseVersion, FuseV1Options as fuse } from '@electron/fuses';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, mkdir, cp, readFile, writeFile, rm, rename } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { icon } from './icon.mjs';
+import { materials, electron } from './materials.mjs';
+import { stageStudio } from './studio.mjs';
+import { installer } from './windows.mjs';
+
+const project = resolve(import.meta.dirname,'../..');
+const target = process.argv[2];
+if (process.platform !== 'darwin' || process.arch !== 'arm64') throw Error('Build on an Apple silicon Mac.');
+if (!['darwin-arm64','win32-x64'].includes(target)) throw Error('Choose darwin-arm64 or win32-x64.');
+const [platform,arch] = target.split('-');
+const windows = platform === 'win32';
+const {version} = JSON.parse(await readFile(join(project,'package.json')));
+if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Use a three-component release version.');
+const product = 'Ditty Revival';
+const cache = resolve(process.env.DITTY_BUILD_CACHE || join(tmpdir(),'ditty-desktop-build'));
+const dist = join(project,'dist','desktop');
+const downloads = join(cache,'downloads');
+const dest = join(dist,'Ditty-Revival-'+version+(windows ? '-Windows-x64.exe' : '-macOS-arm64.zip'));
+await mkdir(dist,{recursive:true});
+await mkdir(cache,{recursive:true,mode:0o700});
+const stage = await mkdtemp(join(cache,'package-'));
+try {
+  execFileSync('bash',[join(import.meta.dirname,'media.sh'),target,cache],{stdio:'inherit'});
+  const release = await materials(downloads,target);
+  const app = join(stage,'app');
+  await cp(join(project,'desktop/app'),app,{recursive:true});
+  await writeFile(join(app,'package.json'), JSON.stringify({
+    name:'ditty-revival', productName:product, main:'main.mjs', version, type:'module', private:true,
+  }));
+  const runtime = await stageStudio({project,stage,target,cache,release,version,downloads});
+  const artwork = await icon(project,stage,windows);
+  const [packageDir] = await packager({
+    dir:app, name:product, out:join(cache,'unpacked'), overwrite:true, platform, arch,
+    appBundleId:'com.github.korrizits.dittyrevival', appVersion:version, appCategoryType:'public.app-category.music',
+    appCopyright:'Ditty Revival contributors',
+    asar:true, asarIntegrityDigest:true, prune:false, extraResource:[runtime], icon:artwork,
+    electronVersion:electron, electronZipDir:downloads,
+    extendInfo:{
+      LSMinimumSystemVersion:'14.0',
+      NSCameraUsageDescription:'Record a silent video background for your ditty.',
+      NSMicrophoneUsageDescription:'Record a short melody for a song on this Mac.',
+    },
+    win32metadata:{CompanyName:'Ditty Revival contributors','requested-execution-level':'asInvoker'},
+  });
+  const executable = join(packageDir,product+(windows ? '.exe' : '.app'));
+  await flipFuses(executable,{
+    version:FuseVersion.V1,
+    [fuse.RunAsNode]:false, [fuse.EnableNodeOptionsEnvironmentVariable]:false,
+    [fuse.EnableNodeCliInspectArguments]:false, [fuse.OnlyLoadAppFromAsar]:true,
+    [fuse.EnableEmbeddedAsarIntegrityValidation]:true, [fuse.GrantFileProtocolExtraPrivileges]:false,
+  });
+  const output = join(stage,windows ? 'package.exe' : 'package.zip');
+  if (windows) await installer({stage,packageDir,version,artwork,output});
+  else {
+    execFileSync('codesign',['--force','--deep','--timestamp=none','--sign','-',executable],{stdio:'inherit'});
+    execFileSync('codesign',['--verify','--deep','--strict',executable],{stdio:'inherit'});
+    execFileSync('ditto',['-c','-k','--norsrc','--noextattr','--keepParent',executable,output]);
+  }
+  await cp(output,dest+'.new');
+  await rename(dest+'.new',dest);
+  console.log('Built '+dest);
+} finally {
+  await rm(stage,{recursive:true,force:true});
+}

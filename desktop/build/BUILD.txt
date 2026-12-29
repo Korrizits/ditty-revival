@@ -1,0 +1,20 @@
+Rebuilding the separate FFmpeg command-line tool
+
+The accompanying archives contain the complete, unmodified FFmpeg 8.1.4,
+x264 stable (b35605ace3ddf7c1a5d67a2eb553f034aef41d55) and zlib 1.4 sources.
+FFmpeg and x264 use GPLv2. See the accompanying license files for details.
+media.sh contains the upstream URLs, checksums and all build options.
+
+On an Apple silicon Mac use Xcode command line tools and pkg-config. For
+Windows also place LLVM-MinGW 20261215 UCRT (x86_64-w64-mingw32-* tools)
+and NASM 3.02 on PATH. Run these commands from this Source directory.
+
+    work=$(mktemp -d)
+    mkdir -p "$work/downloads"
+    cp ffmpeg-8.1.4.tar.xz x264.tar.gz zlib-1.4.tar.gz "$work/downloads"
+    bash media.sh darwin-arm64 "$work"
+    bash media.sh win32-x64 "$work"
+
+Choose the last command for Windows or the preceding one for Mac. The
+executables are written under "$work/media". No patches are applied to
+the upstream source code. The macOS app is signed locally after packaging.
