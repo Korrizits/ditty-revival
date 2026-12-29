@@ -15,7 +15,8 @@ export function leadPhrases(score) {
   if (!score.notes.length) return [];
   dictionary ??= loadCmudict(join(import.meta.dirname,'../../assets/english/cmudict.dict'));
   const rap = score.style === 'rap';
-  const sung = buildUnits(assignPhonemes(dictionary,score.notes,score.voice?.language==='es'));
+  const spanishPhones = score.voice?.language==='es' && score.voice?.bank!=='classic';
+  const sung = buildUnits(assignPhonemes(dictionary,score.notes,spanishPhones));
   const connected = score.exact ? rearticulate(sung) : sung;
   const units = rap ? clipRap(connected) : connected;
   const contour = rap ? rapContour(units,score.voice)

@@ -132,6 +132,15 @@ const smoothstep = (p) => p * p * (3 - 2 * p);
 // The singer shapes the transitions while the delivery switch controls
 // whether notes step or glide. Hard-tuned takes always stay on pitch.
 const inflections = {
+  // A long entrance in the high voice of the 2018 recordings climbs
+  // almost linearly, reaching the plateau around 180 ms. Short notes
+  // get a proportionally smaller approach. See docs/voices.md.
+  classic: {
+    glideSec:.026, glidePerSemi:.012, maxGlideSec:.132, overshoot:.023,
+    scoopSemis:7.9, scoopSec:.191, scoopPower:1.13, scoopLength:.55,
+    vibratoHz:5.9, vibratoDepth:.115, vibratoGrow:.14, vibratoDelay:.183,
+    minVibratoNote:.31, vibratoRamp:.066, vibratoAm:.02,
+  },
   opera: { vibratoHz: 5.45, vibratoDepth: .7, vibratoDelay: .25, minVibratoNote: .38, vibratoRamp: .2, scoopSemis: 2 },
   soul: { glideSec: .095, maxGlideSec: .175, scoopSec: .18, scoopSemis: 2.3, vibratoDepth: .39, vibratoDelay: .32 },
   haunt: { vibratoHz: 3.1, vibratoDepth: .53, vibratoDelay: .16, minVibratoNote: .3, glideSec: .11, maxGlideSec: .2 },
@@ -199,7 +208,7 @@ export function pitchContour(notes, style = 'natural', seed = 0, expression) {
       } else if (S.scoopSemis) {
         const len = n.sungEnd - n.start;
         const p = Math.max(0, t - n.start) / Math.min(S.scoopSec, 0.4 * len);
-        if (p < 1) m -= S.scoopSemis * Math.min(1, len / 0.3) * (1 - p) ** 2;
+        if (p < 1) m -= S.scoopSemis * Math.min(1,len/(S.scoopLength ?? .3)) * (1-p)**(S.scoopPower ?? 2);
       }
       const v = vibrato(k, t);
       return m + S.vibratoDepth * v.grow * v.swing;

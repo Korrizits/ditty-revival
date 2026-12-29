@@ -7,6 +7,10 @@ const EXCITER = Number(process.env.VOICE_EXCITER ?? 0.1);
 // and a short room keep the lead above the band. Guest recordings and
 // external speech programs need more high-frequency lift.
 const TONES = {
+  classic: sr => [
+    biquad('peaking', 1300, .95, sr, .75),
+    biquad('highshelf', 7600, .75, sr, -1.1),
+  ],
   tts: (sr) => [
     biquad('peaking', 320, 1.0, sr, -3),
     biquad('peaking', 600, 0.8, sr, -6),
@@ -72,7 +76,8 @@ export function vocalChain(x, sr, { reverbMix = 0.07, tone = 'tts', voice, breat
     const hi = exciterHp(s);
     y[i] = s + (Math.tanh(hi * drive) / drive) * EXCITER;
   }
-  compress(y, sr, { thresholdDb: -20, ratio: 4, attackMs: 3, releaseMs: 60 });
+  if (tone==='classic') compress(y,sr,{thresholdDb:-14,ratio:2,attackMs:5,releaseMs:55});
+  else compress(y, sr, { thresholdDb: -20, ratio: 4, attackMs: 3, releaseMs: 60 });
   if (voice?.expression === 'metal') metallic(y, sr);
   return reverbMix > 0 ? reverb(y, sr, reverbMix) : y;
 }

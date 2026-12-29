@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { singClassic, articulate, pitchFrames } from '../src/synth/classic.js';
+import { leadPhrases } from '../src/synth/lead-timing.js';
+import { FRAME_RATE } from '../src/synth/pulse.js';
+import { pitchContour } from '../src/synth/phrasing.js';
+import { recordingTags, singerName } from '../src/synth/index.js';
+import { spanishReading } from '../src/spanish.js';
+
+function score(words=['hello','my','friend']) {
+  const voice = {bank:'classic',id:'pop',shift:0,expression:'classic'};
+  return {voice,style:'natural',durationSec:.3+words.length*.52,notes:words.map((word,i)=>({
+    word,wordIndex:i,startSec:.3+i*.52,durationSec:.5,midi:70-i,lastInWord:true,
+  }))};
+}
+const rms = x=>Math.sqrt(x.reduce((a,v)=>a+v*v,0)/x.length);
+
+test('a long Classic attack rises into tune and shorter attacks scale down',()=>{
+  const pitch = duration=>pitchContour([{midi:71,startSec:0,endSec:duration}],'natural',0,'classic');
+  const held = pitch(.8);
+  assert.ok(Math.abs(held.pitchAt(0)-63.1)<.001);
+  assert.ok(held.pitchAt(.09)>66 && held.pitchAt(.09)<68.5);
+  assert.ok(Math.abs(held.pitchAt(.18)-71)<.35);
+  for (let i=40;i<130;i++) assert.ok(Math.abs(held.pitchAt(i/200)-71)<.15);
+  assert.ok(pitch(.15).pitchAt(0)>68);
+  const locked = pitchContour([{midi:71,startSec:0,endSec:1}],'hardtune',0,'classic');
+  for (const t of [0,.04,.18,.55,.98]) assert.equal(locked.pitchAt(t),71);
+});
+
+test('consonant clusters fit their own syllables on the acoustic clock',()=>{
+  const dense = score(['strengths','twelfths','strict','rhythms','text','me']);
+  dense.notes.forEach((note,i)=>{note.startSec=.14*i;note.durationSec=.13;});
+  for (const phrase of leadPhrases(dense)) {
+    const p = articulate(phrase);
+    const freq = pitchFrames(phrase);
+    assert.equal(p[0].start,0);
+    assert.equal(p.at(-1).stop,freq.length);
+    for (let i=0;i<p.length;i++) {
+      assert.ok(p[i].start<p[i].stop);
+      if (i) assert.equal(p[i-1].stop,p[i].start);
+    }
+    assert.ok(p.some(v=>v.phone==='k'));
+    assert.ok(p.some(v=>v.phone==='th'));
+  }
+});
+
+test('deterministic local render respects a long written rest and a held coda',()=>{
+  const s = score(['phone','call']);
+  s.notes[1].startSec=2.7;
+  s.notes.splice(1,0,{...s.notes[0],startSec:.8,durationSec:.4,midi:67,hold:true});
+  s.durationSec=3.2;
+  const phrases=leadPhrases(s);
+  assert.equal(phrases.length,2);
+  const phones=articulate(phrases[0]);
+  assert.equal(phones.filter(p=>p.phone==='n').length,1);
+  const core=phones.find(p=>p.phone==='ow');
+  assert.ok((core.stop-core.start)/FRAME_RATE>.7);
+  const stages=[];
+  const first=singClassic(s,44100,x=>stages.push(x));
+  assert.ok(first.every(Number.isFinite));
+  assert.ok(rms(first.subarray(17000,41000))>.02);
+  assert.equal(rms(first.subarray(67000,106000)),0);
+  assert.ok(rms(first.subarray(124000,131000))>.02);
+  assert.deepEqual(first,singClassic(s));
+  assert.deepEqual(stages,['timing','expression','singing','expression','singing']);
+  assert.equal(singClassic(s,22050).length,Math.floor(first.length/2));
+});
+
+test('Spanish phones use the compact inventory and silent input needs no bank',()=>{
+  const s = score(['perro','niña','cielo','jugar']);
+  s.voice.language='es';
+  for (const note of s.notes) note.phones=spanishReading(note.word).phones;
+  const audio=singClassic(s);
+  assert.ok(audio.every(Number.isFinite));
+  assert.ok(rms(audio)>.015);
+  assert.equal(rms(singClassic({...s,notes:[]})),0);
+  if (!process.env.SINGER_CMD && !process.env.UTAU_VOICE) {
+    assert.equal(singerName(s.voice),'classic');
+    assert.equal(recordingTags('Hello',s.voice).artist,'Ditty Revival Classic');
+  }
+});

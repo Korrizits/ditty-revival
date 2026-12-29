@@ -2,15 +2,18 @@ import { spawn } from 'node:child_process';
 import { singUtau, voiceCredit } from './utau.js';
 import { decodeWav } from '../audio.js';
 import { neuralBank } from './lead.js';
+import { singClassic } from './classic.js';
 
 export function singerName(voice) {
   if (process.env.SINGER_CMD) return 'external';
+  if (!process.env.UTAU_VOICE && voice?.bank==='classic') return 'classic';
   if (process.env.UTAU_VOICE || !neuralBank(voice)) return 'utau';
   return 'diffsinger';
 }
 
 export function singerCredit(voice) {
   switch (singerName(voice)) {
+    case 'classic': return 'voice: Ditty Revival Classic';
     case 'diffsinger': return neuralBank(voice).credit;
     case 'utau': return voiceCredit(voice);
     default: return null;
@@ -27,6 +30,7 @@ export function recordingTags(title, voice) {
 
 export async function sing(score, sampleRate, progress) {
   if (process.env.SINGER_CMD) return singExternal(process.env.SINGER_CMD, score, sampleRate);
+  if (singerName(score.voice)==='classic') return singClassic(score,sampleRate,progress);
   if (singerName(score.voice)==='diffsinger') {
     const {singDiffSinger} = await import('./diffsinger.js');
     return singDiffSinger(score,sampleRate,progress);

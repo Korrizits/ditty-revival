@@ -1,0 +1,79 @@
+import pop from '../../assets/classic/pop.json' with {type:'json'};
+import { compileSinger } from './acoustic.js';
+import { midiToHz } from './dsp.js';
+import { HOP, leadPhrases } from './lead-timing.js';
+import { FRAME_RATE, SAMPLE_RATE, synthesize } from './pulse.js';
+import { resample } from './resample.js';
+import { spectrum } from './spectrum.js';
+
+const high = compileSinger(pop);
+const frames = hop=>Math.round(hop*HOP*FRAME_RATE/SAMPLE_RATE);
+
+// Typical consonant lengths in milliseconds. For a cluster, reserve a
+// vowel core first and compress the consonants together. A new syllable
+// always starts at its own score boundary, regardless of earlier rounding.
+const durations = {
+  b:61,ch:79,d:55,dh:47,f:69,g:54,hh:56,jh:70,k:66,l:74,m:79,n:68,ng:68,
+  p:64,r:69,s:82,sh:80,t:61,th:65,v:62,w:73,y:61,z:76,zh:74,gs:38,
+};
+
+export function articulate(phrase,style) {
+  const segments = [];
+  const speed = style==='rap' ? .85 : 1;
+  for (const group of phrase.groups) {
+    const {phones} = group;
+    const start = frames(group.at-phrase.start);
+    const stop = frames(group.at-phrase.start+group.length);
+    const count = stop-start;
+    const silent = phones[0]==='SP';
+    const tail = phones.slice(1).map(p=>speed*(durations[p] ?? 60)*FRAME_RATE/1000);
+    const demand = tail.reduce((a,b)=>a+b,0);
+    const available = Math.max(tail.length,Math.floor(count*(silent ? .88 : tail.length>1 ? .68 : .48)));
+    const ratio = Math.min(1,available/Math.max(1,demand));
+    // Work back from the exact onset of the next vowel.
+    const points = [stop];
+    let used = 0;
+    for (let j=tail.length-1; j>=0; j--) {
+      used += tail[j]*ratio;
+      points.unshift(Math.max(start+j+1,Math.min(points[0]-1,stop-Math.round(used))));
+    }
+    let at = start;
+    for (let i=0; i<phones.length; i++) {
+      const phone = phones[i]==='SP' ? 'sp' : phones[i];
+      segments.push({phone,start:at,stop:points[i],emphasized:group.emphasized && i===0});
+      at = points[i];
+    }
+  }
+  return segments;
+}
+
+export function pitchFrames(phrase) {
+  const midi=phrase.midi;
+  return Float32Array.from({length:frames(phrase.frames)},(_,j)=>{
+    // Both pitch clocks refer to frame centers.
+    const at = Math.max(0,Math.min(midi.length-1,(j+.5)*SAMPLE_RATE/(FRAME_RATE*HOP)-.5));
+    const left = Math.floor(at);
+    const pitch = midi[left]+(at-left)*((midi[left+1] ?? midi[left])-midi[left]);
+    return midiToHz(pitch);
+  });
+}
+
+export function singClassic(score,sampleRate=SAMPLE_RATE,progress=()=>{}) {
+  const voice = score.voice ?? {};
+  const out = new Float32Array(Math.ceil((score.durationSec+1.5)*SAMPLE_RATE));
+  progress('timing');
+  for (const phrase of leadPhrases(score)) {
+    const segments = articulate(phrase,score.style);
+    const frequency = pitchFrames(phrase);
+    progress('expression');
+    const frames = spectrum(high,frequency,segments,voice,phrase.start+17879);
+    progress('singing');
+    const pcm = synthesize(frames);
+    const start = phrase.start*HOP;
+    const from = Math.max(0,-start), to = Math.min(pcm.length,out.length-start);
+    for (let j=from; j<to; j++) {
+      out[start+j] += pcm[j]*Math.min(1,(j-from)/96,(to-j-1)/180);
+    }
+  }
+  return resample(out,SAMPLE_RATE,sampleRate);
+}
