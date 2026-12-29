@@ -1,6 +1,6 @@
 # Guest singers
 
-The [19 default presets](../diffsinger/README.md) work without any of the banks here. The optional guests provide three more performers, each with its own recorded transitions. Adding one leaves **Match the song** and all existing presets unchanged.
+The [19 default presets](../../assets/classic/README.md) work without any of the banks here. The optional guests provide three more performers, each with its own recorded transitions. Adding one leaves **Match the song** and all existing presets unchanged.
 
 ## Setup
 

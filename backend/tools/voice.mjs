@@ -1,24 +1,14 @@
-// Install directly from each creator. Verify every requested block before
-// extracting the files used by the local synthesizer.
+// Optional recorded guests for the web runtime. The built-in singers need no setup.
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { execFileSync } from 'node:child_process';
-import { LEAD_FOLDER, LEAD_TERMS, leadInstalled, tenor } from '../src/synth/lead.js';
 import { singersDir } from '../src/synth/paths.js';
 
 const tar = process.platform === 'linux' ? 'bsdtar' : 'tar';
 const voices = {
-  nishiren: {
-    id:'nishiren', name:'Nishiren DS v2.1 by Gardanana', mb:444, folder:LEAD_FOLDER,
-    engine:'diffsinger', terms:LEAD_TERMS, ready:leadInstalled,
-  },
-  aceloid: {
-    id:tenor.id, name:'Aceloid 01 by ArtSpace 02 /Aden 03 + OpenVPI', mb:182, folder:tenor.folder,
-    engine:'diffsinger', terms:'backend/singers/diffsinger/README.md', ready:tenor.installed,
-  },
   canary: {
     id:'canary', name:'Canary Arpasing by JAE VOCAL PROJECT', mb:97, folder:'Canary Arpasing 1.0',
     ref:'https://www.dropbox.com/s/7w9po25ns55smok/Canary%20Arpasing%201.0.zip?dl=1',
@@ -56,7 +46,6 @@ async function mediaFireDownload(source) {
 }
 
 // The final download byte still has to pass validation and extraction.
-// Desktop waits for successful process exit before enabling the singer.
 function progressFor(id) {
   if (process.env.DITTY_INSTALL_PROGRESS!=='1') return ()=>{};
   let next = 0;
@@ -91,22 +80,19 @@ async function extractBank(voice,archive,temp,progress) {
 }
 
 async function install(voice, archive) {
-  const dest = join(singersDir,voice.engine || 'utau','voices',voice.id);
+  const dest = join(singersDir,'utau','voices',voice.id);
   const check = join(voice.folder,voice.marker || 'prefix.map');
-  const ready = folder => voice.ready ? voice.ready(join(folder,voice.folder)) : existsSync(join(folder,check));
+  const ready = folder => existsSync(join(folder,check));
   if (ready(dest)) {
     console.log(voice.name+' already installed.');
     return;
   }
-  console.log('Installing '+voice.name+' ('+voice.mb+' MB). See '+(voice.terms || 'backend/singers/utau/README.md')+' for terms.');
+  console.log('Installing '+voice.name+' ('+voice.mb+' MB). See backend/singers/utau/README.md for terms.');
   await mkdir(dest,{recursive:true});
   const temp = await mkdtemp(join(dest,'.setup-'));
   const progress = progressFor(voice.id);
   try {
-    if (voice.engine==='diffsinger') {
-      const { installModels } = await import('./models.mjs');
-      await installModels(voice.id,join(temp,voice.folder),archive,vocoder,mediaFireLink,progress);
-    } else await extractBank(voice,archive,temp,progress);
+    await extractBank(voice,archive,temp,progress);
     if (!ready(temp)) throw Error('The extracted singer is incomplete.');
     const final = join(dest,voice.folder);
     // A partial install must not block a retry. Preserve any existing
@@ -130,23 +116,16 @@ async function install(voice, archive) {
 }
 
 const args = process.argv.slice(2);
-const dependency = args.indexOf('--vocoder');
-const vocoder = dependency===-1 ? undefined : args.splice(dependency,2)[1];
 const file = args.indexOf('--file');
 const archive = file === -1 ? undefined : args.splice(file,2)[1];
-if (args[0] === '--ensure') {
-  if (process.env.SINGER_CMD || process.env.UTAU_VOICE || (leadInstalled() && tenor.installed())) process.exit(0);
-  args[0]='--standard';
-}
-const id = (args[0] || '--nishiren').replace(/^--/,'');
-const many = id==='all' || id==='standard';
-if (file >= 0 && (!archive || many) || dependency >= 0 && (!vocoder || id!=='aceloid') ||
-    args.length > 1 || !(many || Object.hasOwn(voices,id))) {
-  throw Error('Select --standard, --all or one of --nishiren, --aceloid, --canary, --ser0 or --jlyn with an optional --file path. Aceloid also accepts --vocoder.');
+const id = (args[0] || '').replace(/^--/,'');
+if (file >= 0 && (!archive || id==='all') || args.length!==1 ||
+    !(id==='all' || Object.hasOwn(voices,id))) {
+  throw Error('Select --all or one of --canary, --ser0 or --jlyn with an optional --file path.');
 }
 // A temporarily broken host should not prevent unrelated singers from
 // installing. Keep the process status actionable for unattended setup.
-const selected = id === 'all' ? Object.keys(voices) : id==='standard' ? ['nishiren','aceloid'] : [id];
+const selected = id === 'all' ? Object.keys(voices) : [id];
 for (const key of selected) {
   try { await install(voices[key],archive); }
   catch (error) {

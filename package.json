@@ -9,14 +9,9 @@
     "node": ">=20.11"
   },
   "scripts": {
-    "setup": "npm ci --omit=dev --ignore-scripts && npm run setup:singers",
-    "setup:singers": "node backend/tools/voice.mjs --standard",
-    "setup:lead": "node backend/tools/voice.mjs --nishiren",
-    "setup:tenor": "node backend/tools/voice.mjs --aceloid",
+    "setup": "npm ci --omit=dev --ignore-scripts",
     "setup:voices": "node backend/tools/voice.mjs --all",
-    "prestart": "node backend/tools/voice.mjs --ensure",
     "start": "node backend/src/server.js",
-    "predev": "node backend/tools/voice.mjs --ensure",
     "dev": "node --watch backend/src/server.js",
     "test": "node --test --test-concurrency=1 backend/test/*.test.js",
     "test:web": "node --test backend/tools/browser-test.mjs",
@@ -27,10 +22,8 @@
   },
   "dependencies": {
     "@napi-rs/canvas": "1.2.1",
-    "adm-zip": "0.6.3",
     "fft.js": "4.0.4",
-    "midi-file": "1.2.4",
-    "onnxruntime-node": "1.31.1"
+    "midi-file": "1.2.4"
   },
   "devDependencies": {
     "playwright": "1.66.1"
