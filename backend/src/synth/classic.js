@@ -3,6 +3,7 @@ import tenor from '../../assets/classic/tenor.json' with {type:'json'};
 import { compileSinger } from './acoustic.js';
 import { midiToHz } from './dsp.js';
 import { HOP, leadPhrases } from './lead-timing.js';
+import { modulatePitch } from './modulation.js';
 import { FRAME_RATE, SAMPLE_RATE, synthesize } from './pulse.js';
 import { resample } from './resample.js';
 import { spectrum } from './spectrum.js';
@@ -82,6 +83,7 @@ export function singClassic(score,sampleRate=SAMPLE_RATE,progress=()=>{}) {
   for (const phrase of leadPhrases(score)) {
     const segments = articulate(phrase,score.style);
     const frequency = pitchFrames(phrase);
+    modulatePitch(frequency,segments,voice,score.style,phrase.start+950);
     progress('expression');
     const frames = spectrum(singer,frequency,segments,voice,phrase.start+17879);
     progress('singing');

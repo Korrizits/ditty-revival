@@ -25,7 +25,7 @@ const roles = [
   classic('pop', { id:'power', name:'Power', hint:'A strong, ringing belt', shift:1, tension:1.5 }),
   classic('pop', { id:'falsetto', name:'Falsetto', hint:'A lighter upper register', shift:3, air:1.6, color:-.8 }),
   classic('pop', { id:'whisper', name:'Whisper', hint:'A soft, airy delivery', shift:-3, air:4, tension:-1.2 }),
-  classic('pop', { id:'aria', name:'Soprano', hint:'Clear high notes with a full vibrato', shift:3, style:'natural', expression:'opera', tension:.7, room:.17 }),
+  classic('pop', { id:'aria', name:'Soprano', hint:'Clear high notes with a full vibrato', shift:3, style:'natural', expression:'soprano', tension:.7, room:.17 }),
   classic('tenor', { id:'tenor', name:'Tenor', hint:'A close, clear lead with a soft echo', shift:-10, echo:1 }),
   classic('tenor', { id:'tenores', name:'Tenor ES', hint:'Spanish stress in a lower pop register', language:'es', shift:-10, echo:1 }),
   classic('tenor', { id:'baritone', name:'Baritone', hint:'Rounded vowels and low slides', shift:-14, color:-.8, style:'natural', expression:'soul', echo:.5 }),
