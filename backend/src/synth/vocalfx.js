@@ -7,7 +7,13 @@ const EXCITER = Number(process.env.VOICE_EXCITER ?? 0.1);
 // and a short room keep the lead above the band. Guest recordings and
 // external speech programs need more high-frequency lift.
 const TONES = {
-  classic: sr => [
+  // The Pop layer already has a bright upper register. Pull back the
+  // broad nasal peak and the sharpest partials before compression.
+  classic: (sr,voice) => voice?.layer==='pop' ? [
+    biquad('peaking', 970, .81, sr, -3.22),
+    biquad('peaking', 3680, 1.21, sr, -1.3),
+    biquad('highshelf', 6590, .7, sr, -3.5),
+  ] : [
     biquad('peaking', 1300, .95, sr, .75),
     biquad('highshelf', 7600, .75, sr, -1.1),
   ],
@@ -36,7 +42,7 @@ const TONES = {
 export function vocalChain(x, sr, { reverbMix = 0.07, tone = 'tts', voice, tempo, breath = tone === 'tts' ? Number(process.env.VOICE_BREATH ?? 0.015) : 0 } = {}) {
   if (breath > 0) x = addBreath(x, sr, breath);
   if (tone === 'singer' && voice?.shift > -6) tone = 'pop';
-  const stages = [biquad('highpass', 120, 0.7, sr), ...(TONES[tone] ?? TONES.tts)(sr)];
+  const stages = [biquad('highpass', 120, 0.7, sr), ...(TONES[tone] ?? TONES.tts)(sr,voice)];
   // Exciter: saturate only the top end to add the bright harmonics a
   // purpose-built singing synth has and a soft TTS voice lacks.
   const exciterHp = biquad('highpass', 2500, 0.7, sr);

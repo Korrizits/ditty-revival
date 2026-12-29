@@ -1,8 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { beatEcho } from '../src/synth/vocalfx.js';
+import { beatEcho, vocalChain } from '../src/synth/vocalfx.js';
 
 const rms = x=>Math.sqrt(x.reduce((a,v)=>a+v*v,0)/x.length);
+
+test('the Pop voice controls the nasal peak while keeping its fundamental',()=>{
+  const sr = 44100;
+  function response(layer,hz) {
+    const input = Float32Array.from({length:sr/8},(_,i)=>.035*Math.sin(2*Math.PI*i*hz/sr));
+    const out = vocalChain(input,sr,{tone:'classic',voice:{layer},reverbMix:0});
+    return rms(out.subarray(2000));
+  }
+  const relative = hz=>response('pop',hz)/response('tenor',hz);
+  assert.ok(relative(415)>.88);
+  assert.ok(relative(970)<.74);
+  assert.ok(relative(9200)<.88);
+});
 
 function taps(frequency,tempo=150,beats=1,sr=44100) {
   const delay = Math.round(sr*60*beats/tempo);
