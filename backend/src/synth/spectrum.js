@@ -93,15 +93,26 @@ function resonance(hz,centre,width) {
   return Math.exp(-.5*(Math.log2(hz/centre)/width)**2);
 }
 
-function transition(hz,left,right,attack,decay,lower) {
+// A labial closure pulls the vowel's first two resonances down.
+// They approach their vowel values as the lips open.
+function labialOpening(hz,elapsed) {
+  const position = (elapsed+.5)/10;
+  if (position>=1) return 0;
+  const amount = (1-position)**1.32;
+  const first = resonance(hz,325+434*position,.56);
+  const second = resonance(hz,816+985*position,.32);
+  const suppression = 19*limited((hz-1280-position*680)/295,0,1);
+  return amount*(19.1*first+20.8*second-suppression);
+}
+
+function transition(hz,left,right,attack,decay) {
   const low = 9*resonance(hz,300,.7);
   let change = 0;
   // The high voices release into upper harmonics much faster than the
   // lower ones. Too much bass here obscures the following vowel.
   if (attack && left==='b') {
     const opening = attack*attack;
-    change += opening*(lower ? 9.2*resonance(hz,440,.62)+8.1*resonance(hz,1160,.42) :
-      -4.1*resonance(hz,750,.61)+4.31*resonance(hz,1750,.45));
+    change += opening*(-4.1*resonance(hz,750,.61)+4.31*resonance(hz,1750,.45));
   } else if (attack && left==='w') {
     change += attack*(5*resonance(hz,1140+790*(1-attack),.39)+2*resonance(hz,2700,.76));
   } else if (attack) {
@@ -113,10 +124,13 @@ function transition(hz,left,right,attack,decay,lower) {
 
 function colourNoise(db,hz,phone,lower,u,brightness,opening) {
   if (phone==='b') {
-    return -45-.005*Math.max(0,hz-11100)+(lower ? 14 : 8.4)*resonance(hz,1320,.49)
+    if (lower) return -45-.0038*Math.max(0,hz-1070)+11.3*resonance(hz,720,.5);
+    return -45-.005*Math.max(0,hz-11100)+8.4*resonance(hz,1320,.49)
       -4.2*resonance(hz,8640,.57);
   }
   if (aspirated.has(phone)) {
+    if (lower && phone==='k') return .43*db-.57*(46+.003*Math.max(0,hz-5400))
+      +9.8*resonance(hz,2290,.38)-4.2*limited((hz-3900)/2100,0,1);
     return .18*db-.82*(46+.006*Math.max(0,hz-12900))
       +(lower ? 8.8 : 5.4)*resonance(hz,release[phone][2],.43)
       -(lower ? 7 : 2.35)*limited(Math.log2(hz/6150),0,1.36);
@@ -216,7 +230,9 @@ function aspirate(tonal,air,singer,power,frequency,segments) {
   for (let i=1; i<segments.length; i++) {
     const {start,stop,phone} = segments[i];
     const prev = segments[i-1];
-    if (prev.stop!==start || !isVowel(phone) || prev.phone!=='hh') continue;
+    if (prev.stop!==start || !isVowel(phone)) continue;
+    const velar = lower && prev.phone==='k';
+    if (!velar && prev.phone!=='hh') continue;
     const sample = Math.min(stop-1,start+3);
     const f = frequency[sample];
     profile.fill(0);
@@ -241,6 +257,17 @@ function aspirate(tonal,air,singer,power,frequency,segments) {
       const voiced = rel>=0;
       let original = 0;
       for (let k=0; k<size; k++) original += air[base+k]**2*power[k];
+      if (velar) {
+        // A shorter puff of unvoiced air bridges the release of /k/
+        // and the start of the vowel. Keep it distinct from a voiced /g/.
+        const rise = Math.min(1,(j-prev.start)/5,Math.max(0,1+rel/8));
+        const flow = rise*Math.exp(-Math.max(0,rel)/4.92);
+        const puff = (.066*flow)**2;
+        for (let k=0; k<size; k++) {
+          air[base+k] = Math.sqrt((.9-.42*flow)*air[base+k]**2+puff*profile[k]/energy);
+        }
+        continue;
+      }
       const pressure = voiced ? (lower ? .054 : .044)**2*opening**2 : original;
       const weight = lower ? .75 : .62+.31*limited(1+rel/6,0,1);
       for (let k=0; k<size; k++) {
@@ -320,7 +347,7 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
     if (hiss[phone]) breath *= linear(1.23*flutter+(phone==='hh' ? .32 : -1.02));
     if (voicedStop) {
       const turbulence = Math.exp(-(((u-.69)/.24)**2));
-      breath += (lower ? .0067 : .0115)*(phone==='b' ? 1 : .61)*turbulence;
+      breath += (lower ? .0041 : .0115)*(phone==='b' ? 1 : .61)*turbulence;
     }
     // The folds keep moving briefly as the mouth closes, especially
     // after a vowel. The release lives in the noise bands above.
@@ -336,15 +363,21 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
       const pressure = vowelEdges(left,right,i-start,stop-i-1,u);
       gain *= linear(1.07*flutter-.77*approach-1.96*decay-pressure);
     }
-    if (lower) breath *= phone==='b' ? .66 : release[phone] ? .74 : hiss[phone] ? .88 : 1.06;
+    if (lower && phone==='b') gain *= .39+.53*u**4;
+    if (lower && phone==='k' && u>.55) breath *= .87;
+    if (lower) breath *= phone==='b' ? .296 : release[phone] ? .74 : hiss[phone] ? .88 : 1.06;
     else if (release[phone]) breath *= phone==='d' || phone==='g' ? 1.12 : phone==='b' ? .92 : 1;
     if (vowel || sonorant) breath *= aspiration;
-    if (vowel && aspirated.has(left)) {
-      breath += (lower ? .028 : .019)*Math.exp(-(i-start)/3.44);
+    if (vowel && aspirated.has(left) && !(lower && left==='k')) {
+      breath += (lower ? .045 : .019)*Math.exp(-(i-start)/(lower ? 4.3 : 3.44));
     }
-    // The airy preset can add breath to an already light timbre. Leave
-    // at least 10 dB of headroom for pitch, even on a fading vowel.
-    if (vowel) breath = Math.min(breath,.31*gain);
+    // The burst at an unvoiced stop can briefly mask the fundamental.
+    // Limit breath to 10 dB below the rest of the vowel.
+    if (vowel && lower && aspirated.has(left)) {
+      const startAir = Math.exp(-(i-start)/3.83);
+      gain *= 1-(left==='k' ? .655 : .53)*startAir;
+      breath = Math.min(breath,(.31+startAir)*gain);
+    } else if (vowel) breath = Math.min(breath,.31*gain);
     const base = i*order;
     const band = i*bands.length;
     let weight = 0;
@@ -368,7 +401,8 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
           -11.8*limited(Math.log2(hz/6160)*1.32,0,1);
       }
       if (release[phone]) shape -= Math.min(lower ? 11 : 5,(lower ? 5.3 : 2.8)*j);
-      if (approach>.01 || decay>.01) shape += transition(hz,left,right,approach,decay,lower);
+      if (vowel && lower && left==='b') shape += labialOpening(hz,i-start);
+      else if (approach>.01 || decay>.01) shape += transition(hz,left,right,approach,decay);
       const value = linear(limited(shape+movement[j],-75,3));
       tonal[base+j] = value;
       weight += value*value;

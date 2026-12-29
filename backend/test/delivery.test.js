@@ -172,6 +172,31 @@ test('voiced and aspirated stop attacks end at the vowel boundary and repeat det
   assert.equal(energy(render('m',12)),0);
 });
 
+test('lower voices open /b/ below /d/ and pass air through /k/ before voicing',()=>{
+  for (const singer of Object.values(singers).filter(s=>s.lower)) {
+    const {reference,order,bands,id} = singer;
+    const f0 = new Float32Array(120).fill(reference);
+    const take = (phone,next)=>spectrum(singer,f0,[
+      {phone:'sp',start:0,stop:25},
+      {phone,start:25,stop:42},
+      {phone:next,start:42,stop:120},
+    ]);
+    // First 20 ms of /ae/ in "bad" and "dad".
+    const centre = phone=>{
+      const {amplitudes} = take(phone,'ae');
+      const first = amplitudes.subarray(42*order,46*order);
+      return first.reduce((n,x,i)=>n+x*x*(i%order+1),0)/energy(first);
+    };
+    assert.ok(centre('b')<.92*centre('d'),id);
+    // The aspiration in "key" overlaps the start of the vowel. A
+    // voiced /g/ opens directly into the same sung pitch.
+    const k = take('k','iy'), g = take('g','iy');
+    const start = (x,width)=>energy(x.subarray(41*width,46*width));
+    assert.ok(start(k.air,bands.length)>4*start(g.air,bands.length),id);
+    assert.ok(start(k.amplitudes,order)<.7*start(g.amplitudes,order),id);
+  }
+});
+
 test('a held final nasal and a tightly packed pickup share a fixed time budget',()=>{
   const notes=[
     {word:'sing',wordIndex:0,midi:66,startSec:.1,durationSec:.18},

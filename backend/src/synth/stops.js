@@ -17,10 +17,19 @@ const stops = {
   t:[5430,26,4.02,.082,.97],
 };
 
+// The tongue releases farther forward before "key" than "car".
+const front = new Set(['iy','ih','ey','eh','ae','y']);
+const lowerStops = {
+  ...stops,
+  b:[819,8,1.68,.147,.22],
+  k:[1720,32,4.6,.119,.51],
+};
+
 export function releaseStops(samples,segments,seed,lower=false) {
   const random = noise(seed);
+  const bursts = lower ? lowerStops : stops;
   for (const [i,{phone,start,stop}] of segments.entries()) {
-    const settings = stops[phone];
+    const settings = bursts[phone];
     if (!settings) continue;
     const next = segments[i+1]?.phone;
     if (next===phone) continue;
@@ -30,7 +39,8 @@ export function releaseStops(samples,segments,seed,lower=false) {
     const onset = end-length;
     const attack = isVowel(next) || next==='r' || next==='l' || next==='w';
     const aspirated = phone==='p' || phone==='k' || phone==='t';
-    const amplitude = level*(attack ? 1 : .51)*(lower ? (aspirated ? .67 : .78) : .95);
+    const center = lower && phone==='k' && front.has(next) ? 2510 : hz;
+    const amplitude = level*(attack ? 1 : .51)*(lower ? .63 : .95);
     for (let j=first; j<end; j++) {
       const open = Math.max(0,(j-onset)/length);
       const fade = Math.min(1,(j-first)/390);
@@ -38,8 +48,8 @@ export function releaseStops(samples,segments,seed,lower=false) {
     }
     // A brief pressure impulse excites a damped resonance. The vowels
     // that follow it keep their original clock, envelope and phase.
-    const damp = aspirated ? (phone==='k' ? .89 : .81) : .953;
-    const coefficient = 2*Math.cos(2*Math.PI*hz/SAMPLE_RATE)*damp;
+    const damp = phone==='k' ? (lower ? .945 : .89) : aspirated ? .81 : .953;
+    const coefficient = 2*Math.cos(2*Math.PI*center/SAMPLE_RATE)*damp;
     const fall = 1000/(decay*SAMPLE_RATE);
     let previous = 0, older = 0, wide = 0;
     for (let j=0; j<length; j++) {
