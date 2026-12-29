@@ -53,6 +53,21 @@ test('ten timbres share a single network and predict distinct spectra at the sam
   assert.equal(outputs.size,10);
 });
 
+test('book keeps its rounded vowel and boy moves from an open to a close vowel',()=>{
+  for (const [id,voice] of Object.entries(singers)) {
+    const vowel = phone=>predict([phone],voice.reference,voice);
+    const book=vowel('uh'), boot=vowel('uw'), beet=vowel('iy');
+    const boy=vowel('oy'), law=vowel('ao');
+    // Compare the log levels of the first twelve harmonics. Using the
+    // same instant in both sounds controls for attack and release.
+    const distance = (a,b,i)=>a[i].subarray(2,14).reduce((sum,v,j)=>sum+(v-b[i][2+j])**2,0);
+    assert.ok(distance(book,boot,18)<distance(book,beet,18),id);
+    assert.ok(distance(book,boot,18)>.05,id);
+    assert.ok(distance(boy,law,8)<distance(boy,beet,8),id);
+    assert.ok(distance(boy,law,31)>distance(boy,beet,31),id);
+  }
+});
+
 test('the decoder rejects mismatched dimensions and overlapping phonemes',()=>{
   const first=ensemble.layers[0];
   const profile=ensemble.profiles[0];

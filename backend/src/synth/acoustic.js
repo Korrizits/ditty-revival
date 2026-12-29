@@ -125,6 +125,25 @@ function forward(input,network,buffers) {
   return input;
 }
 
+// A few voices have almost no examples of the vowels in "book" and "boy".
+// Interpolate the learned inputs before the first nonlinear layer. This
+// keeps the same pitch, neighbours and note length all the way through.
+function nucleus(x,index,phone,u) {
+  if (phone==='uh') {
+    x[index.get('uh')] = 4*.12;
+    x[index.get('uw')] = 4*.36;
+    x[index.get('ah')] = 4*.28;
+    x[index.get('ow')] = 4*.24;
+  } else if (phone==='oy') {
+    const t = clamp((u-.37)*2.32,0,1);
+    const slide = t*t*(3-2*t);
+    x[index.get('ao')] = 4*.53*(1-slide);
+    x[index.get('ow')] = 4*.47*(1-slide);
+    x[index.get('iy')] = 4*.85*slide;
+    x[index.get('ih')] = 4*.15*slide;
+  } else x[index.get(phone)] = 4;
+}
+
 // Visit only active frames. The prediction buffer is reused after each call.
 // Each row contains normalized harmonic and noise levels, then partial and
 // noise-band envelopes. No words, note sequences or source audio are stored.
@@ -150,9 +169,9 @@ export function predictFrames(singer,frequency,segments,visit) {
     const next = segments[i+1]?.start===stop ? segments[i+1].phone : 'sp';
     x.fill(0);
     x[singer.column] = singer.condition;
-    x[index.get(phone)] = 4;
     for (let frame=start; frame<stop; frame++) {
       const j = frame-start, length = stop-start;
+      if (j===0 || phone==='oy') nucleus(x,index,phone,(j+.5)/length);
       x[n+index.get(prev)] = 1.75*Math.exp(-(j+.5)/10)+.10;
       x[2*n+index.get(next)] = 1.75*Math.exp(-(length-j-.5)/10)+.10;
       controls(x,3*n,frequency[frame],reference,j,length,phone,prev,next);
