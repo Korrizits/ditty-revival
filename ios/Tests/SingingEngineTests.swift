@@ -46,7 +46,7 @@ import Foundation
         for singer in studio.voices {
             let voice = singer.id
             let text = singer.language == "es" ? "Bruno+canta+para+su+hermana" : "Bob+baked+a+cake+for+my+brother+after+school"
-            let query = "?song=textmeback&text=" + text + "&voice=" + voice
+            let query = "?song=readreceipt&text=" + text + "&voice=" + voice
             let plan: Timing = try await json("/song/timing" + query)
             try check(plan.voice == voice && plan.id != lastID, "Incorrect voice selection")
             let start = Date()

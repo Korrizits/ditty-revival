@@ -25,7 +25,7 @@ for (const file of [
   'backend/instruments/generaluser-gs/GeneralUser-GS.sf2','backend/instruments/generaluser-gs/LICENSE.txt',
   'Notices/Classic.txt','Notices/Ditty-LICENSE.txt',
   'engine.js','song_catalog.csv','phone.js','web/index.html','web/app.js','web/featured.mp4',
-  'web/export-canvas.js','web/fonts/ArchivoBlack-Regular.ttf','web/video/scene.js','web/video/wordmark.js',
+  'web/covers/5.webp','web/export-canvas.js','web/fonts/ArchivoBlack-Regular.ttf','web/video/scene.js','web/video/wordmark.js',
 ]) assert(names.includes(root+file),'Missing '+file);
 const plist = JSON.parse(execFileSync('/usr/bin/plutil',['-convert','json','-o','-','-'],{input:read('Info.plist')}));
 assert.equal(plist.CFBundleExecutable, 'Ditty');
@@ -37,7 +37,9 @@ const engine = read('engine.js');
 assert.doesNotMatch(engine.toString(),/onnxruntime|__dittyORT|localhost:|\bfetch\(/);
 const acoustic = new URL('../backend/assets/classic/ensemble.json',import.meta.url);
 const {layers,profiles} = JSON.parse(readFileSync(acoustic));
-assert.equal(profiles.length,9);
+assert.deepEqual(profiles.map(p=>p.id).sort(),[
+  'alto','belt','brass','force','indie','light','opera','pop','soul','tenor',
+], 'Missing or duplicate built-in timbre');
 for (const layer of layers) {
   assert(engine.includes(layer.weights),'Missing built-in acoustic layer');
 }

@@ -58,6 +58,7 @@ test('catalog and Unicode lyric IDs use the desktop contract and credit the sele
   const list = await request('/song/list');
   const archive = await request('/song/archive');
   assert.equal(list.data.find(s=>s.id==='textmeback').title,'Text Me Back');
+  assert.equal(list.data.find(s=>s.id==='readreceipt').title,'Left on Read');
   assert.ok(archive.data.length>list.data.length);
   const text = '¡Hola! A+B 🎵';
   const query = new URLSearchParams({song:'textmeback',text,voice:'pop',style:'natural',loop:'auto'});
@@ -148,7 +149,7 @@ test('offline singers render distinct audio and retain the current recording for
   assert.equal(voices.length,process.env.DITTY_TEST_REFERENCE==='1' ? 19 : 2);
   for (const {id:voice,language} of voices) {
     const text = language==='es' ? 'Bruno+canta+para+su+hermana' : 'Bob+baked+a+cake+for+my+brother+after+school';
-    const query = '?song=textmeback&text='+text+'&voice='+voice;
+    const query = '?song=readreceipt&text='+text+'&voice='+voice;
     const {id} = await request('/song/timing'+query);
     ids.push(id);
     const take = await request('/song/play.wav'+query);
