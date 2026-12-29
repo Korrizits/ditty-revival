@@ -38,15 +38,26 @@ export function monitorRender(state) {
   };
 }
 
-// Sings the plan's score over the song's backing track and returns WAV bytes.
-export async function renderWav(plan, accompaniment, progress = ()=>{}) {
+// Capture one performance. Diffusion samples noise, so two calls to sing()
+// can differ even when the words, voice and pitch curve are identical.
+export async function renderVocal(plan, progress = ()=>{}) {
   const engine = singerName(plan.score.voice);
   progress('preparing');
   const raw = await sing(plan.score, SAMPLE_RATE, progress);
-  progress('band');
-  const vocal = vocalChain(raw, SAMPLE_RATE, {
+  return vocalChain(raw, SAMPLE_RATE, {
     tone: engine==='diffsinger' ? 'neural' : engine==='utau' ? 'singer' : 'tts', voice: plan.score.voice,
   });
+}
+
+export async function renderWav(plan, accompaniment, progress = ()=>{}) {
+  const vocal = await renderVocal(plan, progress);
+  return mixPerformance(plan, vocal, accompaniment, progress);
+}
+
+// Both mixes read the same vocal. Mastering is in-place, so always give
+// it a private buffer, even when there's no backing track.
+export function mixPerformance(plan, vocal, accompaniment, progress = ()=>{}) {
+  progress('band');
   const timing = toTiming(plan);
   const tags = recordingTags(timing.title,plan.score.voice);
   const song = plan.song;

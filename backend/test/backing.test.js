@@ -6,7 +6,7 @@ import { biquad, cascade, limit, rms } from '../src/synth/dsp.js';
 import { decodeWav } from '../src/audio.js';
 import { loadSongs } from '../src/songs.js';
 import { planRender } from '../src/timing.js';
-import { SAMPLE_RATE, renderWav } from '../src/render.js';
+import { SAMPLE_RATE, mixPerformance, renderWav } from '../src/render.js';
 import { measure, master } from '../src/master.js';
 
 const SR = 22050;
@@ -112,6 +112,24 @@ test('the loudness meter weights low and high tones and gates a silent ending', 
     assert.equal(measure(silence,rate).power,0);
     assert.ok(master(silence,rate).every(s=>s===0));
   }
+});
+
+test('switching the band off preserves the vocal take and its sample positions', () => {
+  const song = loadSongs(join(import.meta.dirname, '..', 'songs')).get('textmeback');
+  const plan = planRender(song, 'One two', '');
+  const vocal = new Float32Array(SAMPLE_RATE);
+  const first = Math.floor(SAMPLE_RATE * .4);
+  vocal.set([.07, -.1, .1, -.04], first);
+  const original = vocal.slice();
+  const band = mixPerformance(plan, vocal);
+  const soloSong = { ...song, backing:{ ...song.backing, acappella:true } };
+  const solo = mixPerformance({ ...plan, song:soloSong }, vocal);
+  assert.deepEqual(vocal, original);
+  const a = decodeWav(band).samples, b = decodeWav(solo).samples;
+  assert.equal(a.length, b.length);
+  assert.ok(a.subarray(0, first).some(x => x !== 0));
+  assert.equal(b.findIndex(x => x !== 0), first);
+  assert.ok(b.subarray(first+4).every(x => x === 0));
 });
 
 test('full render hits the reference loudness range', async () => {
