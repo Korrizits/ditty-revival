@@ -4,6 +4,7 @@ import Foundation
 // staged for the phone, without launching the editor or a simulator.
 @main struct SingingEngineTests {
     struct Voice: Decodable { let bank, id, language: String }
+    struct Score: Decodable { let song, voice, text: String }
     struct Studio: Decodable { let voices: [Voice] }
     struct Timing: Decodable { let id, voice: String }
 
@@ -43,10 +44,18 @@ import Foundation
         try check(studio.voices.count == 19 && studio.voices.allSatisfy { $0.bank == "classic" }, "Voices missing")
         var first: Data?
         var lastID: String?
-        for singer in studio.voices {
-            let voice = singer.id
-            let text = singer.language == "es" ? "Bruno+canta+para+su+hermana" : "Bob+baked+a+cake+for+my+brother+after+school"
-            let query = "?song=readreceipt&text=" + text + "&voice=" + voice
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Arrangements.json")
+        let scores = try JSONDecoder().decode([Score].self, from: Data(contentsOf: file))
+        let auditions = studio.voices.map { singer in
+            let text = singer.language == "es" ? "Bruno canta para su hermana" : "Bob baked a cake for my brother after school"
+            return Score(song: "readreceipt", voice: singer.id, text: text)
+        }
+        for score in auditions + scores {
+            let voice = score.voice
+            let explicit = score.song == "readreceipt"
+            let name = explicit ? voice : score.song
+            let text = score.text.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
+            let query = "?song=" + score.song + "&text=" + text + (explicit ? "&voice=" + voice : "")
             let plan: Timing = try await json("/song/timing" + query)
             try check(plan.voice == voice && plan.id != lastID, "Incorrect voice selection")
             let start = Date()
@@ -57,7 +66,7 @@ import Foundation
             try check(render.headers?["X-Render-Id"] == plan.id, "Unexpected render ID")
             try check(wav.count > 1_000_000 && wav.starts(with: "RIFF".utf8), "Invalid WAV")
             try check(wav.prefix(512).range(of: Data("Ditty Revival Classic".utf8)) != nil, "Missing credit")
-            if CommandLine.arguments.count == 3 { try compare(wav, voice, CommandLine.arguments[2]) }
+            if CommandLine.arguments.count == 3 { try compare(wav, name, CommandLine.arguments[2]) }
             let samples = wav.dropFirst(2048).prefix(360_000)
             try check(samples.contains { $0 != 0 }, "Empty mix")
             if let first {
@@ -72,7 +81,7 @@ import Foundation
             }
             lastID = plan.id
             let seconds = String(format: "%.2f", -start.timeIntervalSinceNow)
-            print("Verified \(voice) and exact replay in \(seconds)s, \(wav.count) bytes.")
+            print("Verified \(name) and exact replay in \(seconds)s, \(wav.count) bytes.")
         }
         engine.reset()
         let afterReset: Studio = try await json("/studio")

@@ -1,0 +1,22 @@
+[
+  {
+    "song": "lasttrainhome",
+    "voice": "tenor",
+    "text": "I missed the last train home, so I'll stay here with you."
+  },
+  {
+    "song": "echoroom",
+    "voice": "bright",
+    "text": "You said the room was empty but the moment I said hello I heard my voice come back from the other end of the hall"
+  },
+  {
+    "song": "curtaincall",
+    "voice": "opera",
+    "text": "I came here to sing. Bring me the microphone!"
+  },
+  {
+    "song": "curtaincallshort",
+    "voice": "aria",
+    "text": "I came here to sing. Bring me the microphone!"
+  }
+]

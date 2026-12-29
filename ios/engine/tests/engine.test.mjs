@@ -147,10 +147,20 @@ test('offline singers render distinct audio and retain the current recording for
   const voices = process.env.DITTY_TEST_REFERENCE==='1' ? studio.voices :
     studio.voices.filter(v=>v.id==='pop' || v.id==='tenor');
   assert.equal(voices.length,process.env.DITTY_TEST_REFERENCE==='1' ? 19 : 2);
-  for (const {id:voice,language} of voices) {
-    const text = language==='es' ? 'Bruno+canta+para+su+hermana' : 'Bob+baked+a+cake+for+my+brother+after+school';
-    const query = '?song=readreceipt&text='+text+'&voice='+voice;
-    const {id} = await request('/song/timing'+query);
+  const cases = voices.map(({id:voice,language})=>({
+    name:voice, song:'readreceipt', voice,
+    text:language==='es' ? 'Bruno canta para su hermana' : 'Bob baked a cake for my brother after school',
+  }));
+  const scores = JSON.parse(readFileSync(join(root,'ios/Tests/Arrangements.json'),'utf8'));
+  for (const entry of scores) {
+    if (process.env.DITTY_TEST_REFERENCE==='1' || entry.song==='echoroom') {
+      cases.push({...entry,name:entry.song,auto:true});
+    }
+  }
+  for (const {name,song,voice,text,auto} of cases) {
+    const query = '?'+new URLSearchParams({song,text,...auto ? {} : {voice}});
+    const {id,voice:selected,duration} = await request('/song/timing'+query);
+    assert.equal(selected,voice,song);
     ids.push(id);
     const take = await request('/song/play.wav'+query);
     assert.equal(take.headers['X-Render-Id'],id);
@@ -158,23 +168,24 @@ test('offline singers render distinct audio and retain the current recording for
     // The native harness compares against these freshly rendered scalar
     // references, never against a checked-in recording or an old build.
     if (process.env.DITTY_TEST_REFERENCE==='1') {
-      writeFileSync(join(root,'ios/.build/expected-'+voice+'.wav'),wav);
+      writeFileSync(join(root,'ios/.build/expected-'+name+'.wav'),wav);
     }
     assert.equal(wav.toString('ascii',0,4),'RIFF');
     assert.equal(wav.readUInt32LE(24),44100);
     assert.equal(wav.readUInt32LE(4),wav.length-8);
     assert.ok(wav.length>1_000_000 && wav.subarray(0,512).includes('Ditty Revival Classic'));
-    assert.ok(wav.subarray(-44100).some(b=>b!==0),'instrumental outro');
+    assert.ok(Math.abs(wav.length/88200-duration)<.01,name);
+    assert.ok(wav.subarray(-44100).some(b=>b!==0),'audible closing card');
     digests.add(createHash('sha256').update(wav.subarray(2048)).digest('hex'));
-    assert.deepEqual(phases.slice(-2),['band','mix']);
+    assert.equal(phases.at(-1),song==='echoroom' ? 'band' : 'mix');
     const count = phases.length;
     assert.equal((await request('/song/play/'+id+'.wav')).base64,take.base64);
     assert.equal((await request('/song/play.wav'+query)).base64,take.base64);
     assert.equal((await request('/song/progress/'+id)).phase,'ready');
     assert.equal(phases.length,count);
   }
-  assert.equal(digests.size,voices.length);
-  assert.equal(new Set(ids).size,voices.length);
+  assert.equal(digests.size,cases.length);
+  assert.equal(new Set(ids).size,cases.length);
   request.trimMemory();
   for (const id of ids.slice(0,-1)) await request('/song/play/'+id+'.wav','GET',null,404);
   await request('/song/play/'+ids.at(-1)+'.wav');
