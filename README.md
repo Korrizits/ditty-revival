@@ -8,7 +8,7 @@ Turn a text message into a short, sung lyric video. Pick a tune, try a singer, t
   <img src="docs/screens/enhance.png" width="31%" alt="Enhance preview with animated lyrics and Text 2 GIF">
 </p>
 
-[Watch the example](web/featured.mp4) · [Browse the song guide](SONGS.md) · [Meet the singers](backend/singers/diffsinger/README.md) · [See the original references](REFERENCE_ANALYSIS.md)
+[Watch the example](web/featured.mp4) · [Compare singers](#compare-singers) · [Browse the songs](SONGS.md) · [See the original references](REFERENCE_ANALYSIS.md)
 
 This independent revival of Zya’s Ditty runs on your computer. A local Node server sings the words, plays the backing and makes the video. Your browser holds the editor and saved library. You can switch between **Ditty 2.9** and the repository’s **Android revival** layout in **My Profile → Settings**.
 
@@ -49,6 +49,24 @@ npm start
 [Discover](http://localhost:8080/#discover) searches songs, artists and local tags. Open **Ditty archive** for the original catalog. **My Songs** accepts a local MIDI, a solo recording or a melody you hum. A separate backing is optional. See the [song guide](SONGS.md) for formats, timing and historical editions.
 
 In the Android layout, Home starts with **Make a Ditty** and song covers show their titles on colored backgrounds. Tap the message field to reveal the singer controls. The **Show featured ditty on Home** switch overrides either layout’s default.
+
+## Compare singers
+
+For an instant comparison, build the offline player once after installing the singers. It records a 7.5-second excerpt of *Text Me Back* for each installed preset. The first build can take several minutes.
+
+```sh
+npm run build:listen
+```
+
+Open **`dist/Listen-to-Ditty.html`** in a browser. The file contains the recordings, lyrics, fonts and player. You can listen with the server stopped. The 22-preset version is about 39 MiB.
+
+<img src="docs/screens/compare.png" width="640" alt="Offline player with the animated lyric preview and individual buttons for 22 presets">
+
+- Choose a singer during playback to switch on the same beat. **Vocals only** removes the band and keeps the same vocal take. English and Spanish use different messages.
+- **A** swaps the last two singers. **L** loops the excerpt. The arrow keys cycle through the voices. Space plays or pauses.
+- With the local studio running, **Use this singer** opens the composer with that preset and delivery. The link contains no lyrics. If you use a custom `PORT`, set it when building the player too.
+
+The [builder](backend/tools/listen/) generates the file locally. No model files are embedded. The [singer terms](backend/singers/diffsinger/README.md) and [guest credits](backend/singers/utau/README.md) still apply.
 
 ## What you get
 

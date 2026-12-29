@@ -75,12 +75,14 @@ Both the browser and the video encoder use the same [timing plan](backend/src/ti
 
 ## 6. How to compare a render
 
-1. Try the [local example gallery](http://localhost:8080/about#examples). Remix opens the same words, song, voice and background in the composer.
+1. Try the [local example gallery](http://localhost:8080/about#examples). Remix opens the same words, song, voice and background in the composer. The [offline comparison player](README.md#compare-singers) lets you listen to all installed presets without waiting between auditions.
 2. Open the singer picker and audition two presets without changing the message. Compare the consonant just before a beat, the vowel on that beat, repeated words and the end of each phrase.
 3. In Enhance, save the WAV. Then export the MP4. The video uses the same mix with AAC compression. The artist and comment fields preserve the bank credit.
 4. The [browser tests](backend/tools/browser-test.mjs) check the preview, seeking, camera and microphone simulations, downloads, private posts and remixes. The [video tests](backend/test/video.test.js) inspect the encoded streams with FFprobe.
 
 I auditioned locally generated takes without routing playback to the computer speakers. For an audio comparison, use an authorized local source. Match levels before comparing initial consonants, steady vowels, pitch changes, vibrato onset and releases. Instruments and compression in a finished video can affect both brightness and apparent pitch.
+
+The [comparison builder](backend/tools/listen/record.mjs) calls the singer once per preset. It takes two passes through the mixer with that vocal, one with accompaniment and one without. It cuts both from the same sample. Each version is mastered separately, so the vocal can change level when switching. Compare timing and pronunciation within a pair. Changing singers can also change register and delivery.
 
 ## 7. Natural delivery
 
