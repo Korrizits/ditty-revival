@@ -35,11 +35,11 @@ assert.equal(plist.MinimumOSVersion, '17.0');
 assert(plist.NSCameraUsageDescription && plist.NSMicrophoneUsageDescription && plist.NSPhotoLibraryAddUsageDescription);
 const engine = read('engine.js');
 assert.doesNotMatch(engine.toString(),/onnxruntime|__dittyORT|localhost:|\bfetch\(/);
-for (const profile of ['pop','tenor']) {
-  const source = new URL('../backend/assets/classic/'+profile+'.json',import.meta.url);
-  for (const layer of JSON.parse(readFileSync(source)).layers) {
-    assert(engine.includes(layer.weights),'Missing built-in '+profile+' layer');
-  }
+const acoustic = new URL('../backend/assets/classic/ensemble.json',import.meta.url);
+const {layers,profiles} = JSON.parse(readFileSync(acoustic));
+assert.equal(profiles.length,9);
+for (const layer of layers) {
+  assert(engine.includes(layer.weights),'Missing built-in acoustic layer');
 }
 const temp = mkdtempSync(join(tmpdir(),'ditty-ipa-'));
 try {

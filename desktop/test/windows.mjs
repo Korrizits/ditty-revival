@@ -51,8 +51,7 @@ for (const file of ['Ditty Revival.exe','resources/app.asar','resources/runtime/
   'resources/runtime/media/ffmpeg.exe','resources/runtime/media/Source/media.sh','resources/runtime/engine.mjs',
   'resources/runtime/backend/instruments/generaluser-gs/GeneralUser-GS.sf2',
   'resources/runtime/node_modules/@napi-rs/canvas-win32-x64-msvc/skia.win32-x64-msvc.node',
-  'resources/runtime/backend/assets/classic/pop.json',
-  'resources/runtime/backend/assets/classic/tenor.json',
+  'resources/runtime/backend/assets/classic/ensemble.json',
 ]) assert.ok(members.has(file),file);
 
 let longest = 0;

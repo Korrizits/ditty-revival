@@ -15,9 +15,7 @@ async function projectFiles(project, studio) {
     if (/\/voices\/|\.(onnx|emb|wav|oudep|zip)$/i.test(file)) throw Error('Unexpected singer asset '+file);
     await copy(join(project,file),join(studio,file));
   }
-  for (const id of ['pop','tenor']) {
-    if (!files.includes('backend/assets/classic/'+id+'.json')) throw Error('Missing '+id+' acoustic profile');
-  }
+  if (!files.includes('backend/assets/classic/ensemble.json')) throw Error('Missing acoustic profiles');
 }
 
 async function packages(project, stage, runtime, platform, arch) {

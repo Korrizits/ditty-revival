@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import pop from '../assets/classic/pop.json' with {type:'json'};
-import { compileSinger, predictFrames } from '../src/synth/acoustic.js';
+import ensemble from '../assets/classic/ensemble.json' with {type:'json'};
+import { compileSingers, predictFrames } from '../src/synth/acoustic.js';
 
-const singer = compileSinger(pop);
+const singers = compileSingers(ensemble);
+const singer = singers.pop;
 
-function predict(phones,pitch=392) {
+function predict(phones,pitch=392,singer=singers.pop) {
   const length = 36;
   const frequency = new Float32Array(phones.length*length).fill(pitch);
   const result = [];
@@ -41,10 +42,27 @@ test('every articulated phone has a finite, correctly sized prediction',()=>{
   assert.ok(hiss[1]-hiss[0]>vowel[1]-vowel[0]);
 });
 
+test('nine timbres share a single network and predict distinct spectra at the same pitch',()=>{
+  const outputs = new Set();
+  assert.equal(Object.keys(singers).length,9);
+  for (const voice of Object.values(singers)) {
+    assert.equal(voice.network,singer.network);
+    const frames = predict(['s','ae','m'],311,voice);
+    outputs.add(frames[54].slice(0,12).map(x=>Math.round(x*100)).join());
+  }
+  assert.equal(outputs.size,9);
+});
+
 test('the decoder rejects mismatched dimensions and overlapping phonemes',()=>{
-  const first=pop.layers[0];
-  assert.throws(()=>compileSinger({...pop,layers:[{...first,weights:'AA=='}]}),/layer/);
-  assert.throws(()=>compileSinger({...pop,order:1}),/spectrum/);
+  const first=ensemble.layers[0];
+  const profile=ensemble.profiles[0];
+  const invalid=patch=>()=>compileSingers({...ensemble,...patch});
+  assert.throws(invalid({layers:[{...first,weights:'AA=='}]}),/layer/);
+  assert.throws(invalid({knots:ensemble.knots.slice(1)}),/spectrum/);
+  assert.throws(invalid({knots:[100,100]}),/format/);
+  assert.throws(invalid({bands:[200,20]}),/format/);
+  assert.throws(invalid({profiles:ensemble.profiles.map(()=>profile)}),/profile/);
+  assert.throws(invalid({profiles:[{...profile,order:0},...ensemble.profiles.slice(1)]}),/profile/);
   assert.throws(()=>predict(['unrecognized']),/phoneme/);
   const repeated = {phone:'sp',start:0,stop:1};
   assert.throws(()=>predictFrames(singer,[392,392],[repeated,repeated],()=>{}),/timing/);

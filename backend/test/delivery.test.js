@@ -1,13 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import pop from '../assets/classic/pop.json' with { type:'json' };
-import tenor from '../assets/classic/tenor.json' with { type:'json' };
-import { compileSinger } from '../src/synth/acoustic.js';
+import ensemble from '../assets/classic/ensemble.json' with { type:'json' };
+import { compileSingers } from '../src/synth/acoustic.js';
 import { spectrum } from '../src/synth/spectrum.js';
 import { articulate, pitchFrames, singClassic } from '../src/synth/classic.js';
 import { leadPhrases } from '../src/synth/lead-timing.js';
 
-const singers = {pop:compileSinger(pop),tenor:compileSinger(tenor)};
+const singers = compileSingers(ensemble);
 const energy = seq=>seq.reduce((a,v)=>a+v*v,0);
 
 function sound(layer,phone='aa',overrides={},emphasized=false,frequency=294) {
@@ -40,7 +39,7 @@ function sound(layer,phone='aa',overrides={},emphasized=false,frequency=294) {
   };
 }
 
-test('both registers keep the rest silent and articulate the initial /st/ and final /p/',()=>{
+test('all nine voices keep the rest silent and articulate the initial /st/ and final /p/',()=>{
   for (const layer in singers) {
     const take=sound(layer);
     for (const [a,b] of [[0,19],[136,150]]) {

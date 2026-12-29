@@ -21,20 +21,58 @@ function layer(params,inputs) {
   return {matrix,bias:Float32Array.from(bias),outputs};
 }
 
-export function compileSinger(model) {
-  const {phones,bands,order,reference,layers} = model;
-  if (model.version!==1 || !phones.includes('sp') || !layers.length ||
-      !Number.isInteger(order) || order<1 || order>96 || !(reference>0)) {
+function ascending(frequencies) {
+  return frequencies.length>1 && frequencies.every((hz,i)=>
+    Number.isFinite(hz) && hz>(i ? frequencies[i-1] : 0));
+}
+
+// All voices share the same articulation network. A separate input column
+// for each timbre lets infrequent consonants benefit from the whole cast.
+export function compileSingers(model) {
+  const {phones,bands,knots,profiles,layers,condition} = model;
+  if (model.version!==2 || !phones.includes('sp') || !phones.includes('gs') ||
+      new Set(phones).size!==phones.length || !layers.length ||
+      !profiles.length || !Number.isFinite(condition) || condition<=0 ||
+      !ascending(bands) || !ascending(knots)) {
     throw Error('Unknown singer format');
   }
-  let width = 3*phones.length+CONTROLS;
+  const index = new Map(phones.map((p,i)=>[p,i]));
+  const inputs = 3*phones.length+CONTROLS+profiles.length;
+  let width = inputs;
   const network = layers.map(raw=>{
     const value = layer(raw,width);
     width = value.outputs;
     return value;
   });
-  if (width!==2+order+bands.length) throw Error('Singer spectrum does not match its bands');
-  return {phones,bands,order,reference,network,index:new Map(phones.map((p,i)=>[p,i]))};
+  if (width!==2+knots.length+bands.length) throw Error('Singer spectrum does not match its bands');
+  const singers = Object.create(null);
+  for (const [i,{id,reference,order}] of profiles.entries()) {
+    if (typeof id!=='string' || !/^[a-z]+$/.test(id) || singers[id] ||
+        !Number.isInteger(order) || order<1 || order>96 ||
+        !Number.isFinite(reference) || reference<=0) {
+      throw Error('Invalid singer profile');
+    }
+    singers[id] = {id,phones,bands,knots,order,reference,network,index,inputs,condition,
+      column:inputs-profiles.length+i};
+  }
+  return singers;
+}
+
+// Interpolate the predicted envelope at the pitch of each partial. On a
+// slide, harmonics move through the vocal tract resonances instead of
+// carrying those resonances up and down the scale with them.
+function harmonics(response,output,frequency,{knots,order}) {
+  response[0] = output[0];
+  response[1] = output[1];
+  let k = 0;
+  for (let n=1; n<=order; n++) {
+    const hz = frequency*n;
+    while (k<knots.length-2 && knots[k+1]<hz) k++;
+    const u = clamp((hz-knots[k])/(knots[k+1]-knots[k]),0,1);
+    response[1+n] = output[2+k]+(output[3+k]-output[2+k])*u;
+  }
+  response.set(output.subarray(2+knots.length),2+order);
+  return response;
 }
 
 // Encode a phone in context. Time from a boundary is independent of
@@ -44,7 +82,7 @@ export function compileSinger(model) {
 function controls(x,offset,hz,reference,j,length,phone,previous,next) {
   const elapsed = j+.5, remaining = length-elapsed;
   const u = elapsed/length;
-  const key = clamp(12*Math.log2(hz/reference),-10,5.25);
+  const key = clamp(12*Math.log2(Math.max(100,hz)/reference),-10,5.25);
   x[offset] = (u-.5)*2.2;
   x[offset+1] = Math.sin(Math.PI*u)*1.35-.55;
   x[offset+2] = Math.sin(2*Math.PI*u)*.74;
@@ -57,11 +95,11 @@ function controls(x,offset,hz,reference,j,length,phone,previous,next) {
   x[offset+9] = isVowel(phone) ? 1 : -.5;
   x[offset+10] = isVowel(previous) ? 1 : -.5;
   x[offset+11] = isVowel(next) ? 1 : -.5;
-  x[offset+12] = key/5;
-  x[offset+13] = (key/6)**2-.4;
+  x[offset+12] = key/6;
+  x[offset+13] = (key/7)**2-.4;
   for (let i=0; i<10; i++) {
-    const distance = (key+9-1.5*i)/1.18;
-    x[offset+14+i] = 1.84*Math.exp(-.5*distance*distance);
+    const distance = (key+9-1.5*i)/2.4;
+    x[offset+14+i] = .42*Math.exp(-.5*distance*distance);
   }
   x[offset+24] = Math.min(1,Math.min(elapsed,remaining)/16);
   x[offset+25] = previous==='sp' ? Math.exp(-elapsed/32) : 0;
@@ -92,7 +130,8 @@ function forward(input,network,buffers) {
 export function predictFrames(singer,frequency,segments,visit) {
   const {network,reference,index,phones} = singer;
   const n = phones.length;
-  const x = new Float32Array(3*n+CONTROLS);
+  const x = new Float32Array(singer.inputs);
+  const response = new Float32Array(2+singer.order+singer.bands.length);
   // A system matrix kernel can process every frame in one call per layer.
   // Preserve the streaming path for browsers, workers and command-line use.
   const dense = globalThis.__dittyDense;
@@ -109,14 +148,18 @@ export function predictFrames(singer,frequency,segments,visit) {
     const prev = segments[i-1]?.stop===start ? segments[i-1].phone : 'sp';
     const next = segments[i+1]?.start===stop ? segments[i+1].phone : 'sp';
     x.fill(0);
+    x[singer.column] = singer.condition;
     x[index.get(phone)] = 4;
     for (let frame=start; frame<stop; frame++) {
       const j = frame-start, length = stop-start;
-      x[n+index.get(prev)] = 1.48*Math.exp(-(j+.5)/18)+.21;
-      x[2*n+index.get(next)] = 1.48*Math.exp(-(length-j-.5)/18)+.21;
+      x[n+index.get(prev)] = 1.75*Math.exp(-(j+.5)/10)+.10;
+      x[2*n+index.get(next)] = 1.75*Math.exp(-(length-j-.5)/10)+.10;
       controls(x,3*n,frequency[frame],reference,j,length,phone,prev,next);
       if (batch) batch.set(x,frame*x.length);
-      else visit(frame,forward(x,network,buffers),segment,(j+.5)/length);
+      else {
+        const output = forward(x,network,buffers);
+        visit(frame,harmonics(response,output,frequency[frame],singer),segment,(j+.5)/length,i);
+      }
     }
   }
   if (!batch || !frequency.length) return;
@@ -128,11 +171,12 @@ export function predictFrames(singer,frequency,segments,visit) {
     input = out;
   }
   const width = network.at(-1).outputs;
-  for (const segment of segments) {
+  for (const [i,segment] of segments.entries()) {
     const {phone,start,stop} = segment;
     if (phone==='sp' || phone==='gs') continue;
     for (let frame=start; frame<stop; frame++) {
-      visit(frame,input.subarray(frame*width,(frame+1)*width),segment,(frame-start+.5)/(stop-start));
+      const output = input.subarray(frame*width,(frame+1)*width);
+      visit(frame,harmonics(response,output,frequency[frame],singer),segment,(frame-start+.5)/(stop-start),i);
     }
   }
 }

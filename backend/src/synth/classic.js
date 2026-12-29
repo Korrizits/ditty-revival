@@ -1,6 +1,5 @@
-import pop from '../../assets/classic/pop.json' with {type:'json'};
-import tenor from '../../assets/classic/tenor.json' with {type:'json'};
-import { compileSinger } from './acoustic.js';
+import ensemble from '../../assets/classic/ensemble.json' with {type:'json'};
+import { compileSingers } from './acoustic.js';
 import { midiToHz } from './dsp.js';
 import { HOP, leadPhrases } from './lead-timing.js';
 import { modulatePitch } from './modulation.js';
@@ -8,8 +7,7 @@ import { FRAME_RATE, SAMPLE_RATE, synthesize } from './pulse.js';
 import { resample } from './resample.js';
 import { spectrum } from './spectrum.js';
 
-const high = compileSinger(pop);
-const low = compileSinger(tenor);
+const singers = compileSingers(ensemble);
 const frames = hop=>Math.round(hop*HOP*FRAME_RATE/SAMPLE_RATE);
 
 // Typical consonant lengths in milliseconds. For a cluster, reserve a
@@ -77,7 +75,8 @@ export function pitchFrames(phrase) {
 
 export function singClassic(score,sampleRate=SAMPLE_RATE,progress=()=>{}) {
   const voice = score.voice ?? {};
-  const singer = voice.layer==='tenor' ? low : high;
+  const singer = singers[voice.layer ?? 'pop'];
+  if (!singer) throw Error('Unknown singer profile '+voice.layer);
   const out = new Float32Array(Math.ceil((score.durationSec+1.5)*SAMPLE_RATE));
   progress('timing');
   for (const phrase of leadPhrases(score)) {
