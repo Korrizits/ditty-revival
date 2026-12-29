@@ -2,6 +2,12 @@
 
 Type a message, choose a singer and make a square lyric video. The editor, singing engine, instruments and video encoder run on iPhone. No computer or server is needed while making songs. Requires iOS 17 or later.
 
+<p align="center">
+  <img src="../docs/screens/iphone-home.png" width="31%" alt="Home with the pink plus button for a new ditty">
+  <img src="../docs/screens/iphone-setup.png" width="31%" alt="Manage Singers with both voice packs ready">
+  <img src="../docs/screens/iphone-edit.png" width="31%" alt="Message editor with the Pop singer and automatic delivery selected">
+</p>
+
 ## Get it on your iPhone
 
 ### With Xcode
@@ -73,4 +79,6 @@ Read **Documents/PhoneCheck.txt** in the simulator app container. The singer tes
 
 The 0.3.0 IPA was signed and installed over Wi-Fi with Sideloadly on an iPhone 15. The app launched and installed both singer packs. The names and sizes of all 73 required files matched the local reference installation.
 
-An iPhone 17 Pro simulator running iOS 26.0 passed checks with no singers, with Nishiren alone and with both banks preloaded. Tests covered both local singers and video export. Physical camera and microphone capture have not been tested. WebM support depends on the device’s WebKit decoder. H.264 MP4 or MOV is the safest format for a video background.
+An iPhone 17 Pro simulator running iOS 26.0 passed checks with no singers, with Nishiren alone and with both banks preloaded. A separate test composed a message in the editor, chose Pop and Hard tune, sought within the preview, added a GIF, applied the Noir filter and reopened the saved video from the private library. Physical camera and microphone capture have not been tested.
+
+**Video compatibility.** GIF, H.264 MP4, MOV and VP8 WebM samples passed the trim, loop and export checks. This simulator could read VP9 WebM metadata but could not decode a frame. WebM support depends on the device’s WebKit decoder. If a clip will not open, use H.264 MP4 or MOV.
