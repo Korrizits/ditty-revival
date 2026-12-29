@@ -1,3 +1,6 @@
+// Browser imports shared by the local server and the iPhone bundle.
+export const VIDEO_MODULES = ['scene','style','title','wordmark','loops','characters','filters'];
+
 export const FONT_FILES = {
   bebas: 'BebasNeue-Regular.ttf',
   anton: 'Anton-Regular.ttf',

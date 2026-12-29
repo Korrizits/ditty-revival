@@ -2,6 +2,7 @@
 import { lettering, palettesFor, rng } from './style.js';
 import { createLoops, matchSubject } from './loops.js';
 import { cardSize, layoutTitle, print, titleWords, wrapRun } from './title.js';
+import { wordmark } from './wordmark.js';
 import { singledOut } from '../text.js';
 
 export const SIZE = 480;
@@ -65,7 +66,7 @@ export function buildScene(timing, hasMedia = false) {
     };
   });
   return { cards, palette, hasMedia, ending, spb:timing.spb, body, display, accent, message, emphasis,
-    credit:timing.credit, watermark:timing.watermark ?? 'ditty.it' };
+    credit:timing.showCredit===false ? null : timing.credit, watermark:timing.watermark ?? 'ditty.it' };
 }
 
 function circle(ctx,x,y,r) {
@@ -312,7 +313,8 @@ export function drawFrame(ctx, scene, time, Paths = globalThis.Path2D) {
   ctx.shadowBlur = 3;
   ctx.shadowOffsetY = 1;
   ctx.textAlign = 'right';
-  if (scene.watermark) print(ctx, scene.watermark, 'montserrat', 25, white, 466, 453, 200);
+  if (scene.watermark==='ditty.it') wordmark(ctx);
+  else if (scene.watermark) print(ctx, scene.watermark, 'montserrat', 25, white, 466, 453, 200);
   if (scene.credit) {
     ctx.textAlign = 'left';
     print(ctx, scene.credit, 'montserrat', 12, white, 12, 456, 242);

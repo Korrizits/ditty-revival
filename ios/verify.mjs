@@ -25,7 +25,7 @@ for (const file of [
   'backend/instruments/generaluser-gs/GeneralUser-GS.sf2','backend/instruments/generaluser-gs/LICENSE.txt',
   'Notices/Classic.txt','Notices/Ditty-LICENSE.txt',
   'engine.js','song_catalog.csv','phone.js','web/index.html','web/app.js','web/featured.mp4',
-  'web/export-canvas.js','web/fonts/ArchivoBlack-Regular.ttf','web/video/scene.js',
+  'web/export-canvas.js','web/fonts/ArchivoBlack-Regular.ttf','web/video/scene.js','web/video/wordmark.js',
 ]) assert(names.includes(root+file),'Missing '+file);
 const plist = JSON.parse(execFileSync('/usr/bin/plutil',['-convert','json','-o','-','-'],{input:read('Info.plist')}));
 assert.equal(plist.CFBundleExecutable, 'Ditty');

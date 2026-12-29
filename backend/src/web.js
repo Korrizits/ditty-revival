@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { subjects } from './video/loops.js';
-import { FONT_FILES } from './video/style.js';
+import { FONT_FILES, VIDEO_MODULES } from './video/style.js';
 import { FONTS_DIR } from './video/render.js';
 
 const root = join(import.meta.dirname, '../../web');
@@ -18,7 +18,7 @@ for (const name of ['index.html','app.js','example.js','ui.js','classic.js','loo
   files.set('/'+name, join(root, name));
 }
 for (const name of Object.keys(subjects)) files.set('/gifs/'+name+'.gif', join(root, 'gifs', name+'.gif'));
-for (const name of ['scene.js','style.js','title.js','loops.js','characters.js','filters.js']) files.set('/video/'+name, join(import.meta.dirname, 'video', name));
+for (const name of VIDEO_MODULES) files.set('/video/'+name+'.js', join(import.meta.dirname, 'video', name+'.js'));
 for (const name of Object.values(FONT_FILES)) files.set('/fonts/'+name, join(FONTS_DIR, name));
 for (const face of ['Regular','Bold','Black']) {
   const name = 'Roboto-'+face+'.ttf';

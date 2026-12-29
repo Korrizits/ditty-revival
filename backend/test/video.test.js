@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { createApp } from '../src/server.js';
 import { findFfmpeg } from '../src/ffmpeg.js';
+import { videoTiming } from '../src/video/timing.js';
 import { buildScene, drawFrame } from '../src/video/scene.js';
 import { createCanvas } from '@napi-rs/canvas';
 import { loadSongs } from '../src/songs.js';
@@ -31,6 +32,26 @@ test('all words follow the same deterministic clock in preview and export', () =
   assert.deepEqual(frame,image(scene,scene.cards[0].start + .2));
   assert.equal(frame[3],255);
   assert.equal(image(buildScene(timing,true),0)[3],0);
+});
+
+test('the clip mark stays put through rests and preserves file credits',()=>{
+  const plan = planRender(songs.get('textmeback'),'First a rest, then a song.','','natural',
+    {bank:'classic',id:'pop',layer:'pop',shift:0});
+  const timing = {...videoTiming(plan),watermark:'ditty.it'};
+  assert.equal(timing.credit,'voice: Ditty Revival Classic');
+  const ctx = createCanvas(480,480).getContext('2d');
+  const scene = buildScene(timing,true);
+  assert.equal(scene.credit,null);
+  drawFrame(ctx,scene,0);
+  const alpha = (x,y,w,h)=>ctx.getImageData(x,y,w,h).data.some((v,i)=>i%4===3 && v>128);
+  assert.ok(alpha(372,430,99,36));
+  assert.equal(alpha(0,430,370,50),false);
+  assert.equal(alpha(472,0,8,480),false);
+  assert.equal(alpha(0,467,480,13),false);
+  const guest = buildScene({...timing,showCredit:true,credit:'Guest'},true);
+  assert.equal(guest.credit,'Guest');
+  drawFrame(ctx,buildScene({...timing,watermark:''},true),0);
+  assert.equal(alpha(0,0,480,480),false);
 });
 
 test('ordinary words stay centered over footage and use the same width across typefaces',()=>{

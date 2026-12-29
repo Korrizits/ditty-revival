@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { cp, copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { VIDEO_MODULES } from '../backend/src/video/style.js';
 import { buildEngine } from './engine/build.mjs';
 
 const here = import.meta.dirname;
@@ -20,7 +21,7 @@ await copyFile(join(root,'backend/assets/classic/README.md'),join(stage,'Notices
 await copyFile(join(root,'LICENSE'),join(stage,'Notices/Ditty-LICENSE.txt'));
 await copyFile(join(root,'backend/src/text.js'),join(stage,'web/text.js'));
 await mkdir(join(stage,'web/video'));
-for (const source of ['scene','style','title','loops','characters','filters']) {
+for (const source of VIDEO_MODULES) {
   await copyFile(join(root,'backend/src/video',source+'.js'),join(stage,'web/video',source+'.js'));
 }
 await copyFile(join(root,'song_catalog.csv'),join(stage,'song_catalog.csv'));
