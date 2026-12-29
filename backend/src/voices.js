@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { CANARY_BANK, SER0_BANK, JLYN_BANK } from './synth/utau.js';
-import { isLowerVoice } from './synth/classic.js';
+import { isLowerVoice, referencePitch } from './synth/classic.js';
 import { singerCredit } from './synth/index.js';
 
 // The archived song list includes a vocal role for each song. These are
@@ -18,7 +18,10 @@ const overrides = {
 // Each entry chooses a timbre and a pitch gesture. Keep the IDs stable so
 // a saved project can still select the corresponding singer after an update.
 const classic = (layer,role) => ({
-  bank:'classic', layer, expression:'tenor', ...role,
+  bank:'classic', layer, expression:'tenor',
+  // Leave deliberately deep voices and the spoken rap contour alone.
+  register:role.shift<-12 || role.style==='rap' ? undefined : referencePitch(layer),
+  ...role,
 });
 const roles = [
   classic('pop', { id:'pop', name:'Pop', hint:'Bright vowels and a rising attack', shift:0, expression:'classic' }),

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { loadSongs, toSongList } from '../src/songs.js';
-import { planRender, toTiming } from '../src/timing.js';
+import { planRender, toTiming, vocalShift } from '../src/timing.js';
 import { SONGS, checkSong, parseChords, parseMelody } from '../songs/scorebook.js';
 import { readCatalog } from '../src/catalog.js';
 import { vocalRegister } from '../src/music.js';
@@ -68,6 +68,26 @@ test('registers share the same key, melody shape and downbeat', () => {
   }
 });
 
+test('catalog register selection leaves imports and custom singers in the requested octave',()=>{
+  const catalog=songs.get('rigoletto');
+  const voice={shift:-10,register:60};
+  const imported={...catalog,melody:{...catalog.melody,exact:true}};
+  assert.equal(vocalShift(imported,voice,imported.melody.transpose),-12);
+  assert.equal(vocalShift(catalog,{shift:-10},catalog.melody.transpose),-12);
+  assert.equal(vocalShift(songs.get('textmeback'),voice,0),-10);
+});
+
+test('catalog octave follows the recorded register and stays fixed across messages',()=>{
+  for (const [id,shift] of [['rigoletto',0],['taps',0],['funiculi',-12],['popgoestheweasel',12]]) {
+    const song=songs.get(id);
+    for (const words of ['Hi','Five gold rings and a good morning to all of my friends']) {
+      const {score} = planRender(song,words,'');
+      assert.equal(score.vocalShift,shift,id);
+      assert.equal(score.transpose,song.melody.transpose+shift);
+    }
+  }
+});
+
 test('the songbook loads every score and honors the archived tempos', () => {
   for (const s of SONGS) assert.equal(songs.get(s.id).Song.title,s.title);
   const rows = readCatalog();
@@ -101,8 +121,9 @@ test('every song renders a Ditty-length clip in the vocal range', () => {
     const [min,max] = {micro:[6,10],short:[10,14]}[song.melody.cut] || [13,18];
     assert.ok(t.duration > min && t.duration < max, `${id}: ${t.duration}s`);
     for (const n of plan.score.notes) {
-      const shift = plan.score.voice?.shift ?? 0;
-      const centered = n.midi - (song.reference ? Math.round(shift / 12) * 12 : shift);
+      const shift = plan.score.vocalShift ?? 0;
+      if (song.reference) assert.ok(shift%12===0,id);
+      const centered = n.midi - shift;
       assert.ok(centered >= 55 && centered <= 79, `${id}: note ${n.midi}`);
     }
     assert.ok(t.chords.length > 0 && t.words.length > 0, id);

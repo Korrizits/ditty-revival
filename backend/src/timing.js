@@ -14,6 +14,21 @@ export function renderId(songId, text, cleanText) {
   return createHash('sha1').update(`${songId}\n${text}\n${cleanText ?? ''}`).digest('hex').slice(0, 16);
 }
 
+// Use one octave for a complete arrangement so a new message cannot
+// change its key or move individual notes across a register break.
+export function vocalShift(song,voice,transpose) {
+  if (!song.reference && !song.melody.exact) return voice.shift;
+  const requested = Math.round(voice.shift/12)*12;
+  if (song.melody.exact || !Number.isFinite(voice.register)) return requested;
+  const pitches = song.melody.notes.filter(([m])=>m!=null).map(([m])=>m+transpose).sort((a,b)=>a-b);
+  if (!pitches.length) return requested;
+  const median = pitches[pitches.length>>1];
+  const mean = pitches.reduce((a,b)=>a+b,0)/pitches.length;
+  const octave = 12*Math.round((voice.register-(median+mean)/2)/12);
+  if (pitches.at(-1)+octave>79 || pitches[0]+octave<43) return requested;
+  return octave || 0;
+}
+
 // Distinguish short syllables from a single vowel held through a run of
 // short notes. The latter wants a smooth pitch line, even at high tempo.
 export function delivery(score,voice) {
@@ -72,7 +87,8 @@ export function planRender(song, text, cleanText, style = 'auto', voice = roleFo
   score.voice = voice;
   if (voice) {
     // Keep a catalog song in its listed key across singer auditions.
-    const shift = song.reference || song.melody.exact ? Math.round(voice.shift / 12) * 12 : voice.shift;
+    const shift = vocalShift(song,voice,score.transpose);
+    score.vocalShift = shift;
     score.transpose += shift;
     for (const note of score.notes) {
       note.midi += shift;

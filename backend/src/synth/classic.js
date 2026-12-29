@@ -10,6 +10,10 @@ import { releaseStops } from './stops.js';
 
 const singers = compileSingers(ensemble);
 
+export function referencePitch(id) {
+  return 69+12*Math.log2(singers[id].reference/440);
+}
+
 export function isLowerVoice(id) {
   return singers[id]?.lower ?? false;
 }
