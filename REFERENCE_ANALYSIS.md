@@ -1,6 +1,6 @@
 # Rebuilding Ditty
 
-This is an independent web implementation of Zya's musical messenger. The project at `5f2b298` already contained a Kotlin/Jetpack Compose revival, a Node renderer, musical scores, an instrument bank, a catalog and notes on the original service. Its examples were earlier revival renders. They do not establish what the original singer sounded like.
+This independent revival of Zya's musical messenger runs in a browser and in iPhone, Mac and Windows apps. The project at `5f2b298` already contained a Kotlin/Jetpack Compose revival, a Node renderer, musical scores, an instrument bank, a catalog and notes on the original service. Its examples were earlier revival renders. They do not establish what the original singer sounded like.
 
 ## 1. What the original did
 
@@ -92,18 +92,22 @@ The earlier notes describe a fourth render with a median pitch near MIDI 66, gli
 
 The [mastering stage](backend/src/master.js) aims for −14.25 LUFS. It measures overlapping 400 ms windows using [ITU-R BS.1770](https://www.itu.int/rec/R-REC-BS.1770/en) weighting and gating. The filter parameters follow [libebur128](https://github.com/jiixyj/libebur128/blob/master/ebur128/ebur128.c). Two look-ahead limiters control sharp attacks. This narrows the jump in perceived level when switching voices.
 
-I checked six independent local mixes of **Text Me Back**. These are example measurements from this build. FFmpeg’s `ebur128=peak=true` filter analyzed each 44.1 kHz mono WAV before AAC encoding. Each lasted 15.92 seconds.
+For version 0.3.0 I checked eight local mixes of **Text Me Back**. FFmpeg’s `ebur128=peak=true` filter analyzed each 44.1 kHz mono WAV before AAC encoding. Each lasted 15.92 seconds.
 
 | Preset | Delivery | Integrated loudness | True peak |
 | --- | --- | --- | --- |
-| Pop | Hard tune | −14.2 LUFS | −2.5 dBTP |
-| Bright | Natural | −14.3 LUFS | −2.6 dBTP |
-| Tenor | Hard tune | −14.1 LUFS | −2.4 dBTP |
+| Pop · video games | Hard tune | −14.2 LUFS | −2.4 dBTP |
+| Pop · pick up the phone | Hard tune | −14.1 LUFS | −2.3 dBTP |
+| Pop · banana | Natural | −14.3 LUFS | −2.7 dBTP |
+| Tenor | Hard tune | −14.2 LUFS | −1.3 dBTP |
 | Tenor ES | Natural | −14.2 LUFS | −2.2 dBTP |
 | Español | Natural | −14.3 LUFS | −2.8 dBTP |
-| Rap | Rap | −14.3 LUFS | −2.1 dBTP |
+| Rap | Rap | −14.4 LUFS | −2.2 dBTP |
+| Low Rap | Rap | −14.4 LUFS | −2.4 dBTP |
 
-Pop sang a line about video games. Bright sang the banana message. For English Tenor I listened for the changes between “sing,” “laugh” and “play.” I also compared two versions of “get up” with a repeated final word. Adding a glottal attack between repeats kept the last consonant of “up” from sounding like the start of the next word. The two Spanish takes used the same line, “Qué bonito día para cantar. La niña baila con el perro.” Rap used a question about missing keys. The results describe level consistency across these examples. They cannot establish resemblance to an original singer.
+In some Pop takes “hate” sounded like “ate.” The [singer controls](backend/src/synth/lead-delivery.js) now reduce voicing and bring out air during a voiced-over English /h/. They leave the quiet start of “he” alone. I listened to both lines again, then checked “pick up the phone” for the opening /p/ and final /n/. For Tenor I checked “sing,” “laugh” and “play.” I also listened to separate Spanish phrases using both banks.
+
+The repository’s [earlier analysis](https://github.com/Korrizits/ditty-revival/blob/5f2b298/REFERENCE_ANALYSIS.md) describes a high voice with strong upper harmonics. I compared seven local Pop lines in Hard tune before and after changing vowel delivery and EQ. I measured the isolated vocal at 16 ms intervals inside notes, using 2,048-sample Hann windows and the score pitch to locate harmonic peaks. Across the voiced windows the sixth harmonic was about 12 dB below the fundamental before tuning and 3 dB below afterward. The repeated-vowel line still had a larger gap than most lines. These figures compare two revival builds. They do not measure the original recordings or establish a voice match.
 
 ## 9. Performance checks
 

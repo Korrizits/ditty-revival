@@ -28,24 +28,24 @@ The [installer](../../tools/models.mjs) requests only the blocks containing the 
 
 | Preset | Bank and mode | Performance |
 | --- | --- | --- |
-| Pop | Nishiren · Standard | Clear lead with quick steps on fast hooks |
+| Pop | Nishiren · Standard and Power | Clear lead with quick steps on fast hooks |
 | R&B | Nishiren · Emotional | Lower placement with connected pitch bends |
 | Power | Nishiren · Power | Stronger tension and a higher register |
 | Falsetto | Nishiren · Sweet | Light, airy upper register |
 | Whisper | Nishiren · Soft | Reduced tension with added breath |
 | Soprano | Nishiren · Standard | Higher register and wider vibrato |
-| Español | Nishiren · Standard | Spanish vowels, consonants and stress |
+| Español | Nishiren · Standard and Power | Spanish vowels, consonants and stress |
 | Bright | Nishiren · 2P | Animated, more nasal vowels |
-| Tenor | Aceloid 01 · Normal | Clear lower lead |
-| Tenor ES | Aceloid 01 · Normal | Spanish sounds in a lower register |
+| Tenor | Aceloid 01 · Normal and Clear | Clear lower lead |
+| Tenor ES | Aceloid 01 · Normal and Clear | Spanish sounds in a lower register |
 | Baritone | Aceloid 01 · Firm | Deeper color and smooth bends |
 | Country | Aceloid 01 · Clear | Bright twang with quick scoops |
 | Opera | Aceloid 01 · Firm | Sustained notes and wide vibrato |
-| Rap | Aceloid 01 · Rythmatic | Percussive attacks and clipped syllables |
+| Rap | Aceloid 01 · Rythmatic and Clear | Percussive attacks and clipped syllables |
 | Spooky | Aceloid 01 · Breathy, Firm in Hard tune | Dark tone, slow slides, voiced low notes in Hard tune |
 | Indie | Aceloid 01 · Soft | Mellow lower register |
 | Bass | Aceloid 01 · Normal | Deep, rounded vowels |
-| Low Rap | Aceloid 01 · Rythmatic | Darker consonants and stronger accents |
+| Low Rap | Aceloid 01 · Rythmatic and Clear | Darker consonants and stronger accents |
 | Metallic | Aceloid 01 · Firm | Hard tuning and a modulated echo |
 
 The [voice map](../../src/voices.js) selects a preset based on the song’s archived role. The microphone button overrides it. The adjacent delivery menu changes phrasing. Installing the [optional guests](../utau/README.md) adds more choices without replacing the two main singers.
@@ -54,6 +54,8 @@ The [voice map](../../src/voices.js) selects a preset based on the song’s arch
 
 The [timing code](../../src/synth/lead-timing.js) maps pronunciations to vowels, consonants and rests. A consonant can lead into the beat. A vowel can span several notes. The duration predictor distributes frames within each syllable. Quantizing absolute note boundaries keeps the performance in time with the lyric cards.
 
-The [renderer](../../src/synth/diffsinger.js) loads each singer’s ONNX files and voice vectors in a local worker. Both singers predict tension. Nishiren also predicts breath and voicing. Each model and its vocoder share one pitch curve sampled every 512 samples at 44.1 kHz. No synthesis request sends the words, images or audio to a third-party service.
+The [delivery controls](../../src/synth/lead-delivery.js) bring in a second mode from the same singer on the vowel, then fade back to the base mode before the next consonant. Natural delivery uses less of the second mode. Nishiren’s English presets use the singer’s breath and voicing controls to help distinguish words such as “hate” and “ate.” The Spanish presets keep their own consonant sounds.
 
-On Apple silicon the vocoder tries WebGPU and can retry on CPU. Other platforms default to CPU. Set `DITTY_VOICE_DEVICE=cpu` before startup to force CPU inference. The first take loads the models and may take tens of seconds. A repeated take can reuse audio in memory. A new performance after eviction or restart can differ slightly because the models sample noise. Save the WAV or MP4 to preserve a particular performance.
+The [renderer](../../src/synth/diffsinger.js) loads each singer’s ONNX files and voice vectors locally. Both singers predict tension. Nishiren also predicts breath and voicing. Each model and its vocoder share one pitch curve sampled every 512 samples at 44.1 kHz. No synthesis request sends the words, images or audio to a third-party service.
+
+On Apple silicon Macs the vocoder tries WebGPU and can retry on CPU. Set `DITTY_VOICE_DEVICE=cpu` before startup to force CPU inference in the web edition. The [iPhone app](../../../ios/) uses a native ONNX Runtime session. The first take loads the models and may take tens of seconds. A repeated take can reuse audio in memory. A new performance after eviction or restart can differ slightly because the models sample noise. Save the WAV or MP4 to preserve a particular performance.
