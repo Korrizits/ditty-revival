@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { loadSongs, toSongList } from './songs.js';
@@ -264,7 +265,20 @@ function sendJson(res, status, obj) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT ?? 8080);
-  createApp({ apiKey: process.env.API_KEY, log: process.env.LOG_REQUESTS !== '0' }).listen(port, process.env.HOST ?? '127.0.0.1', () => {
-    console.log(`Ditty Revival (${singerName()}) listening on http://localhost:${port}`);
+  const app = createApp({ apiKey: process.env.API_KEY, log: process.env.LOG_REQUESTS !== '0' });
+  app.once('error', error => {
+    console.error(error.code === 'EADDRINUSE'
+      ? `Port ${port} is in use. Close the other server or set PORT to a different number.`
+      : error.message);
+    process.exitCode = 1;
+  });
+  app.listen(port, process.env.HOST ?? '127.0.0.1', () => {
+    const url = `http://localhost:${app.address().port}/`;
+    console.log(`Ditty Revival (${singerName()}) listening on ${url}`);
+    if (process.platform === 'darwin' && process.argv.includes('--open')) {
+      execFile('open', [url], error => {
+        if (error) console.warn('Open ' + url + ' in your browser.');
+      });
+    }
   });
 }

@@ -20,7 +20,9 @@ Two neural singers perform the 19 built-in presets. **Nishiren DS v2.1 (Nishiren
 
 Setup downloads about 806 MB of models and related files from their creators. No singer software is required outside the Node app. After setup you can work offline. First renders may take tens of seconds, depending on your computer.
 
-Run these commands from the repository root.
+**On macOS**, double-click [Start-Ditty.command](Start-Ditty.command) in Finder. On the first launch it installs missing dependencies and the two standard singers. It opens Ditty in your default browser and reuses a running copy. Keep the Terminal window open while you work. Press Control-C there to stop the server.
+
+**From a terminal**, run these commands in the repository root.
 
 ```sh
 npm run setup
