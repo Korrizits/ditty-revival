@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { synthesize, sampleAt, SAMPLE_RATE } from '../src/synth/pulse.js';
+import { pulseShape } from '../src/synth/pulse-shape.js';
 
 const frequency = hz => new Float32Array(200).fill(hz);
 const rms = x => Math.sqrt(x.reduce((s,v)=>s+v*v,0)/x.length);
@@ -50,6 +51,41 @@ test('high partials roll away before aliasing, and a closed mouth stays silent',
   const amplitudes = Float32Array.from({length:200*30},(_,i)=>i%30===29 ? .8 : 0);
   assert.equal(rms(synthesize({frequency:frequency(750),amplitudes})),0);
   assert.equal(rms(synthesize({frequency:frequency(295),amplitudes:amplitudes.fill(0)})),0);
+});
+
+test('a pulse offset changes waveform shape while retaining the note and its harmonic levels',()=>{
+  const amplitudes = Float32Array.from({length:400},(_,i)=>i%2 ? .1 : .18);
+  const input = {frequency:frequency(275),amplitudes};
+  const before = synthesize(input);
+  const offsets = Float32Array.from(amplitudes,(_,i)=>i%2 ? Math.PI/2 : 0);
+  const changed = synthesize({...input,offsets,phaseScale:0});
+  assert.ok(Math.abs(changed[0]-.18*Math.SQRT2)<1e-6);
+  assert.ok(Math.abs(component(changed,275)-.18)<1e-6);
+  assert.ok(Math.abs(component(changed,550)-.1)<1e-6);
+  assert.notDeepEqual(changed,before);
+  assert.deepEqual(synthesize(input),before);
+  assert.throws(()=>synthesize({...input,offsets:offsets.slice(1)}),/pulse shape/);
+  assert.throws(()=>synthesize({...input,phaseScale:NaN}),/pulse shape/);
+});
+
+test('each singer has a repeatable phase response with smooth transitions into rests',()=>{
+  const segments = [
+    {phone:'sp',start:0,stop:6}, {phone:'ao',start:6,stop:55},
+    {phone:'gs',start:55,stop:60}, {phone:'iy',start:60,stop:83},
+  ];
+  const render = (id,seed)=>pulseShape({id,order:30},92,segments,seed);
+  const take = render('pop',7);
+  assert.deepEqual(take,render('pop',7));
+  assert.notDeepEqual(take.offsets,render('pop',8).offsets);
+  assert.notDeepEqual(take.offsets,render('tenor',7).offsets);
+  const frame = i=>take.offsets.slice(i*30,i*30+30);
+  assert.deepEqual(frame(0),frame(6));
+  assert.deepEqual(frame(55),frame(60));
+  assert.deepEqual(frame(83),frame(91));
+  assert.notDeepEqual(frame(61),frame(81));
+  for (let i=30; i<take.offsets.length; i++) {
+    assert.ok(Math.abs(take.offsets[i]-take.offsets[i-30])<.43);
+  }
 });
 
 test('seeded fricatives respect the requested noise band and energy',()=>{

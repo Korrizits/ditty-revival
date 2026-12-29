@@ -28,6 +28,8 @@ The input has 161 elements. It describes the current phone, its neighbours, elap
 
 The 103 outputs describe two levels, a spectral envelope at 77 frequencies from 80 to 18,400 Hz, and 24 bands of noise. The [decoder](../../src/synth/acoustic.js) samples the envelope at the requested fundamental and each overtone, for 30 or 46 partials per frame. This lets a note slide through the resonances of a vowel. The [oscillator and noise generator](../../src/synth/pulse.js) produce audio at 44.1 kHz.
 
+Each timbre has its own [pulse shape](../../src/synth/pulse-shape.js). To compare the phase of partials without knowing where a cycle began, I measured the difference between the sum of two phases and the phase at their combined frequency. I fitted a weighted combination of the minimum-phase response and harmonic offsets, then tuned their variation by ear and by comparing the waveform statistics of sustained vowels. The phase offsets move smoothly through each sound. Breath and fricatives use a separate noise generator. The tests compare the portable renderer with the Accelerate implementation used on iPhone.
+
 The version 2 file stores one row-major matrix per layer, signed eight-bit weights encoded in base64, one scale per output column and floating-point biases. The order of `phones` and `profiles` determines the input columns. `sp` denotes a rest and `gs` a brief separation. `knots` and `bands` are increasing frequencies in Hz.
 
 The file contains no sound recordings, song scores, text transcripts, external bank data or links to the source videos. Inference runs offline. This is an independent approximation of the singers, with no original Voctro software or voice banks.

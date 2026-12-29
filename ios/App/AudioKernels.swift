@@ -19,10 +19,11 @@ enum AudioKernels {
                 linear(x, w, b, activate, target)
             }
         }
-        let pulse: @convention(block) (JSValue, JSValue, JSValue, JSValue, JSValue, UInt32, JSValue) -> Bool = {
-            pitches, amplitudes, phases, air, bands, seed, output in
+        let pulse: @convention(block) (JSValue, JSValue, JSValue, JSValue, JSValue, JSValue, UInt32, JSValue) -> Bool = {
+            pitches, amplitudes, phases, offsets, air, bands, seed, output in
             guard let hz = floats(pitches), !hz.isEmpty, let levels = floats(amplitudes),
-                  let phase = doubles(phases), let hiss = floats(air), let centers = doubles(bands),
+                  let phase = doubles(phases), let bias = floats(offsets), bias.count == levels.count,
+                  let hiss = floats(air), let centers = doubles(bands),
                   !centers.isEmpty, levels.count % hz.count == 0, hiss.count == hz.count * centers.count,
                   hz.allSatisfy({ $0.isFinite && $0 > 0 && $0 < 22050 }) else { return false }
             let order = levels.count / hz.count
@@ -30,7 +31,7 @@ enum AudioKernels {
                   let setup = vDSP_create_fftsetupD(10, FFTRadix(kFFTRadix2)) else { return false }
             defer { vDSP_destroy_fftsetupD(setup) }
             return write(output, count: sample(hz.count)) { target in
-                sing(hz, levels, phase, order, target)
+                sing(hz, levels, phase, bias, order, target)
                 noise(hiss, centers, seed, setup, target)
             }
         }
@@ -95,7 +96,8 @@ enum AudioKernels {
     static func sample(_ frame: Int) -> Int { (frame * 441 + 1) / 2 }
     private static let tau = 2 * Double.pi
 
-    private static func sing(_ pitch: [Float], _ levels: [Float], _ phases: [Double], _ order: Int,
+    private static func sing(_ pitch: [Float], _ levels: [Float], _ phases: [Double],
+                             _ bias: [Float], _ order: Int,
                              _ out: UnsafeMutableBufferPointer<Float>) {
         var logs = [Double](repeating: 0, count: order)
         var current = [Double](repeating: 0, count: order * 2), next = current
@@ -105,6 +107,7 @@ enum AudioKernels {
             for j in 0..<order {
                 var angle = 0.0
                 for k in 0..<order { angle += phases[j*order+k] * logs[k] }
+                angle += Double(bias[start+j])
                 let fade = min(1, max(0, (18500 - Double(pitch[f]) * Double(j+1)) / 1900))
                 let scale = sqrt(2.0) * Double(levels[start+j]) * fade
                 result[2*j] = scale * cos(angle)

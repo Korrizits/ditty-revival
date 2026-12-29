@@ -1,10 +1,12 @@
 import { predictFrames } from './acoustic.js';
+import { pulseShape } from './pulse-shape.js';
 import { noise } from './dsp.js';
 import { isVowel } from './g2p.js';
 
 const linear = db=>10**(.05*db);
 const limited = (x,lo,hi)=>Math.min(hi,Math.max(lo,x));
 const unvoiced = new Set(['p','k','t','s','sh','f','th','ch']);
+const sonorants = new Set(['m','n','ng','l','r','y','w']);
 const voicedStops = new Set(['b','d','g','jh']);
 
 // Time of release as a fraction of the phone, peak level in dB and centre
@@ -22,18 +24,19 @@ const focus = {s:7560,z:7520,sh:4040,zh:4030,th:7950,f:7430,dh:4740,v:3540};
 const locus = {p:840,b:840,m:980,f:1060,v:1060,t:1800,d:1850,n:1810,g:2110,k:2140,
   l:1270,r:1490,w:780,y:2260};
 
-// Spectral contrast, presence around 3.65 kHz, shelf at 2.2–5.1 kHz and
-// short-term variation in each harmonic. Only the last three are in dB.
+// Spectral contrast, presence around 3.65 kHz, shelf at 2.2–5.1 kHz,
+// short-term variation in each harmonic and breath in voiced sounds.
+// All except the contrast are dB adjustments.
 const response = {
-  pop:   [1.20, .10,5.65,1.93],
-  light: [1.30, .05,6.80,2.38],
-  soul:  [1.27, .40,6.60,1.88],
-  alto:  [1.25,1.30,5.30,1.88],
-  tenor: [1.27,4.65,9.25,1.88],
-  opera: [1.16,3.30,4.30,1.88],
-  indie: [1.21,4.10,6.90,1.88],
-  belt:  [1.25,3.50,7.50,1.88],
-  brass: [1.19,2.40,6.50,1.88],
+  pop:   [1.20, .10,5.65,2.16,  .3],
+  light: [1.30, .05,6.80,2.83, 1.9],
+  soul:  [1.27, .40,6.60,1.52,-4.1],
+  alto:  [1.25,1.30,5.30,1.73,-4.0],
+  tenor: [1.27,4.65,9.25,1.50,-5.1],
+  opera: [1.16,3.30,4.30,1.41,-6.6],
+  indie: [1.21,4.10,6.90,1.41,-6.5],
+  belt:  [1.25,3.50,7.50,1.67,-6.4],
+  brass: [1.19,2.40,6.50,1.79,-3.8],
 };
 
 function dynamics(y,phone,u,breath) {
@@ -139,7 +142,9 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
   const power = widths(bands);
   const random = noise(seed);
   const movement = new Float32Array(order);
-  const [contrast,presence,shelf,variation] = response[singer.id];
+  const [contrast,presence,shelf,variation,airGain] = response[singer.id];
+  const aspiration = linear(airGain);
+  const airShelf = bands.map(hz=>7.12*limited(Math.log2(hz/2360)*.6,0,1));
   const tilt = (voice.color ?? 0)+(voice.tension ?? 0);
   let flutter = 0, brightness = 0;
   predictFrames(singer,frequency,segments,(i,y,segment,u,part)=>{
@@ -164,6 +169,10 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
       gain *= linear(flutter-.9*approach-2.8*decay);
     }
     if (lower) breath *= phone==='b' ? .63 : release[phone] ? .82 : hiss[phone] ? .88 : 1.06;
+    if (vowel || sonorants.has(phone)) breath *= aspiration;
+    // The airy preset can add breath to an already light timbre. Leave
+    // at least 10 dB of headroom for pitch, even on a fading vowel.
+    if (vowel) breath = Math.min(breath,.31*gain);
     const base = i*order;
     const band = i*bands.length;
     let weight = 0;
@@ -173,6 +182,7 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
       let shape = contrast*(y[2+j]*13-26);
       shape += presence*Math.exp(-6*Math.log2(hz/3650)**2);
       shape += shelf*limited(Math.log2(hz/2200)*.83,0,1);
+      shape += 1.45*limited(Math.log2(hz/4250),0,1.65);
       shape += tilt*Math.min(2.5,(j-1)*.42);
       shape += brightness*limited(Math.log2(hz/925),0,2);
       if (voicedStop) shape -= Math.min(14,6*j);
@@ -193,7 +203,7 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
     weight = 0;
     for (let j=0; j<bands.length; j++) {
       const db = colourNoise(y[2+order+j]*10-59,bands[j],phone,lower);
-      const value = linear(limited(db,-90,-17));
+      const value = linear(limited(db+(vowel ? airShelf[j] : 0),-90,-17));
       air[band+j] = value;
       weight += value*value*power[j];
     }
@@ -202,6 +212,7 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
   });
   return {
     frequency, bands, seed,
+    ...pulseShape(singer,count,segments,seed),
     amplitudes:smooth(tonal,order,[1,4,11,4,1]),
     air:smooth(air,bands.length,[1,7,1]),
   };
