@@ -27,7 +27,7 @@ int main(int argc, const char *argv[]) {
             return file ? [NSString stringWithContentsOfURL:file encoding:NSUTF8StringEncoding error:nil] : nil;
         };
         context[@"__dittyFileSize"] = ^id(NSString *path) {
-            NSNumber *size;
+            NSNumber *size = nil;
             [resource(path) getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
             return size ?: NSNull.null;
         };

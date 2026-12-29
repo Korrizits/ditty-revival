@@ -19,8 +19,9 @@ bash ios/Inference/tests/run.sh
 
 This test builds the iPhone engine and runs it in JavaScriptCore using the matching macOS runtime from `onnxruntime-node`. It renders the same phrase with Pop and Tenor, checks for vocal samples before mixing, and compares each cached WAV with the first response. It exercises typed arrays with nonzero offsets and rejects invalid model paths. It does not start a server or play audio.
 
-To check specific routes in a single context, pass them as separate quoted arguments.
+Run the longer check to render all 19 presets in a single session. It uses a Spanish phrase for both Spanish voices and checks for audible vocals, distinct take IDs and byte-identical replays. You can also pass specific routes as separate quoted arguments.
 
 ```sh
+bash ios/Inference/tests/run.sh --all-singers
 bash ios/Inference/tests/run.sh '/studio' '/song/play.wav?song=textmeback&voice=pop&text=Hello'
 ```

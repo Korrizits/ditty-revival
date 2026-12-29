@@ -33,16 +33,34 @@
     assert(reply.status===200,path+' failed ('+reply.status+'): '+reply.text);
     return reply;
   };
-  for (const path of routes.length ? routes : [
+  const full = routes.length===1 && routes[0]==='--all-singers';
+  const takes = new Set();
+  let checks = routes.length ? routes : [
     '/song/play.wav?song=textmeback&text=Text+me+back&voice=pop',
     '/song/play.wav?song=textmeback&text=Text+me+back&voice=tenor',
-  ]) {
+  ];
+  if (full) {
+    const {voices} = JSON.parse((await request('/studio')).text);
+    assert(voices.length===19,'install both standard singers to check all 19 presets');
+    checks = voices.map(({id,language})=>{
+      const words = language==='es' ? 'Canta para mí' : 'Text me back';
+      return '/song/play.wav?song=textmeback&text='+encodeURIComponent(words)+'&voice='+encodeURIComponent(id);
+    });
+  }
+  for (const path of checks) {
     const start = Date.now(), before = voiced;
     const reply = await request(path);
+    if (full || !routes.length) {
+      assert(voiced>before,'no audible vocal in '+path);
+      assert(reply.base64,'missing audio in '+path);
+    }
     if (reply.base64) {
-      if (!routes.length) assert(voiced>before,'no audible vocal in '+path);
       assert(reply.base64.startsWith('UklG') && reply.base64.length>100000,'empty or invalid WAV');
       const id = reply.headers['X-Render-Id'];
+      if (full) {
+        assert(id && !takes.has(id),'another preset already used this take');
+        takes.add(id);
+      }
       const copy = await request('/song/play/'+id+'.wav');
       assert(copy.base64===reply.base64,'cached take differs');
       __dittyLog(path+' OK '+Math.round((Date.now()-start)/100)/10+' s, '+reply.base64.length+' base64 chars');
@@ -50,6 +68,7 @@
       __dittyLog(path+' OK '+reply.text.slice(0,240));
     }
   }
+  if (full) __dittyLog(takes.size+' distinct singer presets rendered and replayed in one session');
 })().then(()=>finish(true),error=>{
   __dittyLog(String(error)+'\n'+error.stack);
   finish(false);
