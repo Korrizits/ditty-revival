@@ -6,12 +6,14 @@ import { editFrame } from './frame.js';
 import * as library from './library.js';
 import { matchSubject, searchSubjects } from '/video/loops.js';
 import { canSing } from '/text.js';
-import { api, animate, backgroundClip, camera, download, mediaType, movie, playback, renderStatus, songApi, share, supported, thumbnail } from './media.js';
+import { api, animate, backgroundClip, camera, desktop, download, mediaType, movie, native, phone, playback, renderStatus, songApi, share, supported, thumbnail } from './media.js';
 import { openImporter } from './importer.js';
 import { example, localExample } from './example.js';
 
 const $ = selector => document.querySelector(selector);
 const app = $('#app'), dialog = $('#dialog');
+const storage = native ? 'on this device' : 'in this browser';
+const container = native ? 'the app' : 'this browser';
 // Some mobile browsers move the visual viewport when the on-screen
 // keyboard opens, leaving 100dvh and the layout viewport unchanged.
 const screenArea = window.visualViewport;
@@ -264,13 +266,25 @@ function profilePage() {
     (list.length?'<section class="scroll gallery">'+list.map(cover).join('')+'</section>'
      :empty(profile === 'LIKED'?'heart':profile === 'PRIVATE'?'lock-keyhole':'film',profile === 'LIKED'?'no likes yet':profile === 'PRIVATE'?'no private dittys yet':'no posts yet'));
 }
+function missingVoice(name, command) {
+  if (native) return '<p>Open '+(desktop?'File → Manage Singers':'Manage Singers')+' to install '+name+'.</p>';
+  return '<p>Run <code>npm run setup:'+command+'</code> and restart Ditty to install '+name+'.</p>';
+}
+async function manageSingers() {
+  if (!phone || !await phone.manageSingers()) return;
+  await catalog();
+  if (draft.song) draft.song = songById(draft.song.id) ?? draft.song;
+  if (draft.voice !== 'auto' && !singer(draft.voice)) draft.voice = 'auto';
+  const details = $('#voiceDetails');
+  if (details) details.innerHTML = credits();
+}
 function credits() {
   const banks = new Set(studio.voices?.map(v => v.bank));
-  if (!banks.size) return '<p>'+esc(studio.credit || studio.voice || '')+'</p>';
+  if (!banks.size && !native) return '<p>'+esc(studio.credit || studio.voice || '')+'</p>';
   const extra = [...banks].some(bank => bank !== 'aceloid' && bank !== 'nishiren');
-  return (banks.has('nishiren') ? '<h3>Lead vocals</h3><p><a href="https://github.com/Gardanana/Nishiren-AI-Diffsinger" target="_blank" rel="noreferrer">Nishiren DS v2.1 (Nishiren Gard) by Gardanana</a>. Credit the voice when sharing. See the <a href="https://github.com/Gardanana/Nishiren-AI-Diffsinger/blob/main/terms-of-service.md" target="_blank" rel="noreferrer">voice terms</a> for content restrictions and commercial approval.</p>' : '<h3>Lead vocals</h3><p>Run <code>npm run setup:lead</code> and restart Ditty to install Nishiren DS v2.1.</p>') +
+  return (banks.has('nishiren') ? '<h3>Lead vocals</h3><p><a href="https://github.com/Gardanana/Nishiren-AI-Diffsinger" target="_blank" rel="noreferrer">Nishiren DS v2.1 (Nishiren Gard) by Gardanana</a>. Credit the voice when sharing. See the <a href="https://github.com/Gardanana/Nishiren-AI-Diffsinger/blob/main/terms-of-service.md" target="_blank" rel="noreferrer">voice terms</a> for content restrictions and commercial approval.</p>' : '<h3>Lead vocals</h3>'+missingVoice('Nishiren DS v2.1','lead')) +
     (banks.has('aceloid') ? '<h3>Lower vocals</h3><p><a href="https://utaudb.cc/vb.php?id=181" target="_blank" rel="noreferrer">Aceloid 01 by ArtSpace 02 /Aden 03</a>. Keep this credit. See the bank’s readme for content restrictions. No political content or artwork of other characters. Violent, religious or commercial uses require permission.</p>'+
-      '<p><a href="https://github.com/openvpi/vocoders/releases/tag/pc-nsf-hifigan-44.1k-hop512-128bin-2025.02" target="_blank" rel="noreferrer">PC-NSF-HiFiGAN by OpenVPI</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a>.</p>' : '<h3>Lower vocals</h3><p>Run <code>npm run setup:tenor</code> and restart Ditty to install Aceloid 01.</p>') +
+      '<p><a href="https://github.com/openvpi/vocoders/releases/tag/pc-nsf-hifigan-44.1k-hop512-128bin-2025.02" target="_blank" rel="noreferrer">PC-NSF-HiFiGAN by OpenVPI</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a>.</p>' : '<h3>Lower vocals</h3>'+missingVoice('Aceloid 01','tenor')) +
     (extra ? '<h3>Guest voices</h3>' : '') +
     (banks.has('canary') ? '<p><a href="https://jaevocalproject.weebly.com/canary.html" target="_blank" rel="noreferrer">Canary Arpasing by JAE VOCAL PROJECT and Mina Moonrise</a>. No redistribution, voice changers or AI training.</p>' : '') +
     (banks.has('jlyn') ? '<p><a href="https://vlbonnieutauvoice.carrd.co/" target="_blank" rel="noreferrer">J-LYN by vlbonnie</a>. Credit J-LYN, check the terms for commercial use and keep the recordings out of AI systems.</p>' : '') +
@@ -317,11 +331,12 @@ function settings() {
     '<input type="file" id="newPhoto" accept="image/jpeg,image/png,image/webp" hidden></div>'+
     '<label>Display name<input id="name" maxlength="32" value="'+esc(username)+'"></label>'+
     '<label>App layout<select id="layout"><option value="classic" '+(classic?'selected':'')+'>Ditty 2.9</option><option value="android" '+(classic?'':'selected')+'>Android revival</option></select></label>'+
-    '<label>Server key (optional)<input id="key" type="password" autocomplete="off" placeholder="For protected servers" value="'+esc(sessionStorage.getItem('key')||'')+'"></label>'+
+    (native ? '' : '<label>Server key (optional)<input id="key" type="password" autocomplete="off" placeholder="For protected servers" value="'+esc(sessionStorage.getItem('key')||'')+'"></label>')+
     '<button id="featured" role="switch" class="row toggle" data-do="featured" aria-checked="'+showFeatured+'">Show featured ditty on Home<i></i></button>'+
     '<h3>Ditty Revival</h3><p>'+esc(failure || songs.length+' songs · '+(studio.video?'MP4 ready':'FFmpeg missing'))+'</p>'+
-    credits()+'<h3>About</h3>'+
-    '<p>Posts, likes and comments stay in this browser. Download your favorites before clearing site data.</p>'+
+    (phone ? '<button class="textLink" data-do="manageSingers">Manage Singers</button>' : '')+
+    (phone ? '<div id="voiceDetails">'+credits()+'</div>' : credits())+'<h3>About</h3>'+
+    '<p>Posts, likes and comments stay '+storage+'. '+(native?'Save your favorites before deleting the app.':'Download your favorites before clearing site data.')+'</p>'+
     '<p>Independent fan revival. Unaffiliated with Zya.</p><a class="textLink" href="/about">About Ditty</a><button class="textLink" data-do="intro">Replay intro</button></section>'+next('saveSettings','SAVE');
 }
 
@@ -350,6 +365,10 @@ function chooser() {
 
 async function newDraft(song, source, text='') {
   if (!song) return notify(failure || 'No songs loaded yet.');
+  if (phone && !studio.voices?.length) {
+    await manageSingers();
+    song = songById(song.id) ?? song;
+  }
   const voice = source?.voice && singer(source.voice) ? source.voice : 'auto';
   const take = { id:crypto.randomUUID(), song, text, voice, style:source?.style || 'auto', caption:'', private:false };
   // Sing again restores reusable artwork. Use song begins with a blank canvas.
@@ -689,7 +708,7 @@ async function make() {
 const player = '<video id="player" controls playsinline loop></video>';
 function sharePage() {
   const caption = '<input id="caption" aria-label="Caption" value="'+esc(draft.caption)+'" placeholder="caption and #tag #ditty" maxlength="200">';
-  const hint = '<p class="hint">Posts and private videos are saved in this browser.</p>';
+  const hint = '<p class="hint">Posts and private videos are saved '+storage+'.</p>';
   if (classic) return header('Filter + Share','back',btn('save','download','Save video')+btn('shareFile','share-2','Share'))+
     '<section class="scroll">'+filterPlayer(player)+caption+hint+'</section>'+publishButtons();
   return header('Share','back')+'<section class="scroll">'+filterPlayer(player)+
@@ -721,7 +740,7 @@ async function finishMovie(action,button) {
   if (action === 'save') return download(clip,'ditty.mp4');
   if (action === 'shareFile') {
     if (dialog.open) close();
-    if (navigator.share && navigator.userActivation?.isActive===false) {
+    if (!phone && navigator.share && navigator.userActivation?.isActive===false) {
       return modal('<div class="sheet"><h2>Ready to share'+btn('close','x','Close')+'</h2>'+next('shareFile','SHARE VIDEO')+'</div>');
     }
     return notify(await share(clip,item.song.title));
@@ -779,7 +798,7 @@ function editPost(p) {
   const signal = modal('<section class="sheet editPost"><h2>Edit ditty'+btn('close','x','Close')+'</h2>'+
     '<label>Caption<textarea id="newCaption" maxlength="200" placeholder="caption and #tag #ditty">'+esc(p.caption)+'</textarea></label>'+
     '<button class="row toggle" role="switch" data-do="keepPrivate" aria-checked="'+!!p.private+'">Keep it private<i></i></button>'+
-    '<p>Private videos stay off Home and Discover. All posts are local to this browser.</p>'+
+    '<p>Private videos stay off Home and Discover. All posts are local to '+container+'.</p>'+
     '<p role="alert"></p><button class="next">SAVE</button></section>');
   const save = dialog.querySelector('.next');
   save.onclick = async () => {
@@ -811,7 +830,7 @@ async function openVideo(p,signal) {
 function comments(p) {
   modal('<div class="sheet"><h2>Comments'+btn('close','x','Close')+'</h2><section class="replies">'+
     (p.comments.map(c => '<p><b>'+esc(username)+'</b> '+esc(c.text)+'</p>').join('') || '<p>No comments yet</p>')+
-    '</section><form><input id="comment" aria-label="Comment" placeholder="Add a comment…" maxlength="200" required><button aria-label="Send comment">'+icon('send')+'</button></form><small>Only visible in this browser</small></div>');
+    '</section><form><input id="comment" aria-label="Comment" placeholder="Add a comment…" maxlength="200" required><button aria-label="Send comment">'+icon('send')+'</button></form><small>Only visible '+storage+'</small></div>');
   dialog.querySelector('form').onsubmit = async e => {
     e.preventDefault();
     const text = $('#comment').value.trim();
@@ -839,6 +858,7 @@ async function act(button) {
     case 'close': return close();
     case 'intro': return navigate('intro');
     case 'settings': return navigate('settings');
+    case 'manageSingers': return manageSingers();
     case 'keepPrivate':
     case 'featured':
       button.setAttribute('aria-checked', String(button.getAttribute('aria-checked') !== 'true'));
@@ -855,7 +875,7 @@ async function act(button) {
       localStorage.setItem('username', username);
       classic = $('#layout').value === 'classic';
       localStorage.setItem('layout',$('#layout').value);
-      sessionStorage.setItem('key',$('#key').value.trim());
+      if (!native) sessionStorage.setItem('key',$('#key').value.trim());
       showFeatured = $('#featured').getAttribute('aria-checked') === 'true';
       if ($('#featured').dataset.changed) localStorage.setItem('showFeatured',showFeatured?'yes':'no');
       await catalog();
@@ -908,7 +928,7 @@ async function act(button) {
     }
     case 'forget':
       preview.stop();
-      return modal('<div class="sheet"><h2>Remove this song?</h2><p>Remove “'+esc(songById(value).title)+'” from this browser? Your original file and saved videos will stay on this device.</p>'+
+      return modal('<div class="sheet"><h2>Remove this song?</h2><p>Remove “'+esc(songById(value).title)+'” from '+container+'? Your original file and saved videos will stay on this device.</p>'+
         '<div role="alert"></div>'+next('confirmForget:'+value,'REMOVE')+'<button class="textLink" data-do="close">Cancel</button></div>');
     case 'confirmForget':
       if (!songById(value)?.local) return close();
@@ -966,7 +986,7 @@ async function act(button) {
       button.disabled = true;
       try {
         const wav = await (await songApi('/song/play.wav',draft,{signal})).blob();
-        if (!signal.aborted) download(wav,'ditty.wav');
+        if (!signal.aborted) await download(wav,'ditty.wav');
       } finally { button.disabled = false; }
       return;
     }
@@ -983,7 +1003,7 @@ async function act(button) {
     case 'savePost': return download(await fileFor(current()),'ditty.mp4');
     case 'sharePost': return notify(await share(await fileFor(p),p.title));
     case 'delete':
-      modal('<div class="sheet"><h2>Delete this ditty?</h2><p>This removes the saved video and its comments from this browser.</p>'+next('confirmDelete','DELETE')+'<button class="textLink" data-do="close">Cancel</button></div>');
+      modal('<div class="sheet"><h2>Delete this ditty?</h2><p>This removes the saved video and its comments from '+container+'.</p>'+next('confirmDelete','DELETE')+'<button class="textLink" data-do="close">Cancel</button></div>');
       return;
     case 'confirmDelete':
       await library.remove(selectedId);
@@ -1005,7 +1025,7 @@ async function start() {
     const saved = items.find(p => p.id === featured.id);
     if (saved) { featured.liked = saved.liked; featured.comments = saved.comments; }
     posts = items.filter(p => p.id !== featured.id).sort((a,b) => b.created-a.created);
-  }).catch(() => notify('Browser storage unavailable. You can still download MP4s.'));
+  }).catch(() => notify(native?'Storage unavailable. You can still export MP4s.':'Browser storage unavailable. You can still download MP4s.'));
   if (!localStorage.getItem('intro') && !location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     navigate('intro',true);
   }

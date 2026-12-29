@@ -2,6 +2,11 @@ import { buildScene, drawFrame } from '/video/scene.js';
 import { FONT_FILES } from '/video/style.js';
 import { songFiles } from './library.js';
 
+// The iPhone host uses an in-process bridge for renders and the native
+// share sheet for exports. The browser and desktop keep their normal APIs.
+export const phone = globalThis.dittyPhone;
+export const desktop = location.protocol === 'ditty:' && location.hostname === 'studio';
+export const native = desktop || Boolean(phone);
 export const supported = ['video/mp4','video/quicktime','video/webm','image/gif','image/jpeg','image/png','image/webp'];
 export function mediaType(blob) {
   const type = blob.type.split(';')[0].toLowerCase();
@@ -12,7 +17,7 @@ export function mediaType(blob) {
 
 export async function api(url, options = {}) {
   const key = sessionStorage.getItem('key');
-  const res = await fetch(url, {
+  const res = await (phone?.fetch ?? fetch)(url, {
     ...options,
     headers: { ...options.headers, ...(key && { 'x-api-key': key }) },
   });
@@ -114,7 +119,10 @@ export function renderStatus(canvas,signal,show,draft) {
   let done = false, previous, id;
   async function refresh() {
     if (done || signal.aborted) return;
-    if (canvas) id = canvas.dataset.render;
+    // One serial render queue runs on the iPhone. A second timing query
+    // would wait behind the very take whose progress we need to show.
+    if (phone) id = 'current';
+    else if (canvas) id = canvas.dataset.render;
     else if (draft) {
       const params = query(draft);
       draft = null;
@@ -191,7 +199,7 @@ export function playback(audio, signal, paint, report) {
   audio.onerror = () => {
     if (!url || signal.aborted) return;
     stop();
-    report(Error('Your browser couldn’t play the preview. Try another browser or download the video.'));
+    report(Error(native ? 'Could not play the preview. Try exporting the video.' : 'Your browser couldn’t play the preview. Try another browser or download the video.'));
   };
   function pause() {
     wantsPlay = false;
@@ -325,6 +333,7 @@ export async function thumbnail(blob, fromStart) {
 }
 
 export function download(blob, name) {
+  if (phone) return phone.download(blob, name);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -333,6 +342,7 @@ export function download(blob, name) {
 }
 
 export async function share(blob, title) {
+  if (phone) return phone.share(blob);
   const files = [new File([blob], 'ditty.mp4', { type:'video/mp4' })];
   if (!navigator.canShare?.({ files })) {
     download(blob, 'ditty.mp4');
@@ -366,7 +376,10 @@ export async function camera(video, signal, deviceId) {
     const current = stream.getVideoTracks()[0]?.getSettings().deviceId;
     const index = cameras.findIndex(item=>item.deviceId===current);
     const next = cameras.length>1 ? cameras[(index+1)%cameras.length].deviceId : null;
-    const recorder = new MediaRecorder(stream, { videoBitsPerSecond: 3500000 });
+    const recorder = new MediaRecorder(stream, {
+      videoBitsPerSecond: 3500000,
+      ...(phone && MediaRecorder.isTypeSupported('video/mp4') ? {mimeType:'video/mp4'} : {}),
+    });
     const chunks = [];
     recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
     const result = new Promise((resolve, reject) => {
@@ -384,7 +397,7 @@ export async function camera(video, signal, deviceId) {
   }
 }
 
-const audioFormats = ['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'];
+const audioFormats = phone ? ['audio/mp4'] : ['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'];
 export const humType = navigator.mediaDevices?.getUserMedia && window.MediaRecorder &&
   audioFormats.find(type=>MediaRecorder.isTypeSupported(type));
 

@@ -1,4 +1,4 @@
-import { registerSong, humType, recordTune } from './media.js';
+import { registerSong, humType, native, recordTune } from './media.js';
 import { saveSong } from './library.js';
 
 const audioTypes = '.wav,.mp3,.flac,.m4a,.aac,.ogg,.mp4,.webm';
@@ -26,7 +26,7 @@ export function openImporter({modal, dialog, btn, icon, preview, draft, item, ma
     '<label>Accompaniment<select name="mix"></select></label>'+
     '<div class="backing">'+fileInput('backing','Add backing audio (optional)',audioTypes,'audio-lines')+
     '<button hidden type="button" class="iconBtn" aria-label="Remove backing audio">'+icon('x')+'</button></div>'+
-    '<p class="fileHelp">Up to 50 MB combined. Use files you have permission to use. Saved in this browser.</p>'+
+    '<p class="fileHelp">Up to 50 MB combined. Use files you have permission to use. Saved '+(native?'on this device':'in this browser')+'.</p>'+
     '<div class="importResult" aria-live="polite"></div><div role="alert"></div>'+
     '<div class="importActions"><button type="button" class="audition" aria-label="Play imported song" disabled>'+
     '<span class="play">'+icon('play')+'</span></button><button class="next" type="submit" disabled>ADD TO MY SONGS</button></div>'+
@@ -50,7 +50,7 @@ export function openImporter({modal, dialog, btn, icon, preview, draft, item, ma
   const error = e => {
     if (e?.name === 'AbortError' || signal.aborted) return;
     result.textContent = '';
-    warning.textContent = e.name === 'QuotaExceededError' ? 'Not enough browser storage. Try a shorter file.' : e.message;
+    warning.textContent = e.name === 'QuotaExceededError' ? 'Not enough storage. Try a shorter file.' : e.message;
   };
   const buttons = () => {
     play.disabled = save.disabled = busy || !!capture || !melody();
