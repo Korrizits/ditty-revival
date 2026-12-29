@@ -10,9 +10,25 @@ Turn a text message into a short, sung lyric video. Pick a tune, try a singer, t
 
 [Watch the example](web/featured.mp4) · [Compare singers](#compare-singers) · [Browse the songs](SONGS.md) · [See the original references](REFERENCE_ANALYSIS.md)
 
-This independent revival of Zya’s Ditty runs on your computer. A local Node server sings the words, plays the backing and makes the video. Your browser holds the editor and saved library. You can switch between **Ditty 2.9** and the repository’s **Android revival** layout in **My Profile → Settings**.
+This independent revival of Zya’s Ditty makes songs and videos on your device. After installing the singers you can work offline. Switch between **Ditty 2.9** and the repository’s **Android revival** layout in **My Profile → Settings**.
 
-## Run it
+## Get the app
+
+[Download Ditty Revival](https://github.com/Korrizits/ditty-revival/releases/latest) and choose the file for your device.
+
+| Device | What to open | First launch |
+| --- | --- | --- |
+| iPhone with iOS 17 or later | [Xcode project](https://github.com/Korrizits/ditty-revival/releases/download/v0.3.0/Ditty-Revival-0.3.0-iPhone-Xcode.zip) on a Mac | Open `Ditty.xcodeproj`, choose your signing team and run it on your iPhone. The separate [unsigned IPA](https://github.com/Korrizits/ditty-revival/releases/download/v0.3.0/Ditty-Revival-0.3.0-iPhone-unsigned.ipa) requires signing before installation. [iPhone guide](ios/) |
+| Mac with Apple silicon and macOS 14 or later | [Mac app](https://github.com/Korrizits/ditty-revival/releases/download/v0.3.0/Ditty-Revival-0.3.0-macOS-arm64.zip) | Unzip and move **Ditty Revival** to Applications. This build is ad hoc signed and has no Apple notarization. |
+| Windows 10 or later on x64 | [Windows installer](https://github.com/Korrizits/ditty-revival/releases/download/v0.3.0/Ditty-Revival-0.3.0-Windows-x64.exe) | Run the unsigned installer, then open **Ditty Revival** from Start. The app checks for the [Microsoft Visual C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). |
+
+Choose **Nishiren DS v2.1** for the higher voices or **Aceloid 01** for the lower voices. Installing both gives you 19 presets. Allow about 626 MB of downloads. You can also install from the creators’ original archives. Each app stores projects locally, so save any videos you want to keep before deleting app data.
+
+The [iPhone app](ios/) uses JavaScriptCore, native ONNX Runtime and AVFoundation. No rendering server runs on the phone. The [desktop apps](desktop/) include the rendering tools and communicate through a private local socket. The [voice terms and credits](backend/singers/diffsinger/README.md) apply on every platform.
+
+## Run in a browser
+
+The web version starts a local Node server and keeps saved projects in the browser.
 
 Use Node.js 20.11 or newer with npm, and FFmpeg with libx264 and AAC. The video tests also use FFprobe.
 
@@ -76,7 +92,7 @@ The [builder](backend/tools/listen/) generates the file locally. No model files 
 | Archive | 271 listings, 62 linked to built-in arrangements. Eight additional scores are outside the archive. A missing tune requires a local source. |
 | Voices | English and Spanish pronunciation, multiple registers, held vowels, rhythmic attacks and selectable phrasing. Standard setup has 19 presets across two performers. The three guests bring the total to 22. |
 | Video | 480 × 480 H.264 at 30 fps, 44.1 kHz AAC by default, usually about 16 seconds. Short edits and imported melodies vary. |
-| Library | Posts, private videos, comments, likes, profile photo and imported songs live in this browser. Home and Discover are local views. Nothing is published by the server. |
+| Library | Posts, private videos, comments, likes, your profile photo and imported songs stay in the current app or browser profile. Home and Discover are local views. |
 
 The original Voctro voices, Zya mixes, licensed pop recordings and public social service are unavailable here. The revival uses its own synthesis and arrangements. See the [reference analysis](REFERENCE_ANALYSIS.md) for sources, limitations and the distinction between archived observations and local measurements.
 

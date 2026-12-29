@@ -4,13 +4,23 @@ Type a message, choose a singer and make a square lyric video. The editor, singi
 
 ## Get it on your iPhone
 
+### With Xcode
+
 The [ready-to-open Xcode project](https://github.com/Korrizits/ditty-revival/releases/download/v0.3.0/Ditty-Revival-0.3.0-iPhone-Xcode.zip) includes the build dependencies and editor. Use a Mac with Xcode and an Apple Account.
 
 1. Unzip the download and open **Ditty.xcodeproj**.
 2. In Xcode, select the **Ditty** target, open **Signing & Capabilities**, select your team and leave automatic signing enabled. If needed, add your Apple Account in Xcode Settings and choose a unique bundle identifier.
 3. Connect your iPhone, select it in Xcode and press **Run**. Follow the pairing and [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/) prompts. Apple explains [signing and running on a device](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
 
-The separate IPA is **unsigned**. It needs a valid Apple signature and provisioning profile before installation. Opening the IPA in Files will not install it.
+### With Sideloadly
+
+The [IPA](https://github.com/Korrizits/ditty-revival/releases/download/v0.3.0/Ditty-Revival-0.3.0-iPhone-unsigned.ipa) is **unsigned**. Opening it in Files will not install it. Use a computer to sign a personal copy.
+
+1. Open [Sideloadly](https://sideloadly.io/) and connect your unlocked iPhone. Use USB for first-time pairing. If you already use Wi-Fi sync, the phone can also appear on the same network.
+2. Drag the IPA into Sideloadly. Check the selected iPhone and Apple Account, then choose **Start**. Keep the phone awake during the transfer.
+3. Open **Ditty** on the phone. Follow any prompts from iOS to enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device).
+
+With a [free Apple Account](https://developer.apple.com/support/compare-memberships/), the provisioning profile lasts seven days. Refresh the app with the same account before it expires. Keep your projects by refreshing the existing app in place. Deleting the app also deletes its library.
 
 ## Make your first ditty
 
@@ -61,4 +71,6 @@ Use a dedicated simulator. Add any of these launch arguments under **Product →
 
 Read **Documents/PhoneCheck.txt** in the simulator app container. The singer test also writes its WAVs and MP4 there. The model installer can be exercised on macOS with `ios/.build/VoiceTests ios/.build/resources/singers.json --probe` after the test build. The optional probe checks publisher byte ranges. Pass the three original archive paths to exercise verification and extraction in temporary storage.
 
-An iPhone 17 Pro simulator running iOS 26.0 passed checks with no singers, with Nishiren alone and with both banks preloaded. Tests covered both local singers and video export. The simulator does not establish physical device speed, signing, camera or microphone access. WebM support depends on the device’s WebKit decoder. H.264 MP4 or MOV is the safest format for a video background.
+The 0.3.0 IPA was signed and installed over Wi-Fi with Sideloadly on an iPhone 15. The app launched and installed both singer packs. The names and sizes of all 73 required files matched the local reference installation.
+
+An iPhone 17 Pro simulator running iOS 26.0 passed checks with no singers, with Nishiren alone and with both banks preloaded. Tests covered both local singers and video export. Physical camera and microphone capture have not been tested. WebM support depends on the device’s WebKit decoder. H.264 MP4 or MOV is the safest format for a video background.
