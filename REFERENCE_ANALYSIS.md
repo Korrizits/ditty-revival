@@ -6,7 +6,7 @@ This independent revival of Zya's musical messenger runs in a browser and in iPh
 
 Zya's [March 2015 announcement](https://www.prnewswire.com/news-releases/ditty-debuts-musical-conversations-on-new-facebook-messenger-platform-300056012.html) describes a Messenger app that sang a typed message to a selected tune and sent a lyric video. By 2016, a [walkthrough with screenshots](https://edtechpicks.org/2016/11/make-music-music-video-awesome-app/) showed how capitalization affected the words and how to add media. The [Android 2.9 listing](https://www.malavida.com/es/soft/ditty/android/) shows a social feed, Discover, a centered editor, Enhance, GIF search and Filter + Share.
 
-The [archived ditty.it entry point](https://web.archive.org/web/20190917044020id_/http://ditty.it/) chose an app store for mobile visitors and redirected desktop browsers to [Zya's product page](https://web.archive.org/web/20190917044020id_/http://zyamusic.com/products/ditty). It paired a three-phone illustration with a video and store links on a red palm-tree background. In this revival, [the app](http://localhost:8080/) is the home page. [The product page](http://localhost:8080/products/ditty) uses original artwork, working links to the editor, and a new six-take gallery. The old newsletter, storefront and corporate navigation are omitted.
+The [archived ditty.it entry point](https://web.archive.org/web/20190917044020id_/http://ditty.it/) chose an app store for mobile visitors and redirected desktop browsers to [Zya's product page](https://web.archive.org/web/20190917044020id_/http://zyamusic.com/products/ditty). It paired a three-phone illustration with a video and store links on a red palm-tree background. In this revival, [the app](http://localhost:8080/) is the home page. [The product page](http://localhost:8080/products/ditty) uses original artwork, working links to the editor, and a gallery of nine playable examples. The old newsletter, storefront and corporate navigation are omitted.
 
 ### Watch the original app
 
@@ -38,13 +38,15 @@ The following targets come from the [original project notes at 5f2b298](https://
 | Earlier observation | Decision in the web version |
 | --- | --- |
 | Three fast performances were close to 15.9 seconds, 480 × 480 at 30 fps, with 44.1 kHz AAC | Encode square H.264/AAC. Vary the ending to fit the score and the selected cut. |
-| A high lead had a median fundamental near 350–370 Hz. Faster notes were often only 100–250 ms. | Center the high part near F♯4, select a register for the tune and use stepped pitches in Hard tune. |
+| A high lead had a median fundamental near 350–370 Hz. Faster notes were often only 100–250 ms. | Choose a register for each song and singer. Use stepped pitches in Hard tune and a rising attack on longer Natural notes. |
 | Voice was prominent over full instrumentation | Balance the vocal against the band, briefly duck the band under syllables and let the instruments rise during the ending. |
 | A fourth, slower delivery had sustained vowels and audible slides | Keep a separate Natural setting, detailed below. |
 
-The 0.3.0 release uses two separately released DiffSinger banks. [Nishiren DS v2.1](https://github.com/Gardanana/Nishiren-AI-Diffsinger) provides the higher voices and [Aceloid 01](https://utaudb.cc/vb.php?id=181) the lower ones. Both accept phonemes, note durations and a continuous pitch curve. The [voice guide](backend/singers/diffsinger/README.md) lists the modes, performers and terms. Three optional [recorded guests](backend/singers/utau/README.md) use a different synthesis method.
+The revival’s [Classic engine](backend/assets/classic/README.md) has ten acoustic profiles. A compact network predicts the relative strength of harmonics and noise. A local synthesizer varies them with pitch, neighboring sounds and syllable duration. The presets combine those profiles with different pitch gestures, pronunciation and effects. Three [optional guests](backend/singers/utau/README.md) use recorded transitions.
 
-For a second listening pass I used two locally supplied 2018 compilations. I found 31 different messages sung over the same accompaniment. Their high lead reached a steady pitch about 180 ms after the start, climbing nearly eight semitones. The [voice research notes](docs/voices.md) give the measurements, their limits and a breakdown of all 30 voice identifiers. The repository's revival demos were excluded from the reference set. The production Voctro models and Zya’s commercial music catalog are unavailable here. An exact voice match cannot be verified.
+I listened to two locally supplied 2018 compilations. For 31 different messages with a common accompaniment, I aligned the recordings and estimated the backing to hear the high lead more clearly. Its sustained opening notes climbed nearly eight semitones in about 180 ms. The [voice research notes](docs/voices.md) describe the measurements and list all 30 catalog voice identifiers. The two videos were the audio references. The earlier revival demos were excluded.
+
+I marked 5,295 sounds in 72 excerpts, used 59 excerpts to fit the model and 13 to compare versions. The nearest profile agreed with the listening label on 12 of those 13 and on seven additional Pop passages. A Tenor sample scored closest to Belt. This tests how well the model distinguishes timbres. It cannot establish a percentage match with the original. The specific Voctro voice files, full commercial mixes and production code were unavailable.
 
 ## 3. Visual evidence and timing
 
@@ -53,7 +55,7 @@ I inspected silent YouTube storyboard images from the [requested compilation](ht
 - Shots alternate between animated type on solid colors, words over short loops and words over camera footage.
 - The most common treatment is one uppercase word in the center. Repeated words can change font or position. Other treatments include script, colored outlines, large cropped letters, tiny labels and tiled copies.
 - The closing frame stacks the message. One word can switch to script and the last word gets extra space. The mark stays at the lower right.
-- The earlier project measurements put the end card near the last 3.5 seconds of a normal clip. This version uses the final note time and shows the message as the backing continues.
+- The end card depends on the last note. A final held word can stay prominent before the full message fades in, while the same background and backing continue. The [title checks](backend/test/title.test.js) exercise that handoff.
 
 ### Word size over footage
 
@@ -71,13 +73,13 @@ The reconstruction replaces third-party GIF search with 24 locally animated reac
 
 Zya's [published patent application WO2018217790A1](https://patents.google.com/patent/WO2018217790A1/en) describes analyzing phrases and supplying a singer with syllable and note pairs. The implementation here uses its own alignment costs. It scores possible note assignments, favors stressed syllables on stronger beats, accounts for written rests and holds vowels across excess notes. For short lines, some sentence endings repeat. A recorded or MIDI import retains the timing of the user's notes.
 
-Both the browser and the video encoder use the same [timing plan](backend/src/timing.js) and [drawing code](backend/src/video/scene.js). Seeking recomputes a frame at the selected audio time. Each planned frame is deterministic. The neural singers can vary between fresh performances. Font rasterization, compression and how a browser handles color can still produce small pixel differences.
+The editor and video encoder share the [timing plan](backend/src/timing.js) and [drawing code](backend/src/video/scene.js). Seeking recomputes the frame at the selected audio time. The Classic engine seeds its small variations for repeatable playback. Font rasterization, compression and browser color handling can still produce small differences.
 
 ## 6. How to compare a render
 
 1. Try the [local example gallery](http://localhost:8080/about#examples). Remix opens the same words, song, voice and background in the composer. The [offline comparison player](README.md#compare-singers) lets you listen to all installed presets without waiting between auditions.
 2. Open the singer picker and audition two presets without changing the message. Compare the consonant just before a beat, the vowel on that beat, repeated words and the end of each phrase.
-3. In Enhance, save the WAV. Then export the MP4. The video uses the same mix with AAC compression. The artist and comment fields preserve the bank credit.
+3. Save the WAV from Enhance, then export the MP4. Both use the same performance. The video carries AAC audio. The file metadata retains the singer credit. Guest singers also receive an on-screen credit.
 4. The [browser tests](backend/tools/browser-test.mjs) check the preview, seeking, camera and microphone simulations, downloads, private posts and remixes. The [video tests](backend/test/video.test.js) inspect the encoded streams with FFprobe.
 
 I auditioned locally generated takes without routing playback to the computer speakers. For an audio comparison, use an authorized local source. Match levels before comparing initial consonants, steady vowels, pitch changes, vibrato onset and releases. Instruments and compression in a finished video can affect both brightness and apparent pitch.
@@ -86,33 +88,22 @@ The [comparison builder](backend/tools/listen/record.mjs) calls the singer once 
 
 ## 7. Natural delivery
 
-The earlier notes describe a fourth render with a median pitch near MIDI 66, glides of roughly 40–140 ms, small overshoots, a two-semitone pickup into phrases and vibrato near 6 Hz that begins around half a second into longer notes. The web version uses [phrase-level pitch contours](backend/src/synth/phrasing.js) with a delayed vibrato and per-role variations. A held vowel keeps its final consonant until the end of the last note. Rap uses short attacks and shorter vowel tails. The result is an approximation of the performance styles.
+The [pitch planner](backend/src/synth/phrasing.js) treats the opening of a phrase separately from the transitions between notes. Pop scoops into a sustained first note. Short syllables have less time to slide. A held vowel keeps the closing consonant until the last note. Rap shortens the vowel and its tail.
+
+[Pitch modulation](backend/src/synth/modulation.js) runs at 200 frames per second. A single continuous vibrato crosses notes in Opera and Soprano. Each new vowel ramps the effect back up. I used the repeated consonants of fresh messages to check the difference between “see” and “she” in Pop and Tenor. The [acoustic tests](backend/test/acoustic.test.js) measure the energy in that frequency band across four profiles.
 
 ## 8. Local listening and measurements
 
 The [mastering stage](backend/src/master.js) aims for −14.25 LUFS. It measures overlapping 400 ms windows using [ITU-R BS.1770](https://www.itu.int/rec/R-REC-BS.1770/en) weighting and gating. The filter parameters follow [libebur128](https://github.com/jiixyj/libebur128/blob/master/ebur128/ebur128.c). Two look-ahead limiters control sharp attacks. This narrows the jump in perceived level when switching voices.
 
-For version 0.3.0 I checked eight local mixes of **Text Me Back**. FFmpeg’s `ebur128=peak=true` filter analyzed each 44.1 kHz mono WAV before AAC encoding. Each lasted 15.92 seconds.
+I measured 23 full mixes with FFmpeg’s `ebur128=peak=true` filter. This covered all 19 Classic presets on *Left on Read* and the featured singers on *Last Train Home*, *Echo Room* and both versions of *Curtain Call*. Integrated loudness averaged −14.3 LUFS and ranged from −15.6 to −14.1 LUFS. The highest true peak was −1.9 dBTP. The quieter Low Rap take reached −15.6 LUFS.
 
-| Preset | Delivery | Integrated loudness | True peak |
-| --- | --- | --- | --- |
-| Pop · video games | Hard tune | −14.2 LUFS | −2.4 dBTP |
-| Pop · pick up the phone | Hard tune | −14.1 LUFS | −2.3 dBTP |
-| Pop · banana | Natural | −14.3 LUFS | −2.7 dBTP |
-| Tenor | Hard tune | −14.2 LUFS | −1.3 dBTP |
-| Tenor ES | Natural | −14.2 LUFS | −2.2 dBTP |
-| Español | Natural | −14.3 LUFS | −2.8 dBTP |
-| Rap | Rap | −14.4 LUFS | −2.2 dBTP |
-| Low Rap | Rap | −14.4 LUFS | −2.4 dBTP |
-
-In some Pop takes “hate” sounded like “ate.” The [singer controls](backend/src/synth/lead-delivery.js) now reduce voicing and bring out air during a voiced-over English /h/. They leave the quiet start of “he” alone. I listened to both lines again, then checked “pick up the phone” for the opening /p/ and final /n/. For Tenor I checked “sing,” “laugh” and “play.” I also listened to separate Spanish phrases using both banks.
-
-The repository’s [earlier analysis](https://github.com/Korrizits/ditty-revival/blob/5f2b298/REFERENCE_ANALYSIS.md) describes a high voice with strong upper harmonics. I compared seven local Pop lines in Hard tune before and after changing vowel delivery and EQ. I measured the isolated vocal at 16 ms intervals inside notes, using 2,048-sample Hann windows and the score pitch to locate harmonic peaks. Across the voiced windows the sixth harmonic was about 12 dB below the fundamental before tuning and 3 dB below afterward. The repeated-vowel line still had a larger gap than most lines. These figures compare two revival builds. They do not measure the original recordings or establish a voice match.
+On an Apple silicon Mac, all 23 WAVs from the optimized iPhone renderer matched the portable engine sample for sample. A fresh render took 1.13 to 2.03 seconds on this host. The check compares the two implementations of the revival. It does not measure similarity to the original Ditty singers.
 
 ## 9. Performance checks
 
-- **Timing.** The [lead tests](backend/test/lead.test.js) fit a line to all 70 arrangements in three delivery modes. They check frame budgets, held vowels, pickups, written rests and Spanish sounds.
+- **Timing.** The [lead tests](backend/test/lead.test.js) fit a line to all 75 arrangements in three delivery modes. They check frame budgets, held vowels, pickups, written rests and Spanish sounds.
 - **Pitch.** The [pitch test](backend/test/utau.test.js) measures five sustained hard-tuned notes from each installed preset. It uses the voiced portion from 140 to 350 ms after each onset. This tests pitch tracking independently of the accompaniment.
-- **Switching voices.** Selecting Pop, Bright and then Pop again returned an identical first and last WAV. The same happened when switching between Tenor and both Spanish roles. The worker retains recent takes in memory. Fresh diffusion renders can differ after eviction or a server restart.
-- **Acceleration.** With the same mel spectrogram and pitch as inputs, the largest sample difference between the Nishiren vocoder’s CPU and WebGPU outputs in a 5.71-second test was one unit in 16-bit PCM. The other model stages use the CPU.
+- **Switching voices** · [Render cache tests](backend/test/cache.test.js) check replay and cancellation. The [iPhone engine tests](ios/engine/tests/engine.test.mjs) check that the WAV behind a preview remains available after a memory warning.
+- **On-device audio** · [The Swift harness](ios/Tests/SingingEngineTests.swift) compares the phone’s Accelerate kernels and JavaScriptCore renderer with the portable engine on a Mac, including all 19 voices on one song and the default singers for four others. It checks replay separately.
 - **Privacy.** The renderer uses the local worker. Opening an external video takes you to YouTube. The app has no embedded third-party player. Locally supplied comparison recordings can stay in the ignored `videos/` folder, which is outside the web server’s file list.

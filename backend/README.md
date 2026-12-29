@@ -8,7 +8,7 @@ The browser uses the same calls. With the server running, these examples write a
 
 ```sh
 base=http://localhost:8080
-query='song=textmeback&voice=bright&text=You+text.+It+sings!'
+query='song=readreceipt&voice=pop&text=You+left+me+on+read+so+I+taught+my+cat+to+sing+about+you'
 curl -fsS "$base/song/timing?$query" -o timing.json
 curl -fsS "$base/song/play.wav?$query" -o ditty.wav
 curl -fsS "$base/song/video.mp4?$query&loop=auto&look=pop" -o ditty.mp4
@@ -37,7 +37,7 @@ A `GET` request to `/song/play.mp4` returns **audio only** for compatibility wit
 
 For timing, playback by song and video, send an encoded query string. `song` is a built-in ID, a supported archive alias or a live import ID. `text` is required. Optional `cleantext` takes precedence for the performance. The web editor allows 140 characters. The API allows up to 500 characters per field and 90 syllables. Imports may have a smaller limit.
 
-- `voice` defaults to `auto`. Get valid IDs from `/studio`. The [voice map](src/voices.js) maps archive roles to neural presets. Guests must be chosen explicitly.
+- `voice` defaults to `auto`. Get valid IDs from `/studio`. The [voice map](src/voices.js) maps archive roles to the built-in singer presets. Guests must be chosen explicitly.
 - `style` accepts `auto`, `natural`, `hardtune` or `rap`. Auto considers the singer and the tempo and density of the resulting vocal line.
 - `loop` can be omitted, set to `auto` for text-matched reactions, or set to a [local GIF subject](src/video/loops.js) such as `hearts`. Omit this parameter when posting media.
 - `look` accepts `fresh` (the default), `pop`, `noir`, `honey`, `mint` and `berry`. [The same color settings](src/video/filters.js) drive the preview and encoder.
@@ -60,15 +60,15 @@ The browser stores saved imports in IndexedDB and restores them when needed. The
 ## Rendering and capacity
 
 1. [Lyrics](src/lyrics.js) expands numbers and common shorthand, then the selected language provides syllables and stress. [Arrangement](src/arrange.js) chooses phrase repetitions. [Alignment](src/alignment.js) and [melody](src/melody.js) fit the result to notes and rests.
-2. [Timing](src/timing.js) builds a common plan for the singer, word cards, harmony and end card. A typical arrangement has around 12 seconds of music before a 3.5-second ending. Micro and short versions use shorter endings. When a long message would force several words onto very short notes, the planner divides longer notes first. Some dense messages use extra beats at the original tempo and can run close to 20 seconds. Imported notes keep their own timeline.
-3. A [worker](src/render-worker.js) runs [Nishiren or Aceloid 01](singers/diffsinger/README.md) or assembles [recorded transitions](singers/utau/README.md) for a guest singer. The [mix](src/render.js) lowers the accompaniment under the words. [Mastering](src/master.js) smooths the level and limits peaks.
+2. [Timing](src/timing.js) supplies a common plan for the singer, word cards, harmony and end card. The planner divides long notes first and can add beats for dense messages. Standard cuts often have about 12 seconds of vocals and a 3.5-second ending. *Echo Room* gives the voice more room to decay. Micro and short cuts have shorter endings.
+3. A [worker](src/render-worker.js) uses the [Classic engine](src/synth/classic.js) to predict timbre at five-millisecond intervals and synthesize the voice. The optional [guest singers](singers/utau/README.md) use recorded transitions. The [mixer](src/render.js) lowers the accompaniment under the words. [Mastering](src/master.js) smooths the level and limits peaks.
 4. [Scene drawing](src/video/scene.js) runs in both the browser and Node with the same fonts and timing. Node streams 480 × 480 RGBA frames to FFmpeg and encodes H.264 at 30 fps with 44.1 kHz AAC. The browser uses the decoded WAV clock to draw the preview.
 
-Concurrent requests for the same take share work. A server holds 24 recent mixes and accepts up to eight distinct pending renders, two concurrent video or loop requests and two imports. The worker keeps up to 16 neural phrases or 60 seconds of vocals in memory, excluding imported scores. Playback, export and the camera can share a take. A new request can interrupt a superseded preview between stages after its last listener leaves. The render ID identifies a plan. Recreating a vocal after eviction or restart can give a slightly different performance.
+Requests for the same performance share a job. A server holds 24 recent mixes and accepts up to eight distinct pending renders, two concurrent video or loop requests and two imports. Playback, export and the camera can share a take. After the last listener leaves, a new request can interrupt a superseded preview between stages.
 
-After three minutes without a new render, the server stops the worker to release the voice models, vocal phrases and instrument samples. Recent WAVs stay available for playback and export. The next uncached performance loads the models again.
+After three minutes without a new render, the server stops the worker to free its instrument samples and other caches. Recent WAVs stay available for playback and export. Classic uses seeded variations so rendering a take again on the same build is repeatable.
 
-Progress can move through `queued`, `preparing`, `timing`, `expression`, `singing`, `vocal`, `band`, `mix` and `ready`. Some stages repeat when phrases have long rests between them. Poll the status with the ID from the timing endpoint. The status call itself never starts a render.
+Progress can move through `queued`, `preparing`, `timing`, `expression`, `singing`, `band`, `mix` and `ready`. Some stages repeat when phrases have long rests between them. Poll the status with the ID from the timing endpoint. The status call itself never starts a render.
 
 A busy server or missing default singer returns 503. Error responses include a JSON `error` message. Invalid song choices return 404, unavailable singer IDs or unsupported settings return 400, oversized files return 413, unsupported media types return 415 and unreadable media returns 422. FFmpeg-dependent operations return 501 if the binary is unavailable.
 
@@ -82,11 +82,10 @@ Set environment variables before starting Node. There is no separate configurati
 | `API_KEY` | If set, send `x-api-key` on API calls except health. The static web app remains accessible. |
 | `LOG_REQUESTS` | Set to `0` to disable request logs. Logs omit query strings. |
 | `FFMPEG_PATH` | Path to the FFmpeg executable if it's outside PATH. |
-| `WATERMARK` | `ditty.it`. A separate performer credit stays visible. |
+| `WATERMARK` | Defaults to `ditty.it`. Guest credits stay on screen. The singer credit also goes into the audio and video metadata. |
 | `SINGING_STYLE` | Optional override for Auto. |
-| `DITTY_SINGERS_DIR` | Absolute path for installed singers. Use the same path for setup and rendering. Defaults to `backend/singers`. |
+| `DITTY_SINGERS_DIR` | Absolute path for optional guest singers, shared between setup and rendering. Defaults to `backend/singers`. All 19 Classic presets are built in. |
 | `DITTY_INSTALL_PROGRESS` | Set to `1` for throttled `DITTY_PROGRESS <bank> <received bytes> <total bytes>` lines from the installer. A zero exit status confirms verification and installation. |
-| `DITTY_VOICE_DEVICE` | The neural vocoder defaults to `webgpu` on Apple silicon and `cpu` elsewhere. WebGPU requires a compatible runtime and device. A failure retries on CPU. |
 | `UTAU_VOICE` | Path to a compatible [ARPAsing bank](singers/utau/README.md). Replaces the picker. |
 | `SOUNDFONT` | Alternative GM SoundFont. [GeneralUser GS](instruments/README.md) is included. |
 | `BAND` | `off` uses synthesized accompaniment for built-in songs. MIDI backing requires the instrument bank. |
