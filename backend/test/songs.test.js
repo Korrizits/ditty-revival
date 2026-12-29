@@ -144,6 +144,29 @@ test('Last Train Home starts with a triplet and resolves in the Tenor register',
   }
 });
 
+test('Echo Room uses a full solo take with breathing space between lines',()=>{
+  const song = songs.get('echoroom');
+  assert.equal(song.backing.acappella,true);
+  const text = 'You said the room was empty but the moment I said hello I heard my voice come back from the other end of the hall';
+  const take = planRender(song,text);
+  const timing = toTiming(take);
+  assert.equal(take.score.voice.id,'bright');
+  assert.equal(take.score.style,'natural');
+  assert.ok(timing.words[1].startTime-timing.words[0].startTime>1);
+  const rest = timing.words.findIndex((w,i)=>timing.words[i+1]?.startTime-w.endTime>.65);
+  assert.equal(timing.words[rest]?.word,'empty');
+  const last = timing.words.at(-1);
+  assert.equal(last.word,'hall');
+  assert.ok(last.endTime-last.startTime>.8);
+  assert.ok(timing.duration-last.endTime>1.5 && timing.duration-last.endTime<2);
+  for (const count of [1,2,3,5,7,13,26,43,53,64,79,90]) {
+    const plan = planRender(song,'la '.repeat(count).trim());
+    assert.equal(plan.totalSec,take.totalSec);
+    assert.ok(plan.score.notes.every(note=>note.durationSec>.1));
+    assert.ok(toTiming(plan).words.length>=count);
+  }
+});
+
 test('alternate cuts and unaccompanied versions have their own arrangements', () => {
   for (const id of ['bingo','rigoletto','vivaldispring']) {
     const [normal,short,micro] = ['','short','micro'].map(suffix =>
@@ -161,7 +184,7 @@ test('every song renders a Ditty-length clip in the vocal range', () => {
   for (const [id, song] of songs) {
     const plan = planRender(song, 'Pizza pasta I love you', '');
     const t = toTiming(plan);
-    const [min,max] = {micro:[6,10],short:[10,14]}[song.melody.cut] || [13,18];
+    const [min,max] = {micro:[6,10],short:[10,14],extended:[23,25]}[song.melody.cut] || [13,18];
     assert.ok(t.duration > min && t.duration < max, `${id}: ${t.duration}s`);
     for (const n of plan.score.notes) {
       const shift = plan.score.vocalShift ?? 0;
@@ -211,7 +234,7 @@ test('all 140 characters fit without silently dropping the last word', () => {
   for (const [id, song] of songs) {
     const timing = toTiming(planRender(song, 'a '.repeat(68) + 'done', ''));
     assert.equal(timing.words.at(-1).word, 'done', id);
-    assert.ok(timing.duration < 20, id + ' took ' + timing.duration);
+    assert.ok(timing.duration < (song.melody.cut==='extended' ? 25 : 20), id + ' took ' + timing.duration);
     assert.equal(timing.words.length, 69);
   }
 });

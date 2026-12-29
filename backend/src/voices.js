@@ -12,7 +12,7 @@ const cast = {
   mopera1:'opera', mdracul1:'spooky', darkforce1:'metal', mrap1:'rap', mrap2:'lowrap',
 };
 const overrides = {
-  lasttrainhome:'tenor',
+  lasttrainhome:'tenor', echoroom:'bright',
   latenightglow:'soul', oldmacdonald:'country', hallofmountainking:'spooky',
 };
 

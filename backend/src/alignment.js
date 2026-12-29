@@ -5,6 +5,7 @@ import { hasLowercase, singledOut } from './text.js';
 // A held note can highlight a stressed vowel. A short unstressed syllable
 // normally works better between beats. Keep rests outside of words.
 const light = new Set('a an the to of for in on at am is it and or my his her your its with as'.split(' '));
+const weakEndings = new Set([...light,...'and but or so that was your i he she we they'.split(' ')]);
 function emphasis(syl, mixedCase) {
   if (syl.stress === '0') return 0;
   if (mixedCase && singledOut(syl.word)) return 1.2;
@@ -28,6 +29,7 @@ function cost(s, beat, sec, rest, weight) {
   const max = .31 + .37 * accent + (sentenceEnd ? .55 : 0);
   if (sec > max) score += 5 * (sec - max) + 3 * (sec - max) ** 2;
   if (!lastInWord && sec > .5) score += 8 * (sec - .5);
+  if (rest > .23 && s.weakEnding) score += 12;
   if (rest > .075) score += !lastInWord ? 12 + 12 * rest : sentenceEnd ? -5 : 0;
   if (sentenceEnd && sec < .3 && rest < .075) score += 1;
   if (sentenceStart && sec >= .3) score -= .55;
@@ -102,7 +104,18 @@ export function alignPerformance(template, fitted, sung) {
       syllables[i].target = Math.max(.138,Math.min(.53,share*beatSec*weights[i]));
     }
   }
-  const pickupNotes = template.refrain && !template.exact ? shapeRefrain(notes,syllables,pickup,beatSec) : 0;
+  // In an extended solo the first vowel can sing through the opening
+  // run. Preserve the written breaths and prefer a strong word before
+  // each rest, even when the preceding note has been subdivided.
+  const solo = template.cut==='extended' && !template.exact;
+  if (solo) {
+    for (const s of syllables) {
+      s.weakEnding = !s.sentenceEnd && weakEndings.has(s.word.toLowerCase());
+    }
+    syllables[0].target = 1.08;
+    syllables[n-1].target = notes.at(-1).beats*beatSec;
+  }
+  const pickupNotes = template.refrain && !template.exact && !solo ? shapeRefrain(notes,syllables,pickup,beatSec) : 0;
   const table = Array.from({length:m+1}, () => new Float64Array(n+1).fill(Infinity));
   const path = Array.from({length:m+1}, () => new Int16Array(n+1));
   // Short messages can leave an instrumental answer after a sentence.
@@ -118,7 +131,7 @@ export function alignPerformance(template, fitted, sung) {
   for (let i = 0; i < m; i++) {
     const note = notes[i], beat = note.startBeat - pickup;
     const splits = splitLimit[i];
-    const anchor = pickupNotes>0 && (i<pickupNotes || i===m-1);
+    const anchor = solo ? (i<3 || i===m-1) : pickupNotes>0 && (i<pickupNotes || i===m-1);
     for (let j = 0; j < n; j++) {
       const prior = table[i][j];
       if (!Number.isFinite(prior)) continue;
@@ -137,12 +150,13 @@ export function alignPerformance(template, fitted, sung) {
         const crossesAnchor = k>1 && pickupNotes>0 && (i<pickupNotes || i+k===m);
         const run = pickupNotes>0 && j<.48*n ? 1.15*(k-1) : 0;
         const value = prior + cost(s, beat, length, gaps[i+k-1], meter) + hold + breaks
-          + run + (crossesAnchor ? 14 : 0);
+          + run + (crossesAnchor ? 14 : 0)
+          + (solo && j===0 && k<3 ? 11*(3-k) : 0);
         if (value < table[i+k][j+1]) {
           table[i+k][j+1] = value;
           path[i+k][j+1] = k;
         }
-        if (i<pickupNotes || !s.sentenceEnd || j+1===n || gaps[i+k-1]>.075) continue;
+        if (solo || i<pickupNotes || !s.sentenceEnd || j+1===n || gaps[i+k-1]>.075) continue;
         // Compare to a vowel held right through to the next phrase. The
         // written rests still have priority. Reward pickup into a strong beat.
         for (let skip=1; skip<=maxPause && i+k+skip<m; skip++) {

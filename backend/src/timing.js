@@ -61,12 +61,16 @@ export function planRender(song, text, cleanText, style = 'auto', voice = roleFo
   const maxSyllables = exact ? exact.limit : Math.max(vocal?.maxSyllables ?? 48, Math.min(90, numSyllables));
   // The count-in eats into the fill time so clips stay ~16 s.
   const introSec = (melodyOffsetBeats(song.melody) * 60) / song.melody.tempo;
-  // Allow longer lines more singing time even on micro and short edits.
   const cut = song.melody.cut;
-  const fillSec = cut ? Math.max(cut === 'micro' ? 6 : 9, Math.min(FILL_SEC, introSec + .2 * numSyllables)) : FILL_SEC;
+  // Extended solo arrangements use the whole written score. Short
+  // clips can stretch to fit dense messages without changing the tempo.
+  const extended = cut==='extended';
+  const whole = extended || song.melody.exact;
+  const short = cut==='micro' || cut==='short';
+  const fillSec = short ? Math.max(cut === 'micro' ? 6 : 9, Math.min(FILL_SEC, introSec + .2 * numSyllables)) : FILL_SEC;
   // Some original clips ran close to 20 seconds. Use that headroom for
   // dense lyrics instead of packing words into their shortest ornaments.
-  const target = song.melody.exact ? song.melody.notes.filter(([m]) => m != null).length
+  const target = whole ? song.melody.notes.filter(([m]) => m != null).length
     : melodyCapacity(song.melody, Math.max(4, fillSec - introSec), Math.min(numSyllables,90), 16.3 - introSec);
   // Adding repetitions to an already fast passage makes the original
   // words harder to hear. Cap added words, never the typed message.
@@ -74,13 +78,13 @@ export function planRender(song, text, cleanText, style = 'auto', voice = roleFo
   // A written refrain specifies its target syllable count. An imported
   // grid always keeps its own note limits and explicit rests.
   const refrain = !song.melody.exact && song.melody.refrain;
-  const sungWords = refrain ? fillRefrain(words,Math.min(refrain,target,maxSyllables))
+  const sungWords = refrain ? fillRefrain(words,Math.min(refrain,target,maxSyllables),extended ? 32 : 12)
     : fillArrangement(words, Math.min(repeatTarget,Math.round(target * WORD_SHARE)));
   const score = buildScore(song, sungWords, maxSyllables, target);
 
   // A very short line on a slow tune may hit the hold limits early.
   // Sustain the last word through the cadence without adding another pass.
-  if (!song.melody.exact && words.length && score.durationSec < fillSec - 1.5) {
+  if (!whole && words.length && score.durationSec < fillSec - 1.5) {
     const gap = fillSec - score.durationSec;
     const tail = score.notes.at(-1);
     tail.durationSec += Math.min(gap, 1.2);
@@ -117,7 +121,7 @@ export function planRender(song, text, cleanText, style = 'auto', voice = roleFo
     numSyllables,
     capacity:exact ? exact.limit : 90,
     score,
-    totalSec: score.durationSec + (cut === 'micro' ? 2 : cut === 'short' ? 2.8 : OUTRO_SEC),
+    totalSec: score.durationSec + (extended ? 1.58 : cut === 'micro' ? 2 : cut === 'short' ? 2.8 : OUTRO_SEC),
     patterns: {
       vocal: vocal ? resolvePattern(vocal, numSyllables) : null,
       backing: backing ? resolvePattern(backing, numSyllables) : null,

@@ -1,0 +1,55 @@
+{
+  "_id": "echoroom",
+  "type": "song",
+  "Song": {
+    "title": "Echo Room",
+    "artist": "Ditty Revival (original)",
+    "color": "purple",
+    "mood": "epic",
+    "giphySearch": "singing",
+    "section": [{
+      "name": "Hook",
+      "harmony": [{
+        "key": "G",
+        "mode": "minor",
+        "chord": [
+          { "chord": "Gm", "duration": "4" },
+          { "chord": "F", "duration": "4" },
+          { "chord": "Eb", "duration": "4" },
+          { "chord": "F", "duration": "4" },
+          { "chord": "Gm", "duration": "4" },
+          { "chord": "Bb", "duration": "4" },
+          { "chord": "Cm", "duration": "4" },
+          { "chord": "Gm", "duration": "4" },
+          { "chord": "F", "duration": "4" },
+          { "chord": "Gm", "duration": "8" }
+        ]
+      }],
+      "orchestration": [{
+        "track": [
+          { "type": "ZyaClip", "gain": "0.4", "pattern": "echoroom" },
+          { "type": "SynthVocal", "gain": "0.9", "pattern": "EchoRoom/80", "maxSyllables": 80 }
+        ]
+      }]
+    }]
+  },
+  "backing": { "acappella": true, "hall": 0.373 },
+  "melody": {
+    "tempo": 114,
+    "meter": "4/4",
+    "transpose": 1,
+    "pickup": 3.5,
+    "gate": 0.877,
+    "refrain": 53,
+    "cut": "extended",
+    "notes": [
+      [67, 0.5], [70, 0.5], [74, 1.25], [67, 0.5], [65, 0.75],
+      [67, 0.33], [65, 0.34], [62, 0.33], [60, 0.33], [62, 0.34], [63, 0.33], [60, 1.5], [null, 1.5],
+      [62, 0.33], [63, 0.34], [67, 0.33], [70, 0.5], [69, 0.5], [67, 0.5], [65, 0.5], [70, 1], [74, 0.75], [70, 1], [null, 0.75],
+      [70, 0.25], [67, 0.25], [62, 0.5], [63, 0.33], [67, 0.34], [69, 0.33], [67, 0.5], [72, 0.5], [70, 0.5], [65, 0.5], [67, 1.5], [null, 0.75],
+      [62, 0.5], [67, 0.5], [70, 1], [69, 0.5], [65, 1.5], [67, 0.5], [63, 0.5], [62, 0.5], [60, 0.5], [62, 1.25], [null, 0.75],
+      [65, 0.5], [67, 0.33], [69, 0.34], [70, 0.33], [72, 1], [74, 0.75], [72, 0.25], [69, 0.5], [67, 0.5], [65, 1], [70, 0.33], [67, 0.34], [65, 0.33], [63, 0.5], [65, 0.5], [62, 1], [null, 1],
+      [67, 0.5], [70, 0.5], [69, 0.5], [65, 0.5], [62, 0.5], [65, 0.5], [67, 1.75], [null, 0.5]
+    ]
+  }
+}

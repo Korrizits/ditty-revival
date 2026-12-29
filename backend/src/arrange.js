@@ -129,7 +129,7 @@ const conjunctions = new Set('and but so now because when then if while plus or 
 const subjects = new Set('i you he she we they it my your our his her yo tú él ella mi su'.split(' '));
 const lineLength = words=>words.reduce((n,w)=>n+w.syllables.length,0);
 
-export function fillRefrain(words,capacity) {
+export function fillRefrain(words,capacity,minimum=12) {
   const length = lineLength(words);
   if (!length || length>=capacity*.85) return words;
   const out = [...words];
@@ -143,7 +143,7 @@ export function fillRefrain(words,capacity) {
 
   // One or two words get short groups of about four syllables. Leave
   // the remaining notes for sustains and an instrumental response.
-  const limit = Math.min(capacity,Math.max(12,3*length));
+  const limit = Math.min(capacity,Math.max(minimum,3*length));
   if (length<=4) {
     const group = Math.max(1,Math.round(4/length));
     for (let pass=1; used+length<=limit; pass++) answer(0,pass%group===0);
