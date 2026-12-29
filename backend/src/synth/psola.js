@@ -61,19 +61,27 @@ export function trackPitch(x, sr, { minHz = 70, maxHz = 500, hopSec = 0.005 } = 
     let e = 0;
     for (let i = 0; i < win; i++) e += x[s + i] * x[s + i];
     level[fi] = Math.sqrt(e / win);
+    if (!e) continue;
     fill(x, s, e, d);
-    let run = 0;
+    // A loud second or third harmonic can make part of a cycle look
+    // periodic. Prefer the first trough unless a later one repeats the
+    // waveform much more closely. Ignore small gains from measuring two
+    // or three periods of an already clean tone at an integer lag.
+    let run = 0, period = 0, best = .2;
     for (let lag = 1; lag <= maxLag; lag++) {
       run += d[lag];
-      const cm = (d[lag] * lag) / (run || 1);
-      if (lag >= minLag && cm < 0.2) {
-        while (lag + 1 <= maxLag && d[lag + 1] < d[lag]) lag++;
-        // Parabolic interpolation for a sub-sample period.
-        const a = d[lag - 1], b = d[lag], c = d[lag + 1] ?? b;
-        const shift = a + c - 2 * b ? (0.5 * (a - c)) / (a + c - 2 * b) : 0;
-        f0[fi] = sr / (lag + Math.max(-0.5, Math.min(0.5, shift)));
-        break;
-      }
+      if (lag < minLag || !run || d[lag] > d[lag-1] || (lag < maxLag && d[lag] > d[lag+1])) continue;
+      const cm = d[lag]*lag/run;
+      if (cm >= (period ? best*.35 : best)) continue;
+      period = lag;
+      best = cm;
+      if (best < .025) break;
+    }
+    if (period) {
+      // Parabolic interpolation for a sub-sample period.
+      const a = d[period - 1], b = d[period], c = d[period + 1];
+      const shift = a + c - 2 * b ? (0.5 * (a - c)) / (a + c - 2 * b) : 0;
+      f0[fi] = sr / (period + Math.max(-0.5, Math.min(0.5, shift)));
     }
   }
   // Frames past the analysable end inherit the last value.

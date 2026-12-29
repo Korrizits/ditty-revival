@@ -17,6 +17,26 @@ test('rap attacks fall in pitch and leave rests only at word boundaries', () => 
 });
 import { joinVowel, trackPitch, tuneToNote } from '../src/synth/psola.js';
 
+test('a bright vowel keeps its fundamental when a higher harmonic dominates',()=>{
+  const sr = 44100;
+  // The 989 Hz partial can give an early YIN dip at 494 Hz, even
+  // though only the period of the 330 Hz fundamental repeats cleanly.
+  for (const [hz,dominant] of [[329.63,3],[330,2],[180,3],[246.94,1],[660,1]]) {
+    const x = Float32Array.from({length:sr/3},(_,i)=>{
+      const phase = 2*Math.PI*hz*i/sr;
+      return .17*Math.sin(phase)+.075*Math.sin(phase*5)+.91*Math.sin(phase*dominant);
+    });
+    const {f0} = trackPitch(x,sr,{minHz:145,maxHz:690});
+    const median = f0.sort()[f0.length>>1];
+    assert.ok(Math.abs(median-hz)<1,`expected ${hz}, got ${median}`);
+  }
+});
+
+test('a silent source produces no pitch',()=>{
+  const {f0} = trackPitch(new Float32Array(8192),44100);
+  assert.ok(f0.every(hz=>hz===0));
+});
+
 test('a cancelling vowel crossfade recovers its level without shifting either endpoint', () => {
   const period = 100, fade = 1000, at = 45;
   const sine = i => Math.sin(2 * Math.PI * i / period);
