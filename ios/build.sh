@@ -20,8 +20,11 @@ if [[ $mode == test ]]; then
 fi
 build=(xcodebuild -project Ditty.xcodeproj -scheme Ditty -derivedDataPath .build/DerivedData -jobs 1)
 if [[ $mode == simulator ]]; then
+    # Stress the production audio loops while retaining the Debug-only
+    # editor, import and video checks in the simulator.
     "${build[@]}" -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-        ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" build
+        ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" \
+        SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule build
     echo "$PWD/.build/DerivedData/Build/Products/Debug-iphonesimulator/Ditty.app"
     exit 0
 fi
