@@ -82,6 +82,26 @@ test('vary the size of a full line instead of isolating the final word',()=>{
   assert.ok(runs.some(run=>run.y===runs.at(-1).y && run!==runs.at(-1)));
 });
 
+test('footage effects resolve to a readable word and can be sought in either direction',()=>{
+  const ctx=createCanvas(480,480).getContext('2d');
+  const scene=buildScene({id:'1982a81b',text:'HELLO',spb:.5,watermark:'',
+    words:[{word:'HELLO',startTime:0,endTime:1}]},true);
+  const card = scene.cards[0];
+  card.font = 'archivo';
+  const paint = (move,time)=>{
+    card.move = move;
+    drawFrame(ctx,scene,time);
+    return ctx.getImageData(0,0,480,480).data;
+  };
+  const steady = paint('pop',.55);
+  for (const move of ['poster','trail','expand']) {
+    const entrance = paint(move,.07);
+    assert.notDeepEqual(entrance,steady);
+    assert.deepEqual(paint(move,.55),steady);
+    assert.deepEqual(paint(move,.07),entrance);
+  }
+});
+
 test('all transitions can be sought out of order without retaining pixels', () => {
   const ctx = createCanvas(96,96).getContext('2d');
   ctx.scale(.2,.2);

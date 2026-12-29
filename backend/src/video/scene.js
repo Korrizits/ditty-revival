@@ -13,7 +13,8 @@ const clamp = x => Math.max(0, Math.min(1, x));
 const ease = x => 1 - (1 - clamp(x)) ** 3;
 const pop = x => 1 + (clamp(x) - 1) ** 2 * (2.6 * (clamp(x) - 1) + 1.6);
 const basic = ['pop','fly','bounce','slide','zoom','reveal','offset','inout','unwipe','center'];
-const effects = ['echo','stack','glitch','grid','shake','vibrate','flash','flyby','data'];
+const effects = ['echo','stack','glitch','grid','shake','vibrate','flash','flyby','data','poster','expand','trail'];
+const footage = ['pop','fly','bounce','zoom','offset','center','reveal','stack','glitch','glitch','poster','expand','trail','grid','slide'];
 const shapes = ['wheel','cross','bars','plus','square','slits','target','dots','curtain','asterisk','rain','crossSlits','tiles','ball','ripple'];
 const small = /^(the|it|at|of|is|by|a|to|my|i|on|in|and|an|me|are|la|el|de|mi|tu|yo|un|y|por|con|es)$/i;
 function bright(color) {
@@ -21,9 +22,10 @@ function bright(color) {
   return (n >> 16) * .299 + (n >> 8 & 255) * .587 + (n & 255) * .114 > 180;
 }
 
-function chooseMove(r,word,loud,previous,duration) {
+function chooseMove(r,word,loud,previous,duration,media) {
   if (loud) return 'loud';
   if (word.length > 13) return 'pop';
+  if (media) return r.pick(footage.filter(m=>m!==previous && (m!=='grid' || word.length<=5)));
   if (duration < .19) return r.pick(['pop','offset','bounce','center']);
   if (small.test(word) && r.next() < .24) return 'label';
   if (word.length >= 5 && r.next() < .06) return 'label';
@@ -59,7 +61,7 @@ export function buildScene(timing, hasMedia = false) {
     const loud = mixed && singledOut(word);
     const label = (spelling ?? word).toUpperCase();
     const font = emphasis>=0 && label===message[emphasis] ? accent : body;
-    const move = previousMove = chooseMove(r, word, loud, previousMove, end-start);
+    const move = previousMove = chooseMove(r, word, loud, previousMove, end-start, hasMedia);
     if (loop === 'auto') active = matchSubject(word) ?? active;
     return {
       loop:active, start, end, last:i===timing.words.length-1, label, lines:wrapRun(label,13), bg, ink, color, font, move,
@@ -187,9 +189,48 @@ function drawCard(ctx, card, elapsed, media) {
       print(ctx,label,'anton',191,'#ffe430',0,0,390);
       break;
     }
-    case 'stack':
-      for (let i=-1;i<=1;i++) word(240,240+i*132*ease(t+.15),i===0?ink:color,132);
+    case 'stack': {
+      const distance = 156*ease(t+.15);
+      const scale = Math.min(size,128);
+      word(240,240-distance,ink,scale);
+      word(240,240,ink,scale);
+      word(240,240+distance,color,scale);
       break;
+    }
+    case 'trail':
+    case 'expand': {
+      // Shadows separate during the attack, then converge on a single
+      // sharp word. Opacity is relative to the enclosing crossfade.
+      const fade = 1-clamp(elapsed/Math.min(duration*.88,.37));
+      if (fade>0) {
+        ctx.save();
+        const opacity = ctx.globalAlpha;
+        ctx.shadowColor = 'transparent';
+        for (let i=4; i>0; i--) {
+          ctx.globalAlpha = opacity*fade*(5-i)*.13;
+          const shift = i*direction*fade;
+          word(240-shift*(move==='trail' ? 19 : 49),
+            240+(move==='trail' ? 11*shift : 0));
+          if (move==='expand') word(240+shift*49);
+        }
+        ctx.restore();
+      }
+      word();
+      break;
+    }
+    case 'poster': {
+      const entrance = clamp(elapsed/Math.min(.32,duration*.8));
+      if (entrance<1) {
+        ctx.save();
+        ctx.globalAlpha *= .63*(1-entrance);
+        ctx.shadowColor = 'transparent';
+        const scale = 3.2+4*entrance;
+        word(240+direction*(entrance-.35)*320,240,ink,size*scale,2600);
+        ctx.restore();
+      }
+      word();
+      break;
+    }
     case 'grid':
       for (let i=0;i<9;i++) {
         const row = Math.floor(i/3);
@@ -201,9 +242,10 @@ function drawCard(ctx, card, elapsed, media) {
       word();
       break;
     case 'glitch': {
-      const x = 6 + Math.sin(elapsed*78)*4;
-      word(240-x,242,'#ff2368');
-      word(240+x,238,'#22efec');
+      const x = 3.5+Math.sin(elapsed*78)*2.5;
+      ctx.shadowColor = 'transparent';
+      word(240-x,242,'#ff2844');
+      word(240+x,238,'#24fba0');
       word();
       break;
     }

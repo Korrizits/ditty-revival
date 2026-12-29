@@ -32,6 +32,33 @@ export function cardSize(ctx, card) {
   return size;
 }
 
+// One of the block-letter treatments raises the O and puts a short
+// underline beneath it. Measure the unbroken word first so this detail
+// does not change its position, fitting or line breaks.
+function raisedO(ctx,text,x,baseline,size) {
+  const advance = ctx.measureText(text).width;
+  const cap = ctx.measureText('H').actualBoundingBoxAscent;
+  const width = ctx.measureText('O').width;
+  let from = 0;
+  ctx.save();
+  ctx.textAlign = 'left';
+  const left = x-advance/2;
+  for (const match of text.matchAll(/O/g)) {
+    const i = match.index;
+    if (from<i) ctx.fillText(text.slice(from,i),left+ctx.measureText(text.slice(0,from)).width,baseline);
+    const at = left+ctx.measureText(text.slice(0,i)).width;
+    ctx.save();
+    ctx.translate(at+width*.11,baseline-cap*.24);
+    ctx.scale(.78,.76);
+    ctx.fillText('O',0,0);
+    ctx.restore();
+    ctx.fillRect(at+.09*width,baseline-size*.12,width*.82,size*.12);
+    from = i+1;
+  }
+  if (from<text.length) ctx.fillText(text.slice(from),left+ctx.measureText(text.slice(0,from)).width,baseline);
+  ctx.restore();
+}
+
 export function print(ctx, text, font, size, color, x, y, width = 440, outline = 0) {
   let box = measure(ctx, text, font, size);
   if (box.width > width) {
@@ -45,7 +72,9 @@ export function print(ctx, text, font, size, color, x, y, width = 440, outline =
     ctx.strokeText(text, x, y + box.dy);
   } else {
     ctx.fillStyle = color;
-    ctx.fillText(text, x, y + box.dy);
+    if (font==='archivo' && text.includes('O') && ctx.textAlign==='center') {
+      raisedO(ctx,text,x,y+box.dy,size);
+    } else ctx.fillText(text, x, y + box.dy);
   }
 }
 
