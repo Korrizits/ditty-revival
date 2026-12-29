@@ -6,7 +6,7 @@ import { soundfontAvailable } from './synth/soundfont.js';
 import { hall } from './synth/hall.js';
 import { vocalChain } from './synth/vocalfx.js';
 import { master } from './master.js';
-import { rms } from './synth/dsp.js';
+import { rms, samplePeak } from './synth/dsp.js';
 import { encodeWav, mix } from './audio.js';
 import { toTiming } from './timing.js';
 import { importedBacking } from './import/backing.js';
@@ -44,6 +44,7 @@ export async function renderVocal(plan, progress = ()=>{}) {
   const engine = singerName(plan.score.voice);
   progress('preparing');
   const raw = await sing(plan.score, SAMPLE_RATE, progress);
+  progress('vocal');
   const {voice,tempo} = plan.score;
   const send = plan.song?.backing?.hall;
   const classic = engine==='classic';
@@ -63,16 +64,17 @@ export async function renderWav(plan, accompaniment, progress = ()=>{}) {
 // Both mixes read the same vocal. Mastering is in-place, so always give
 // it a private buffer, even when there's no backing track.
 export function mixPerformance(plan, vocal, accompaniment, progress = ()=>{}) {
-  progress('band');
   const timing = toTiming(plan);
   const tags = recordingTags(timing.title,plan.score.voice);
   const song = plan.song;
   if (song.backing?.acappella) {
+    progress('mix');
     const length = Math.round(plan.totalSec * SAMPLE_RATE);
     const solo = new Float32Array(length);
     solo.set(vocal.subarray(0, length));
     return encodeWav(master(solo, SAMPLE_RATE), SAMPLE_RATE, tags);
   }
+  progress('band');
   const options = {
     tempo: plan.score.tempo,
     style: styleFor(song.melody.meter, song.backing?.style ?? STYLE_BY_MOOD[song.Song.mood] ?? 'pop'),
@@ -136,9 +138,7 @@ export function mixPerformance(plan, vocal, accompaniment, progress = ()=>{}) {
 export function duckUnder(backing, vocal, sr) {
   const att = Math.exp(-1 / (0.02 * sr));
   const rel = Math.exp(-1 / (0.25 * sr));
-  let peak = 0;
-  for (const s of vocal) peak = Math.max(peak, Math.abs(s));
-  const th = peak * 0.05;
+  const th = samplePeak(vocal) * 0.05;
   let env = 0;
   for (let i = 0; i < backing.length; i++) {
     const on = Math.abs(vocal[i] ?? 0) > th ? 1 : 0;

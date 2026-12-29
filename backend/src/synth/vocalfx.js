@@ -1,4 +1,4 @@
-import { biquad, cascade } from './dsp.js';
+import { biquad, cascade, samplePeak } from './dsp.js';
 
 // Kept low: saturated top end reads as grit on a resynthesized voice.
 const EXCITER = Number(process.env.VOICE_EXCITER ?? 0.1);
@@ -59,8 +59,7 @@ export function vocalChain(x, sr, { reverbMix = 0.07, tone = 'tts', voice, tempo
   const exciterHp = biquad('highpass', 2500, 0.7, sr);
   const y = new Float32Array(x.length);
   const filtered = cascade(x, stages, new Float64Array(x.length));
-  let peak = 0;
-  for (const s of x) peak = Math.max(peak, Math.abs(s));
+  const peak = samplePeak(x);
   const drive = peak > 0 ? 3 / peak : 1;
   for (let i = 0; i < x.length; i++) {
     const s = filtered[i];

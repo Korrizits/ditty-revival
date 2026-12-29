@@ -177,7 +177,8 @@ test('offline singers render distinct audio and retain the current recording for
     assert.ok(Math.abs(wav.length/88200-duration)<.01,name);
     assert.ok(wav.subarray(-44100).some(b=>b!==0),'audible closing card');
     digests.add(createHash('sha256').update(wav.subarray(2048)).digest('hex'));
-    assert.equal(phases.at(-1),song==='echoroom' ? 'band' : 'mix');
+    const tail = song==='echoroom' ? ['vocal','mix'] : ['vocal','band','mix'];
+    assert.deepEqual(phases.slice(-tail.length),tail);
     const count = phases.length;
     assert.equal((await request('/song/play/'+id+'.wav')).base64,take.base64);
     assert.equal((await request('/song/play.wav'+query)).base64,take.base64);

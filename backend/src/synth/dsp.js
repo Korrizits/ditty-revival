@@ -109,6 +109,14 @@ export function mixInto(dst, src, at, gain = 1) {
   for (let i = start; i < dst.length && i - at < src.length; i++) dst[i] += src[i - at] * gain;
 }
 
+// Index PCM directly. In interpreted JavaScriptCore an iterator can
+// allocate a separate result object for each of a million samples.
+export function samplePeak(buf) {
+  let peak = 0;
+  for (let i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i]));
+  return peak;
+}
+
 export function rms(buf, from = 0, to = buf.length) {
   let s = 0;
   for (let i = from; i < to; i++) s += buf[i] * buf[i];

@@ -3,15 +3,16 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { findFfmpeg } from './ffmpeg.js';
+import { samplePeak } from './synth/dsp.js';
 
 export function mix(tracks, length) {
   const out = new Float32Array(length);
   for (const { samples, gain } of tracks) {
-    for (let i = 0; i < Math.min(length, samples.length); i++) out[i] += samples[i] * gain;
+    const end = Math.min(length, samples.length);
+    for (let i = 0; i < end; i++) out[i] += samples[i] * gain;
   }
   // Normalize to avoid clipping.
-  let peak = 0;
-  for (const s of out) peak = Math.max(peak, Math.abs(s));
+  const peak = samplePeak(out);
   if (peak > 0.95) for (let i = 0; i < out.length; i++) out[i] *= 0.95 / peak;
   return out;
 }
@@ -38,9 +39,10 @@ function infoChunk(tags) {
 // 16-bit PCM mono WAV.
 export function encodeWav(samples, sampleRate, tags) {
   const data = Buffer.alloc(samples.length * 2);
+  const pcm = new DataView(data.buffer, data.byteOffset, data.byteLength);
   for (let i = 0; i < samples.length; i++) {
     const s = Math.max(-1, Math.min(1, samples[i]));
-    data.writeInt16LE(Math.round(s * 32767), i * 2);
+    pcm.setInt16(i * 2, Math.round(s * 32767), true);
   }
   const metadata = infoChunk(tags);
   const header = Buffer.alloc(44 + metadata.length);
