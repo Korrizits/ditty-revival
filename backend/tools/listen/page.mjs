@@ -9,7 +9,7 @@ const root = join(folder, '../../..');
 const web = join(root, 'web');
 const read = file => readFileSync(file, 'utf8');
 const base64 = file => readFileSync(file).toString('base64');
-const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 
 // The lyric renderer is a small acyclic tree of browser ES modules.
 // A page opened from Finder cannot fetch its sibling modules over file:.
@@ -33,6 +33,11 @@ export function playerPage(records, port=8080) {
   ];
   const logo = read(join(web,'icons.svg')).split('<symbol id="ditty"')[1].split('</symbol>')[0];
   const parts = {
+    SONG:escape(records[0].plan.title),
+    LENGTH:records[0].len.toFixed(1),
+    GUESTS:records.some(record=>['jlyn','canary','ser0'].includes(record.id))
+      ? '<p><a href="https://github.com/Korrizits/ditty-revival/blob/main/backend/singers/utau/README.md" target="_blank" rel="noopener">Guest singers</a> include J-LYN by vlbonnie, Canary Arpasing by JAE VOCAL PROJECT and Mina Moonrise, and Ser0 by Purpled and JAE VOCAL PROJECT.</p>'
+      : '',
     ICON:base64(join(web,'icon.svg')),
     LOGO:'<svg role="img" aria-label="Ditty"'+logo+'</svg>',
     STUDIO:'http://localhost:'+port+'/',

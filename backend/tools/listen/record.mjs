@@ -6,9 +6,12 @@ import { planRender } from '../../src/timing.js';
 import { videoTiming } from '../../src/video/render.js';
 import { installedVoices, voiceList } from '../../src/voices.js';
 
-// A four-bar excerpt of the project's original song. Both tracks start at
-// the same sample. Store 16-bit PCM so there is no per-track codec delay.
-const offset = .51;
+// Compare a complete line, from the pickup through the rest before its
+// first repeat. Both masters start on the same sample. Raw PCM avoids
+// variable delay when switching between singers or muting the backing.
+const offset = 0;
+const en = 'Hey you why did you leave me on read I thought I was your best friend';
+const es = 'Ey tú no me dejes en visto que soy tu amigo';
 function excerpt(wav, seconds) {
   const { samples, sampleRate } = decodeWav(wav);
   const first = Math.round(sampleRate * offset);
@@ -20,9 +23,9 @@ function excerpt(wav, seconds) {
 }
 
 export async function recordTakes() {
-  const song = loadSongs(join(import.meta.dirname, '../../songs')).get('textmeback');
+  const song = loadSongs(join(import.meta.dirname, '../../songs')).get('readreceipt');
   const solo = { ...song, backing:{ ...song.backing, acappella:true } };
-  const len = 16 * 60 / song.melody.tempo;
+  const len = 13 * 60 / song.melody.tempo;
   const voices = installedVoices();
   const choices = voiceList();
   const takes = [];
@@ -31,15 +34,22 @@ export async function recordTakes() {
   for (const choice of choices) {
     console.log('Recording %d of %d · %s', takes.length+1, choices.length, choice.name);
     const voice = voices.find(v => v.id===choice.id);
-    const es = choice.language==='es';
-    const text = es ? 'Qué bonito día para cantar. La niña baila con el perro.'
-      : 'We sing. We laugh. We play. We fall. Come on. Get up!';
-    const style = es ? 'natural' : ['pop','bright','tenor'].includes(voice.id) ? 'hardtune' : 'auto';
-    const plan = planRender(song, text, '', style, voice);
-    const vocal = await renderVocal(plan);
+    const spanish = choice.language==='es';
+    const text = spanish ? es : en;
+    const plan = planRender(song, text, '', 'auto', voice);
+    const timing = videoTiming(plan);
+    const [first, ...words] = timing.words;
+    const again = words.find(w => w.word===first.word);
+    if (!again || Math.abs(again.startTime-len)>.001) {
+      throw Error('Check the first repeat for '+choice.name);
+    }
+    // The first consonant of the next line can arrive 100 ms before its
+    // beat. Let the last syllable and echo decay into the loop point.
+    const notes = plan.score.notes.filter(note=>note.startSec<len-.001);
+    const vocal = await renderVocal({...plan, score:{...plan.score, notes}});
     const mix = excerpt(mixPerformance(plan, vocal, accompaniment), len);
     const isolated = excerpt(mixPerformance({ ...plan, song:solo }, vocal), len);
-    takes.push({ ...choice, es, plan:videoTiming(plan), offset, len, mix, isolated });
+    takes.push({ ...choice, es:spanish, plan:timing, offset, len, mix, isolated });
   }
   return takes;
 }
