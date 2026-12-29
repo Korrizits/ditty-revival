@@ -3,7 +3,7 @@ import Foundation
 // Exercise the actual Swift / JavaScriptCore bridge with the resources
 // staged for the phone, without launching the editor or a simulator.
 @main struct SingingEngineTests {
-    struct Voice: Decodable { let bank, id: String }
+    struct Voice: Decodable { let bank, id, language: String }
     struct Studio: Decodable { let voices: [Voice] }
     struct Timing: Decodable { let id, voice: String }
 
@@ -43,8 +43,10 @@ import Foundation
         try check(studio.voices.count == 19 && studio.voices.allSatisfy { $0.bank == "classic" }, "Voices missing")
         var first: Data?
         var lastID: String?
-        for voice in ["pop", "tenor"] {
-            let query = "?song=textmeback&text=Hello+again&voice=" + voice
+        for singer in studio.voices {
+            let voice = singer.id
+            let text = singer.language == "es" ? "Bruno+canta+para+su+hermana" : "Bob+baked+a+cake+for+my+brother+after+school"
+            let query = "?song=textmeback&text=" + text + "&voice=" + voice
             let plan: Timing = try await json("/song/timing" + query)
             try check(plan.voice == voice && plan.id != lastID, "Incorrect voice selection")
             let start = Date()

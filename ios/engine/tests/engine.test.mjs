@@ -136,12 +136,19 @@ test('superseded work stops before rendering an instrument',async()=>{
   await request('/song/play.wav?song=textmeback&text=La','GET',null,499);
 });
 
-test('Pop and Tenor sing offline and retain the current recording for export',async()=>{
+test('offline singers render distinct audio and retain the current recording for export',async()=>{
   const phases = [];
   const request = load({__dittyProgress:phase=>phases.push(phase)});
   const ids = [], digests = new Set();
-  for (const voice of ['pop','tenor']) {
-    const query = '?song=textmeback&text=Hello+again&voice='+voice;
+  const studio = await request('/studio');
+  // The Swift comparison covers every preset. Keep quick portable checks
+  // available without staging a native build.
+  const voices = process.env.DITTY_TEST_REFERENCE==='1' ? studio.voices :
+    studio.voices.filter(v=>v.id==='pop' || v.id==='tenor');
+  assert.equal(voices.length,process.env.DITTY_TEST_REFERENCE==='1' ? 19 : 2);
+  for (const {id:voice,language} of voices) {
+    const text = language==='es' ? 'Bruno+canta+para+su+hermana' : 'Bob+baked+a+cake+for+my+brother+after+school';
+    const query = '?song=textmeback&text='+text+'&voice='+voice;
     const {id} = await request('/song/timing'+query);
     ids.push(id);
     const take = await request('/song/play.wav'+query);
@@ -165,8 +172,9 @@ test('Pop and Tenor sing offline and retain the current recording for export',as
     assert.equal((await request('/song/progress/'+id)).phase,'ready');
     assert.equal(phases.length,count);
   }
-  assert.equal(digests.size,2);
+  assert.equal(digests.size,voices.length);
+  assert.equal(new Set(ids).size,voices.length);
   request.trimMemory();
-  await request('/song/play/'+ids[0]+'.wav','GET',null,404);
-  await request('/song/play/'+ids[1]+'.wav');
+  for (const id of ids.slice(0,-1)) await request('/song/play/'+id+'.wav','GET',null,404);
+  await request('/song/play/'+ids.at(-1)+'.wav');
 });
