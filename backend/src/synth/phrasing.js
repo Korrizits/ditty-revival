@@ -156,8 +156,9 @@ const inflections = {
     scoopSemis:2.25, scoopSec:.158, vibratoDepth:.25, vibratoDelay:.35,
   },
   alto: {
-    glideSec:.061, glidePerSemi:.008, maxGlideSec:.126,
-    scoopSemis:1.75, scoopSec:.102, vibratoDepth:.17, vibratoDelay:.38,
+    glideSec:.021, glidePerSemi:.005, maxGlideSec:.077, overshoot:.022,
+    scoopSemis:1.56, scoopSec:.073, scoopPower:1.4,
+    vibratoDepth:.15, vibratoDelay:.225, vibratoHz:6.29, vibratoRamp:.126, minVibratoNote:.37,
   },
   // The lower opera voice has a continuous pitch cycle in modulation.js.
   opera: { vibratoDepth:0, scoopSemis:2 },

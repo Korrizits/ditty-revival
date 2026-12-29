@@ -119,7 +119,7 @@ export function singClassic(score,sampleRate=SAMPLE_RATE,progress=()=>{}) {
     const frames = spectrum(singer,frequency,segments,voice,phrase.start+17879);
     progress('singing');
     const pcm = synthesize(frames);
-    releaseStops(pcm,segments,phrase.start+950,singer.lower);
+    releaseStops(pcm,segments,phrase.start+950,singer.lower || singer.id==='alto');
     const start = phrase.start*HOP;
     const from = Math.max(0,-start), to = Math.min(pcm.length,out.length-start);
     for (let j=from; j<to; j++) {

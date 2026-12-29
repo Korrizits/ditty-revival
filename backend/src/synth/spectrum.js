@@ -34,7 +34,7 @@ const response = {
   pop:   [1.21, .13,3.95,1.98,-1.97],
   light: [1.29, .05,5.95,2.47,-1.9],
   soul:  [1.27, .40,6.60,1.52,-4.1],
-  alto:  [1.25,1.30,5.30,1.73,-4.0],
+  alto:  [1.255,.43,4.11,1.82,-3.97],
   tenor: [1.27,4.65,9.25,1.50,-5.1],
   opera: [1.22,2.72,4.25,1.51,-6.22],
   indie: [1.25,4.12,6.52,1.59,-5.37],
@@ -317,6 +317,7 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
   const count = frequency.length;
   const tonal = new Float32Array(order*count);
   const air = new Float32Array(bands.length*count);
+  const alto = singer.id==='alto';
   const power = widths(bands);
   const random = noise(seed);
   const movement = new Float32Array(order);
@@ -360,6 +361,12 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
     }
     if (vowel) {
       if (voicedStops.has(left)) gain *= left==='b' || left==='d' ? 1+.32*attack : 1-.116*attack**2;
+      // The high sustained notes otherwise bury the short vowels
+      // at the bottom of the alto range.
+      if (alto) {
+        const h = limited((frequency[i]-315)/145,0,1);
+        gain *= (1.215-.397*h)*limited((gain/.16)**.31,.72,1.30);
+      }
       const pressure = vowelEdges(left,right,i-start,stop-i-1,u);
       gain *= linear(1.07*flutter-.77*approach-1.96*decay-pressure);
     }
@@ -367,6 +374,13 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
     if (lower && phone==='k' && u>.55) breath *= .87;
     if (lower) breath *= phone==='b' ? .296 : release[phone] ? .74 : hiss[phone] ? .88 : 1.06;
     else if (release[phone]) breath *= phone==='d' || phone==='g' ? 1.12 : phone==='b' ? .92 : 1;
+    if (alto && !vowel) {
+      if (sonorant) gain *= 1.033;
+      else if (release[phone]) {
+        breath *= .82;
+        gain *= 1.48;
+      } else if (hiss[phone]) breath *= .956;
+    }
     if (vowel || sonorant) breath *= aspiration;
     if (vowel && aspirated.has(left) && !(lower && left==='k')) {
       breath += (lower ? .045 : .019)*Math.exp(-(i-start)/(lower ? 4.3 : 3.44));
@@ -395,6 +409,16 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
       if (sonorant) shape += sonorantShape(phone,hz,u,lower);
       shape += tilt*Math.min(2.5,(j-1)*.42);
       shape += brightness*limited(Math.log2(hz/925),0,2);
+      // The fundamental dominates in the upper register. Balance
+      // it against the lower formants, especially on /ih/ and /iy/.
+      if (alto && vowel) {
+        const front = phone==='iy' || phone==='ih';
+        const high = limited((frequency[i]-330)/128,0,1);
+        if (j===0) shape -= 1.04+1.23*high;
+        shape += (front ? 2.95 : 1.47)*resonance(hz,1575,.46)
+          +1.8*resonance(hz,2490,.32)-1.28*resonance(hz,4360,.39);
+      }
+      if (alto && sonorant) shape += 2*resonance(hz,1980,.79);
       if (vowel && lower) {
         if (singer.id==='tenor') shape -= 3.6*resonance(hz,2480,.33);
         shape += 2.03*resonance(hz,1290,.51)+3.85*limited(Math.log2(hz/3900)*.82,0,1)
@@ -418,7 +442,7 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
 
     weight = 0;
     for (let j=0; j<bands.length; j++) {
-      const db = colourNoise(y[2+order+j]*10-59,bands[j],phone,lower,u,brightness,opening);
+      const db = colourNoise(y[2+order+j]*10-59,bands[j],phone,lower || alto,u,brightness,opening);
       const value = linear(limited(db+(vowel ? airShelf[j] : 0),-90,-17));
       air[band+j] = value;
       weight += value*value*power[j];
