@@ -41,7 +41,7 @@ function sound(layer,phone='aa',overrides={},emphasized=false,frequency=294) {
   };
 }
 
-test('all nine voices keep the rest silent and articulate the initial /st/ and final /p/',()=>{
+test('all ten voices keep the rest silent and articulate the initial /st/ and final /p/',()=>{
   for (const layer in singers) {
     const take=sound(layer);
     for (const [a,b] of [[0,19],[136,150]]) {

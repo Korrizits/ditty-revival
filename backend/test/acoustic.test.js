@@ -42,15 +42,15 @@ test('every articulated phone has a finite, correctly sized prediction',()=>{
   assert.ok(hiss[1]-hiss[0]>vowel[1]-vowel[0]);
 });
 
-test('nine timbres share a single network and predict distinct spectra at the same pitch',()=>{
+test('ten timbres share a single network and predict distinct spectra at the same pitch',()=>{
   const outputs = new Set();
-  assert.equal(Object.keys(singers).length,9);
+  assert.equal(Object.keys(singers).length,10);
   for (const voice of Object.values(singers)) {
     assert.equal(voice.network,singer.network);
     const frames = predict(['s','ae','m'],311,voice);
     outputs.add(frames[54].slice(0,12).map(x=>Math.round(x*100)).join());
   }
-  assert.equal(outputs.size,9);
+  assert.equal(outputs.size,10);
 });
 
 test('the decoder rejects mismatched dimensions and overlapping phonemes',()=>{

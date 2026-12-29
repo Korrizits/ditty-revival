@@ -50,7 +50,8 @@ test('all song defaults and 19 editor roles work without installing a voice', t=
   assert.equal(new Set(voices.map(v=>v.id)).size,19);
   assert.equal(voiceList().filter(v=>v.group==='Lower voices').length,11);
   const layers = new Set(voices.map(voice=>voice.layer));
-  assert.deepEqual(layers,new Set(['pop','tenor','opera','alto','light','soul','indie','belt','brass']));
+  assert.deepEqual(layers,new Set(['pop','tenor','opera','alto','light','soul','indie','belt','brass','force']));
+  assert.notEqual(roleFor({},'power').layer,roleFor({},'pop').layer);
   for (const voice of voices) {
     assert.equal(recordingTags('Example',voice).artist,'Ditty Revival Classic');
     assert.ok(voice.layer);

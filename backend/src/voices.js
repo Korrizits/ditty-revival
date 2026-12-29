@@ -26,7 +26,7 @@ const classic = (layer,role) => ({
 const roles = [
   classic('pop', { id:'pop', name:'Pop', hint:'Bright vowels and a rising attack', shift:0, expression:'classic' }),
   classic('soul', { id:'soul', name:'R&B', hint:'Warm glides with a beat of echo', shift:1, style:'natural', expression:'soul', room:.05, echo:1, send:.25 }),
-  classic('pop', { id:'power', name:'Power', hint:'A strong, ringing belt', shift:1, expression:'classic', tension:1.5 }),
+  classic('force', { id:'power', name:'Power', hint:'A strong, ringing belt', shift:0, style:'natural', expression:'light', room:.14 }),
   classic('light', { id:'falsetto', name:'Falsetto', hint:'A light voice with quick syllables', shift:-2, expression:'light', room:.048 }),
   classic('light', { id:'whisper', name:'Whisper', hint:'A soft, airy delivery', shift:-3, expression:'light', air:4, tension:-1.2 }),
   classic('soul', { id:'aria', name:'Soprano', hint:'Clear high notes with a full vibrato', shift:3, style:'natural', expression:'soprano', tension:.7, room:.17 }),

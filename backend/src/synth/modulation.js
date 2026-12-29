@@ -10,6 +10,7 @@ const low = {rate:5.65, width:.155, variation:.045, attack:.06, drift:.10};
 const opera = {rate:5.42, width:.79, variation:.055, attack:.06, drift:.23};
 const shapes = {
   pop:high, light:high, soul:high, tenor:low, opera,
+  force:{...high,width:.27,variation:.053},
   alto:{...high,width:.38,variation:.048,attack:.054,drift:.10},
   indie:{...low,width:.12,variation:.034},
   belt:{...low,width:.18,variation:.032},
