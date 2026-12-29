@@ -6,15 +6,22 @@ import { FRAME_RATE } from './pulse.js';
 // pronounced 5–6 Hz vibrato even through strings of very short notes. The pop
 // voices are steadier and have a second, slower vibrato on long notes.
 const high = {rate:5.84, width:.045, variation:.027, attack:.028, drift:.045};
-const low = {rate:5.65, width:.105, variation:.029, attack:.06, drift:.10};
+const low = {rate:5.65, width:.155, variation:.045, attack:.06, drift:.10};
 const opera = {rate:5.42, width:.79, variation:.055, attack:.06, drift:.23};
+const shapes = {
+  pop:high, light:high, soul:high, tenor:low, opera,
+  alto:{...high,width:.38,variation:.048,attack:.054,drift:.10},
+  indie:{...low,width:.12,variation:.034},
+  belt:{...low,width:.18,variation:.032},
+  brass:{...low,width:.105,variation:.029},
+};
 
 // Apply a small, repeatable fluctuation on the acoustic clock. The oscillator
 // runs through consonants, rests and changes of pitch inside a syllable.
 // Only its depth ramps back up when a new vowel begins.
 export function modulatePitch(frequency,segments,voice,style,seed) {
   if (style!=='natural') return;
-  const shape = voice.expression==='opera' ? opera : voice.layer==='tenor' ? low : high;
+  const shape = voice.expression==='opera' ? opera : shapes[voice.layer] ?? high;
   const random = noise(seed);
   const step = 2*Math.PI*shape.rate/FRAME_RATE;
   let slow = .01, fast = 0, phase = seed*2.81;

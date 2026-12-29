@@ -49,9 +49,11 @@ test('all song defaults and 19 editor roles work without installing a voice', t=
   assert.equal(voices.length,19);
   assert.equal(new Set(voices.map(v=>v.id)).size,19);
   assert.equal(voiceList().filter(v=>v.group==='Lower voices').length,11);
+  const layers = new Set(voices.map(voice=>voice.layer));
+  assert.deepEqual(layers,new Set(['pop','tenor','opera','alto','light','soul','indie','belt','brass']));
   for (const voice of voices) {
     assert.equal(recordingTags('Example',voice).artist,'Ditty Revival Classic');
-    assert.ok(['pop','tenor'].includes(voice.layer));
+    assert.ok(voice.layer);
   }
   for (const song of songs.values()) {
     const automatic = roleFor(song);
@@ -60,6 +62,21 @@ test('all song defaults and 19 editor roles work without installing a voice', t=
   }
   assert.equal(roleFor({reference:{voice:'voctro_en_mrap1_v2'}}).style,'rap');
   assert.equal(roleFor({},'tenor',voices.filter(v=>v.layer==='pop')),undefined);
+});
+
+test('archived pop, R&B, rap and opera roles select their own timbres',()=>{
+  const voices = installedVoices();
+  if (!voices.length) return;
+  const expected = {
+    fpop1:'pop', fpop3:'light', frnb1:'soul', mpop1:'tenor',
+    mpop2:'indie', mrnb1:'belt', mrap1:'brass', mopera1:'opera',
+  };
+  for (const [role,layer] of Object.entries(expected)) {
+    const song = {reference:{voice:'voctro_en_'+role+'_v2_1'}};
+    assert.equal(roleFor(song,'auto',voices).layer,layer);
+  }
+  assert.equal(roleFor({},'bright',voices).layer,'alto');
+  assert.equal(roleFor({},'baritone',voices).layer,'belt');
 });
 
 test('both Spanish roles preserve taps, trills, ñ and vowels before synthesis',()=>{

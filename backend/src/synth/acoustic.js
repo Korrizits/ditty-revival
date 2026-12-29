@@ -52,7 +52,8 @@ export function compileSingers(model) {
         !Number.isFinite(reference) || reference<=0) {
       throw Error('Invalid singer profile');
     }
-    singers[id] = {id,phones,bands,knots,order,reference,network,index,inputs,condition,
+    // Lower voices use a longer harmonic series to reach the same bandwidth.
+    singers[id] = {id,phones,bands,knots,order,reference,network,index,inputs,condition,lower:order===46,
       column:inputs-profiles.length+i};
   }
   return singers;

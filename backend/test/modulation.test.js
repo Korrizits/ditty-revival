@@ -21,11 +21,23 @@ test('held opera vowels have about eleven cycles of vibrato over two seconds',()
   assert.ok(crossings>=10 && crossings<=13, crossings);
   const rms = Math.sqrt(cents.reduce((n,c)=>n+c*c,0)/length);
   assert.ok(rms>45 && rms<65,rms);
-  for (const voice of [{layer:'pop'}, {layer:'tenor'}]) {
+  for (const voice of [{layer:'pop'}, {layer:'light'}, {layer:'tenor'}]) {
     const stable = contour(voice);
-    assert.ok(stable.every(hz=>Math.abs(1200*Math.log2(hz/260))<33));
+    assert.ok(stable.every(hz=>Math.abs(1200*Math.log2(hz/260))<(voice.layer==='tenor' ? 41 : 33)));
     assert.ok(stable.some(hz=>hz!==260));
   }
+});
+
+test('the alto moves more than light pop but less than opera on the same vowel',()=>{
+  function width(layer) {
+    const cents = contour({layer}).map(hz=>1200*Math.log2(hz/260));
+    return Math.sqrt(cents.reduce((sum,c)=>sum+c*c,0)/length);
+  }
+  const light=width('light'), tenor=width('tenor'), alto=width('alto');
+  assert.ok(light>2 && light<6,light);
+  assert.ok(tenor>8 && tenor<16,tenor);
+  assert.ok(alto>19 && alto<34,alto);
+  assert.ok(width('opera')>alto*1.7);
 });
 
 test('one continuous cycle can span several notes without doubling the vibrato',()=>{

@@ -132,14 +132,13 @@ function widths(bands) {
 }
 
 export function spectrum(singer,frequency,segments,voice={},seed=1) {
-  const {bands,order} = singer;
+  const {bands,order,lower} = singer;
   const count = frequency.length;
   const tonal = new Float32Array(order*count);
   const air = new Float32Array(bands.length*count);
   const power = widths(bands);
   const random = noise(seed);
   const movement = new Float32Array(order);
-  const lower = order===46;
   const [contrast,presence,shelf,variation] = response[singer.id];
   const tilt = (voice.color ?? 0)+(voice.tension ?? 0);
   let flutter = 0, brightness = 0;

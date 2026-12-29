@@ -9,6 +9,11 @@ import { spectrum } from './spectrum.js';
 import { releaseStops } from './stops.js';
 
 const singers = compileSingers(ensemble);
+
+export function isLowerVoice(id) {
+  return singers[id]?.lower ?? false;
+}
+
 const frames = hop=>Math.round(hop*HOP*FRAME_RATE/SAMPLE_RATE);
 
 // Typical consonant lengths in milliseconds. For a cluster, reserve a
