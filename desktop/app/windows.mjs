@@ -66,7 +66,7 @@ export function makeWindow({setup=false,parent}={}) {
     webPreferences:{
       sandbox:true, contextIsolation:true, nodeIntegration:false, webviewTag:false,
       devTools:false, webSecurity:true, spellcheck:false, navigateOnDragDrop:false,
-      ...(setup && {preload:join(import.meta.dirname,'setup','preload.cjs')}),
+      preload:setup ? join(import.meta.dirname,'setup','preload.cjs') : join(import.meta.dirname,'studio.cjs'),
     },
   });
   const contents = window.webContents;

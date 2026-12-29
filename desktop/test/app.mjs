@@ -3,7 +3,7 @@
 // enables the local debugging endpoint.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm, symlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -14,7 +14,13 @@ const profile = await mkdtemp(join(tmpdir(),'ditty app test '));
 const app = resolve(process.argv[2]);
 const executable = app.endsWith('.app') ? join(app,'Contents/MacOS/Ditty Revival') : app;
 const banks = process.argv[3];
-if (banks) await symlink(resolve(banks),join(profile,'Singers'),'junction');
+const addSinger = process.env.DITTY_TEST_INSTALL && banks;
+const singers = join(profile,'Singers','diffsinger','voices');
+const linkSinger = id => symlink(resolve(banks,'diffsinger/voices',id),join(singers,id),'junction');
+if (addSinger) {
+  await mkdir(singers,{recursive:true});
+  await linkSinger('nishiren');
+} else if (banks) await symlink(resolve(banks),join(profile,'Singers'),'junction');
 const child = spawn(executable, ['--remote-debugging-port=0','--mute-audio','--user-data-dir='+profile], {
   stdio:['ignore','ignore','pipe'],
 });
@@ -41,10 +47,11 @@ try {
     await page.locator('#download:enabled').waitFor({timeout:20000});
     assert.match(await page.innerText('#download'),/626 MB/);
     assert.equal(await page.locator('button.pick:visible').count(),2);
-    assert.ok(await page.evaluate(()=>Boolean(window.singers) && !window.require && !window.process));
+    assert.ok(await page.evaluate(()=>Boolean(window.singers) && !window.dittyDesktop && !window.require && !window.process));
   } else {
     assert.equal(page.url().split('#')[0],'ditty://studio/');
-    assert.ok(await page.evaluate(()=>!window.require && !window.singers && !window.process));
+    assert.ok(await page.evaluate(()=>typeof window.dittyDesktop?.manageSingers==='function' &&
+      !window.require && !window.singers && !window.process));
     const info = await page.evaluate(async()=>{
       const studio = await (await fetch('/studio')).json();
       const songs = await (await fetch('/song/list')).json();
@@ -61,10 +68,43 @@ try {
       };
     });
     console.log('Studio',info);
-    assert.ok(info.voices>=19 && info.songs>50 && info.encoder && info.storage && info.secure && info.camera && info.mp4 && info.download);
+    assert.ok((addSinger ? info.voices===8 : info.voices>=19) && info.songs>50 && info.encoder && info.storage && info.secure && info.camera && info.mp4 && info.download);
     assert.deepEqual(info.seek,[206,10]);
     if (page.url().endsWith('#intro')) await page.keyboard.press('Escape');
     await page.locator('nav button').first().waitFor({timeout:10000});
+    if (addSinger) {
+      const click = action => page.locator('[data-do="'+action+'"]').first().click();
+      const show = async open => {
+        const view = context.waitForEvent('page');
+        await open();
+        const setup = await view;
+        await setup.waitForURL('ditty://setup/');
+        await setup.locator('#enter').waitFor();
+        return setup;
+      };
+      await click('profile');
+      await click('settings');
+      await page.locator('#name').fill('Keep this edit');
+      const settings = await show(()=>click('manageSingers'));
+      assert.equal(await settings.locator('button.pick:visible').count(),1);
+      await settings.locator('#enter').click();
+      assert.equal(await page.locator('#name').inputValue(),'Keep this edit');
+      await click('saveSettings');
+      await click('home');
+      await click('new');
+      await page.locator('#message').fill('Keep this line');
+      await click('singers');
+      const rows = page.locator('[data-do^="singer:"]:not([data-do="singer:auto"])');
+      assert.equal(await rows.count(),8);
+      const manager = await show(()=>page.evaluate(()=>window.dittyDesktop.manageSingers()));
+      await linkSinger('aceloid');
+      await manager.locator('#enter').click();
+      await rows.nth(18).waitFor({state:'attached'});
+      assert.equal(await rows.count(),19);
+      assert.equal(await page.locator('#message').inputValue(),'Keep this line');
+      await page.keyboard.press('Escape');
+      console.log('Updated the open picker from 8 to 19 singers. Both unsaved edits survived.');
+    }
     if (process.env.DITTY_TEST_RENDER) {
       const clips = await page.evaluate(async()=>{
         const path = '?song=textmeback&text=Tell+me+what+you+think&voice=pop&style=hardtune';

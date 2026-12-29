@@ -65,7 +65,12 @@ export function createManager(runtime, engine, openStudio) {
         controller?.abort();
       }
     });
-    window.once('closed',() => { window = null; });
+    window.once('closed',() => {
+      window = null;
+      // A bank may also have been added to the Singer Folder in Finder
+      // or Explorer. Recheck on return without reloading the draft.
+      if (parent && !parent.isDestroyed()) parent.webContents.send('studio:installed');
+    });
     return window.loadURL('ditty://setup/');
   }
 

@@ -32,7 +32,7 @@ bridge.watch(({available, options, active, progress, source, busy, error, manage
   bar.hidden = !busy || !active;
   if (progress) bar.value = progress.received / progress.total;
   else bar.removeAttribute('value');
-  let status = manage && changed ? 'Restart after saving your draft to hear newly added singers.' : '';
+  let status = manage && changed ? 'Your new singers are ready. Return to your draft to try them.' : '';
   if (active) {
     const label = options[active].label;
     const verb = source === 'files' ? 'Reading' : 'Downloading';

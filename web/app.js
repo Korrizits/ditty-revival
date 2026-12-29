@@ -271,12 +271,23 @@ function missingVoice(name, command) {
   return '<p>Run <code>npm run setup:'+command+'</code> and restart Ditty to install '+name+'.</p>';
 }
 async function manageSingers() {
-  if (!phone || !await phone.manageSingers()) return;
+  if (desktop) return globalThis.dittyDesktop?.manageSingers();
+  if (phone && await phone.manageSingers()) await refreshSingers();
+}
+async function refreshSingers() {
+  const active = draft;
+  const previous = singer(draft.voice);
   await catalog();
+  if (failure) return notify(failure);
   if (draft.song) draft.song = songById(draft.song.id) ?? draft.song;
+  // Keep the same performance if installing another bank changes the
+  // song's automatic casting while this draft is open.
+  if (active===draft && editor.includes(page) && draft.voice==='auto' && previous &&
+      singer('auto')?.id!==previous.id && singer(previous.id)) draft.voice = previous.id;
   if (draft.voice !== 'auto' && !singer(draft.voice)) draft.voice = 'auto';
   const details = $('#voiceDetails');
   if (details) details.innerHTML = credits();
+  if (dialog.open && dialog.querySelector('[data-do^="singer:"]')) chooseSinger();
 }
 function credits() {
   const banks = new Set(studio.voices?.map(v => v.bank));
@@ -334,8 +345,8 @@ function settings() {
     (native ? '' : '<label>Server key (optional)<input id="key" type="password" autocomplete="off" placeholder="For protected servers" value="'+esc(sessionStorage.getItem('key')||'')+'"></label>')+
     '<button id="featured" role="switch" class="row toggle" data-do="featured" aria-checked="'+showFeatured+'">Show featured ditty on Home<i></i></button>'+
     '<h3>Ditty Revival</h3><p>'+esc(failure || songs.length+' songs · '+(studio.video?'MP4 ready':'FFmpeg missing'))+'</p>'+
-    (phone ? '<button class="textLink" data-do="manageSingers">Manage Singers</button>' : '')+
-    (phone ? '<div id="voiceDetails">'+credits()+'</div>' : credits())+'<h3>About</h3>'+
+    (native ? '<button class="textLink" data-do="manageSingers">Manage Singers</button>' : '')+
+    (native ? '<div id="voiceDetails">'+credits()+'</div>' : credits())+'<h3>About</h3>'+
     '<p>Posts, likes and comments stay '+storage+'. '+(native?'Save your favorites before deleting the app.':'Download your favorites before clearing site data.')+'</p>'+
     '<p>Independent fan revival. Unaffiliated with Zya.</p><a class="textLink" href="/about">About Ditty</a><button class="textLink" data-do="intro">Replay intro</button></section>'+next('saveSettings','SAVE');
 }
@@ -1019,6 +1030,7 @@ document.addEventListener('click', e => {
 });
 
 async function start() {
+  if (desktop) globalThis.dittyDesktop?.onSingersChanged(()=>refreshSingers().catch(report));
   const loading = catalog();
   const local = Promise.all([library.all(),library.getPhoto()]).then(([items,portrait]) => {
     photo = portrait;

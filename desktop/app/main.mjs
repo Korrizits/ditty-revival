@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, Menu, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from 'electron';
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -54,13 +54,16 @@ function openStudio() {
   studio.loadURL('ditty://studio/').catch(fail);
 }
 
+function manageSingers() {
+  engine.status().then(voices => manager.show(voices,studio)).catch(fail);
+}
+
 function menu(runtime) {
   const mac = process.platform === 'darwin';
   const template = [
     ...(mac ? [{role:'appMenu'}] : []),
     {label:'File',submenu:[
-      {label:'Manage Singers…', accelerator:'CmdOrCtrl+,',
-        click:() => engine.status().then(voices => manager.show(voices,studio)).catch(fail)},
+      {label:'Manage Singers…', accelerator:'CmdOrCtrl+,', click:manageSingers},
       {label:'Open Singer Folder',click:() => shell.openPath(runtime.env.DITTY_SINGERS_DIR)},
       {type:'separator'}, {role:mac ? 'close' : 'quit'},
     ]},
@@ -91,6 +94,10 @@ async function start() {
     return engine.request(request);
   });
   manager = createManager(runtime,engine,openStudio);
+  ipcMain.on('studio:manage',event=>{
+    const sender = event.senderFrame;
+    if (sender && sender === studio?.webContents.mainFrame && isPage(sender.url)) manageSingers();
+  });
   menu(runtime);
   const available = await engine.status();
   if (available.length) openStudio();
