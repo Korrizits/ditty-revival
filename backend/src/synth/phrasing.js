@@ -160,9 +160,12 @@ const inflections = {
     scoopSemis:1.56, scoopSec:.073, scoopPower:1.4,
     vibratoDepth:.15, vibratoDelay:.225, vibratoHz:6.29, vibratoRamp:.126, minVibratoNote:.37,
   },
-  // The lower opera voice has a continuous pitch cycle in modulation.js.
+  // Both opera voices have a continuous pitch cycle in modulation.js.
   opera: { vibratoDepth:0, scoopSemis:2 },
-  soprano: { vibratoHz: 5.45, vibratoDepth: .7, vibratoDelay: .25, minVibratoNote: .38, vibratoRamp: .2, scoopSemis: 2 },
+  soprano: {
+    glideSec:.023, glidePerSemi:.007, maxGlideSec:.094, overshoot:.019,
+    vibratoDepth:0, scoopSemis:2.4, scoopSec:.113, scoopPower:1.18,
+  },
   soul: { glideSec: .095, maxGlideSec: .175, scoopSec: .18, scoopSemis: 2.3, vibratoDepth: .39, vibratoDelay: .32 },
   haunt: { vibratoHz: 3.1, vibratoDepth: .53, vibratoDelay: .16, minVibratoNote: .3, glideSec: .11, maxGlideSec: .2 },
   twang: { glideSec: .045, maxGlideSec: .09, overshoot: .17, scoopSemis: 2.5, scoopSec: .095, vibratoHz: 6.2, vibratoDepth: .28 },

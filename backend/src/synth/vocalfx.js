@@ -13,6 +13,9 @@ const TONES = {
     biquad('peaking', 970, .81, sr, -3.22),
     biquad('peaking', 3680, 1.21, sr, -1.3),
     biquad('highshelf', 6590, .7, sr, -3.5),
+  ] : voice?.expression==='soprano' ? [
+    biquad('peaking', 1830, .91, sr, .7),
+    biquad('highshelf', 6770, .74, sr, -1.35),
   ] : voice?.layer==='alto' ? [
     biquad('peaking', 805, .91, sr, .39),
     biquad('peaking', 1530, .98, sr, 1.08),

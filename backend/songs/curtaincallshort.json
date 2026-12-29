@@ -1,0 +1,48 @@
+{
+  "_id": "curtaincallshort",
+  "type": "song",
+  "variantOf": "curtaincall",
+  "Song": {
+    "title": "Curtain Call (Soprano)",
+    "artist": "Ditty Revival (original)",
+    "color": "gold",
+    "mood": "epic",
+    "giphySearch": "opera",
+    "section": [{
+      "name": "Hook",
+      "harmony": [{
+        "key": "D",
+        "mode": "minor",
+        "chord": [
+          { "chord": "Dm", "duration": "4" },
+          { "chord": "Bb", "duration": "4" },
+          { "chord": "Gm", "duration": "2" },
+          { "chord": "A7", "duration": "2" },
+          { "chord": "Dm", "duration": "4" }
+        ]
+      }],
+      "orchestration": [{
+        "track": [
+          { "type": "ZyaClip", "gain": "0.47", "pattern": "curtaincallshort" },
+          { "type": "SynthVocal", "gain": "0.9", "pattern": "CurtainCallSoprano/80", "maxSyllables": 80 }
+        ]
+      }]
+    }]
+  },
+  "backing": { "style": "orchestra" },
+  "melody": {
+    "tempo": 108,
+    "meter": "4/4",
+    "transpose": -1,
+    "pickup": 3.75,
+    "gate": 0.9,
+    "refrain": 23,
+    "cut": "short",
+    "notes": [
+      [69, 1.5], [67, 0.33], [65, 0.34], [64, 0.33], [65, 0.5], [null, 0.75],
+      [69, 1.25], [65, 0.25], [62, 0.25], [65, 0.25], [67, 0.5], [64, 0.5], [null, 1],
+      [70, 0.5], [69, 0.5], [65, 0.5], [67, 0.5], [65, 0.25], [67, 0.25], [69, 1], [null, 0.5],
+      [67, 0.5], [70, 0.5], [67, 0.5], [65, 0.5], [64, 0.25], [61, 0.25], [69, 1.5], [null, 0.25]
+    ]
+  }
+}

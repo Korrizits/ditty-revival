@@ -318,6 +318,7 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
   const tonal = new Float32Array(order*count);
   const air = new Float32Array(bands.length*count);
   const alto = singer.id==='alto';
+  const soprano = voice.expression==='soprano';
   const power = widths(bands);
   const random = noise(seed);
   const movement = new Float32Array(order);
@@ -381,6 +382,10 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
         gain *= 1.48;
       } else if (hiss[phone]) breath *= .956;
     }
+    if (soprano) {
+      if (!vowel) gain *= 1.12;
+      if (hiss[phone] || release[phone]) breath *= .83;
+    }
     if (vowel || sonorant) breath *= aspiration;
     if (vowel && aspirated.has(left) && !(lower && left==='k')) {
       breath += (lower ? .045 : .019)*Math.exp(-(i-start)/(lower ? 4.3 : 3.44));
@@ -417,6 +422,10 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
         if (j===0) shape -= 1.04+1.23*high;
         shape += (front ? 2.95 : 1.47)*resonance(hz,1575,.46)
           +1.8*resonance(hz,2490,.32)-1.28*resonance(hz,4360,.39);
+      }
+      if (soprano && vowel) {
+        if (j===0) shape -= .97;
+        shape += 1.95*resonance(hz,3080,.39)-.54*resonance(hz,700,.45);
       }
       if (alto && sonorant) shape += 2*resonance(hz,1980,.79);
       if (vowel && lower) {

@@ -29,15 +29,39 @@ test('held opera vowels have about eleven cycles of vibrato over two seconds',()
 });
 
 test('the alto moves more than light pop but less than opera on the same vowel',()=>{
-  function width(layer) {
-    const cents = contour({layer}).map(hz=>1200*Math.log2(hz/260));
+  function width(layer,expression) {
+    const cents = contour({layer,expression}).map(hz=>1200*Math.log2(hz/260));
     return Math.sqrt(cents.reduce((sum,c)=>sum+c*c,0)/length);
   }
   const light=width('light'), tenor=width('tenor'), alto=width('alto');
   assert.ok(light>2 && light<6,light);
-  assert.ok(tenor>8 && tenor<16,tenor);
-  assert.ok(alto>19 && alto<34,alto);
-  assert.ok(width('opera')>alto*1.7);
+  // Measure the steady component separately from the later tail
+  // vibrato in pitchContour. The two opera voices use this layer alone.
+  assert.ok(tenor>5 && tenor<9,tenor);
+  assert.ok(alto>7 && alto<13 && alto>light*1.5,alto);
+  const soprano=width('light','soprano');
+  assert.ok(soprano>21 && soprano<30,soprano);
+  assert.ok(width('opera')>soprano*1.7);
+});
+
+test('Soprano holds a continuous six Hz cycle across notes of different pitch',()=>{
+  const notes = [{midi:72,startSec:0,endSec:.8},{midi:74,startSec:.8,endSec:2}];
+  for (const style of ['natural','hardtune']) {
+    const voice={layer:'light',expression:'soprano'};
+    const lead=pitchContour(notes,style,0,voice.expression);
+    for (const t of [.25,.38,.61,1.12,1.5,1.9]) {
+      assert.ok(Math.abs(lead.pitchAt(t)-(t<.8 ? 72 : 74))<.001);
+    }
+    const f=Float32Array.from({length},(_,i)=>i<FRAME_RATE*.8 ? 523 : 587);
+    const pitch=f.slice();
+    modulatePitch(f,vowel,voice,style,864);
+    const ratio=f.map((hz,i)=>hz/pitch[i]);
+    const stable=contour(voice,style);
+    assert.ok(ratio.every((r,i)=>Math.abs(r-stable[i]/260)<1e-6));
+    const crossings=ratio.filter((p,i)=>p>1 && ratio[i-1]<=1).length;
+    if (style==='natural') assert.ok(crossings>=11 && crossings<=14,crossings);
+    else assert.deepEqual(f,pitch);
+  }
 });
 
 test('one continuous cycle can span several notes without doubling the vibrato',()=>{

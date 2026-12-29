@@ -12,7 +12,7 @@ const cast = {
   mopera1:'opera', mdracul1:'spooky', darkforce1:'metal', mrap1:'rap', mrap2:'lowrap',
 };
 const overrides = {
-  lasttrainhome:'tenor', echoroom:'bright',
+  lasttrainhome:'tenor', echoroom:'bright', curtaincall:'opera', curtaincallshort:'aria',
   latenightglow:'soul', oldmacdonald:'country', hallofmountainking:'spooky',
 };
 
@@ -30,12 +30,12 @@ const roles = [
   classic('force', { id:'power', name:'Power', hint:'A strong, ringing belt', shift:0, style:'natural', expression:'light', room:.14 }),
   classic('light', { id:'falsetto', name:'Falsetto', hint:'A light voice with quick syllables', shift:-2, expression:'light', room:.048 }),
   classic('light', { id:'whisper', name:'Whisper', hint:'A soft, airy delivery', shift:-3, expression:'light', air:4, tension:-1.2 }),
-  classic('soul', { id:'aria', name:'Soprano', hint:'Clear high notes with a full vibrato', shift:3, style:'natural', expression:'soprano', tension:.7, room:.17 }),
+  classic('light', { id:'aria', name:'Soprano', hint:'Clear high notes with a full vibrato', shift:5, register:72.25, style:'natural', expression:'soprano', tension:.12, room:.149 }),
   classic('tenor', { id:'tenor', name:'Tenor', hint:'A close, clear lead with a soft echo', shift:-10, echo:1, send:.164, room:.072 }),
   classic('tenor', { id:'tenores', name:'Tenor ES', hint:'Spanish stress in a lower pop register', language:'es', shift:-10, echo:1, send:.164, room:.072 }),
   classic('belt', { id:'baritone', name:'R&B Belt', hint:'A strong male lead with long slides', shift:-4, style:'natural', expression:'soul', room:.15 }),
   classic('brass', { id:'country', name:'Country', hint:'A bright twang and quick bends', shift:-9, color:1.2, style:'natural', expression:'twang' }),
-  classic('opera', { id:'opera', name:'Opera', hint:'Long notes and wide vibrato', shift:-7, style:'natural', expression:'opera', room:.145 }),
+  classic('opera', { id:'opera', name:'Opera', hint:'Long notes and wide vibrato', shift:-7, style:'natural', expression:'opera', room:.125 }),
   classic('brass', { id:'rap', name:'Rap', hint:'Clipped, percussive syllables', shift:-12, style:'rap', tension:.7, room:.025 }),
   classic('tenor', { id:'spooky', name:'Spooky', hint:'A hushed, dark voice', shift:-17, color:-2, air:1.5, style:'natural', expression:'haunt', echo:.75, room:.2 }),
   classic('indie', { id:'indie', name:'Indie', hint:'A mellow voice with a fading echo', shift:-3, style:'natural', expression:'indie', room:.075, echo:1, send:.30 }),

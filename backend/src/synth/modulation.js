@@ -8,6 +8,7 @@ import { FRAME_RATE } from './pulse.js';
 const high = {rate:5.84, width:.045, variation:.027, attack:.028, drift:.045};
 const low = {rate:5.65, width:.155, variation:.045, attack:.06, drift:.10};
 const opera = {rate:5.42, width:.79, variation:.055, attack:.06, drift:.23};
+const soprano = {rate:6.075, width:.357, variation:.078, attack:.064, drift:.162};
 const shapes = {
   pop:high, light:high, soul:high, tenor:{...low,width:.083,variation:.027}, opera,
   force:{...high,width:.27,variation:.053},
@@ -22,7 +23,8 @@ const shapes = {
 // Only its depth ramps back up when a new vowel begins.
 export function modulatePitch(frequency,segments,voice,style,seed) {
   if (style!=='natural') return;
-  const shape = voice.expression==='opera' ? opera : shapes[voice.layer] ?? high;
+  const shape = voice.expression==='opera' ? opera :
+    voice.expression==='soprano' ? soprano : shapes[voice.layer] ?? high;
   const random = noise(seed);
   const step = 2*Math.PI*shape.rate/FRAME_RATE;
   let slow = .01, fast = 0, phase = seed*2.81;

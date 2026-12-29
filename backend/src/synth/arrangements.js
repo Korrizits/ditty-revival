@@ -28,6 +28,14 @@ export const ARRANGEMENTS = {
     },
     reverb:.087, sidechain:.24, bar:nightTrain,
   },
+  orchestra: {
+    parts: {
+      drums:kit(48,.036), bass:part(43,.064,0,.015),
+      bows:part(48,.093,185,.023), horns:part(60,.030,145,.051),
+      short:part(45,.061,135,.009), timpani:part(47,.027),
+    },
+    reverb:.139, crash:38, bar:orchestra,
+  },
   breakbeat: {
     parts: {
       drums:kit(25,.165), bass:part(39,.096), keys:part(5,.065,175),
@@ -270,6 +278,48 @@ function nightTrain(c) {
   strum(2.54,.24,58,false);
   pick(3.04,-2,.56,65);
   pick(3.54,answer ? -3 : -1,.45,82);
+}
+
+// Firm, short chords answer the sustained lead. The cellos step
+// beneath the repeated string figure, with a brass swell at the turn.
+function orchestra(c) {
+  const { bass,keys,comp,strike,drum } = players(c);
+  const turn = c.fill && !c.pickup;
+  const high = c.b%2===0;
+  bass(0,1.36,96);
+  bass(1.5,.42,77,7);
+  bass(2,.93,90,12);
+  bass(3,.91,80,7);
+  for (const n of [0,2]) {
+    comp('bows',n,turn ? 1.61 : .77,n===0 ? 107 : 83,high ? 61 : 56,3);
+    const notes = keys(n,64,4);
+    if (turn) {
+      strike('bows',notes[3],n,.53,89);
+      strike('bows',notes[2],n+.5,.33,72);
+      strike('bows',notes[1],n+1,.45,76);
+      strike('bows',notes[2],n+1.5,.33,78);
+    } else {
+      comp('bows',n+1,.38,91,high ? 57 : 61,4);
+      if (n===2) comp('bows',n+1.5,.33,72,57,3);
+    }
+    comp('horns',n,turn ? 1.75 : .79,turn ? 86 : 70,48,3);
+  }
+  for (let i=0; i<8; i++) {
+    const n = i/2;
+    const notes = keys(n,54,4);
+    strike('short',notes[high ? i%4 : 3-i%4],n,.47,i%2 ? 76 : 87);
+    if (!(i%2)) comp('short',n,.38,73,62,2);
+  }
+  if (turn || c.pickup || high) {
+    strike('timpani',keys(0,40,1)[0],0,.73,high ? 92 : 76);
+    drum(36,0,79,.5);
+  }
+  if (turn) {
+    for (let i=0; i<4; i++) {
+      const n = 3+i/4;
+      strike('timpani',keys(n,42,1)[0],n,.23,60+9*i);
+    }
+  }
 }
 
 function breakbeat(c) {

@@ -167,6 +167,24 @@ test('Echo Room uses a full solo take with breathing space between lines',()=>{
   }
 });
 
+test('Curtain Call pairs the lower Opera with a faster verse and the Soprano with a short cut',()=>{
+  const solo = songs.get('curtaincallshort'), full = songs.get('curtaincall');
+  const message = 'I came here to sing. Bring me the microphone!';
+  const high = planRender(solo,message), low = planRender(full,message);
+  assert.equal(solo.variantOf,full._id);
+  assert.equal(high.score.voice.id,'aria');
+  assert.equal(high.score.voice.layer,'light');
+  assert.equal(low.score.voice.layer,'opera');
+  assert.ok(high.totalSec<12 && low.totalSec>15);
+  assert.equal(high.score.notes[0].midi-low.score.notes[0].midi,11);
+  for (const song of [solo,full]) {
+    const long = planRender(song,'la '.repeat(89)+'done');
+    assert.ok(long.totalSec<18);
+    assert.equal(toTiming(long).words.at(-1).word,'done');
+    assert.ok(long.score.notes.every(n=>n.durationSec>.085));
+  }
+});
+
 test('alternate cuts and unaccompanied versions have their own arrangements', () => {
   for (const id of ['bingo','rigoletto','vivaldispring']) {
     const [normal,short,micro] = ['','short','micro'].map(suffix =>

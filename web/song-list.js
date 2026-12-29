@@ -50,6 +50,7 @@ sheets.forEach((ids,page) => {
   });
 });
 const cuts = {
+  curtaincallshort:'curtaincall',
   beethoven5thaca:'beethoven5th',amazinggraceaca:'amazinggrace',
   bingomicro:'bingo',bingoshort:'bingo',lacucarachabeat:'lacucaracha',lacucarachalow:'lacucaracha',
   rigolettomicro:'rigoletto',rigolettoshort:'rigoletto',vivaldispringmicro:'vivaldispring',vivaldispringshort:'vivaldispring',
