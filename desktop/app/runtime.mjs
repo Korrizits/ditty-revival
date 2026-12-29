@@ -47,14 +47,16 @@ export async function launchEngine(runtime, crashed) {
       });
     });
     const request = req => routeToEngine(connection, req);
-    const status = async () => {
+    const check = async () => {
       const response = await request(new Request('ditty://studio/studio'));
       if (!response.ok) throw Error('Cannot read the singer list.');
       const studio = await response.json();
       if (!studio.video) throw Error('Ditty couldn’t start the bundled video encoder.');
-      return [...new Set(studio.voices.map(voice => voice.bank))];
+      if (!['pop','tenor'].every(id=>studio.voices.some(v=>v.id===id && v.bank==='classic'))) {
+        throw Error('The built-in voices are missing from this copy of Ditty.');
+      }
     };
-    return {request,status,stop};
+    return {request,check,stop};
   } catch (error) {
     stop();
     throw error;

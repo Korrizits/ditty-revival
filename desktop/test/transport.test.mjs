@@ -19,9 +19,8 @@ async function local(t, handler) {
   return request => routeToEngine({socketPath,key:'local-only'},request);
 }
 
-test('the studio and setup have separate private origins', async () => {
+test('the studio accepts only its own private origin', async () => {
   assert.ok(isPage('ditty://studio/about#originals'));
-  assert.ok(isPage('ditty://setup/', 'setup'));
   for (const url of ['ditty://setup/','http://studio/', 'ditty://evil@studio/', 'ditty://studio:80/',
     'file:///etc/', 'ditty://studio.example/','https://127.0.0.1/']) {
     assert.equal(isPage(url),false);
@@ -30,7 +29,7 @@ test('the studio and setup have separate private origins', async () => {
 });
 
 test('only the app’s known HTTPS credit links can leave its window', () => {
-  assert.ok(isPublishedLink('https://github.com/Gardanana/Nishiren-AI-Diffsinger'));
+  assert.ok(isPublishedLink('https://github.com/Korrizits/ditty-revival/blob/main/docs/voices.md'));
   assert.ok(isPublishedLink('https://creativecommons.org/licenses/by-nc-sa/4.0/'));
   for (const url of ['file:///tmp/','javascript:alert(1)','http://github.com/', 'https://github.com:8080/',
     'https://github.com.example/', 'https://github.com@other.example/', 'https://x@github.com/', '']) {

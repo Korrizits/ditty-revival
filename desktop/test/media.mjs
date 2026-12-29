@@ -28,7 +28,7 @@ for (const format of ['wav','aac','mp4']) {
   console.log('Decoded',format,samples.length);
 }
 const song = loadSongs(join(root,'backend/songs')).get('textmeback');
-const plan = planRender(song,'Message received.','', 'hardtune', {id:'pop',bank:'nishiren',layer:'Standard',shift:0});
+const plan = planRender(song,'Message received.','', 'hardtune', {id:'pop',bank:'classic',layer:'pop',shift:0});
 plan.totalSec = 1;
 plan.look = 'honey';
 const preview = await prepareBackground({ext:'gif',data:await readFile(join(root,'web/gifs/bee.gif'))},undefined,{length:.5});

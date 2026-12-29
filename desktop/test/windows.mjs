@@ -51,15 +51,15 @@ for (const file of ['Ditty Revival.exe','resources/app.asar','resources/runtime/
   'resources/runtime/media/ffmpeg.exe','resources/runtime/media/Source/media.sh','resources/runtime/engine.mjs',
   'resources/runtime/backend/instruments/generaluser-gs/GeneralUser-GS.sf2',
   'resources/runtime/node_modules/@napi-rs/canvas-win32-x64-msvc/skia.win32-x64-msvc.node',
-  'resources/runtime/node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime.dll',
-  'resources/runtime/node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime_binding.node',
+  'resources/runtime/backend/assets/classic/pop.json',
+  'resources/runtime/backend/assets/classic/tenor.json',
 ]) assert.ok(members.has(file),file);
 
 let longest = 0;
 const expected = createHash('sha256');
 for (const file of payload) {
   longest = Math.max(longest,file.length);
-  assert.doesNotMatch(file,/\/voices\/|\.(onnx|emb|oudep|wav)$/i);
+  assert.doesNotMatch(file,/\/voices\/|onnxruntime|\/singers\/diffsinger|\.(onnx|emb|oudep|wav)$/i);
   if (/\.(exe|dll|node)$/i.test(file)) await pe(join(folder,file));
   for await (const chunk of createReadStream(join(folder,file))) expected.update(chunk);
 }

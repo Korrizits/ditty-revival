@@ -36,7 +36,7 @@ export function protectSession(session) {
   session.setDevicePermissionHandler(() => false);
   session.webRequest.onBeforeRequest((details, next) => {
     const url = details.url;
-    const ok = isPage(url) || isPage(url,'setup') || url.startsWith('blob:ditty://studio/');
+    const ok = isPage(url) || url.startsWith('blob:ditty://studio/');
     next({ cancel:!ok });
   });
   session.on('will-download', (event,item,contents) => {
@@ -51,22 +51,20 @@ export function protectSession(session) {
   });
 }
 
-export function makeWindow({setup=false,parent}={}) {
+export function makeWindow() {
   const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workAreaSize;
-  const which = setup ? 'setup' : 'studio';
-  const height = Math.min(display.height - 60,setup ? 730 : 822);
+  const height = Math.min(display.height - 60,822);
   const window = new BrowserWindow({
-    title:'Ditty Revival', backgroundColor:setup ? '#ffffff' : '#fc4664',
+    title:'Ditty Revival', backgroundColor:'#fc4664',
     // Keep the square player and the post controls above the tab bar on
     // small laptop screens without scaling down text or icon hit targets.
-    width:Math.min(display.width,setup ? 456 : Math.max(355,Math.min(430,height - 252))),
+    width:Math.min(display.width,Math.max(355,Math.min(430,height - 252))),
     height,
     minWidth:340, minHeight:Math.min(display.height - 60,530),
-    useContentSize:true, show:false, parent, modal:!!parent,
+    useContentSize:true, show:false,
     webPreferences:{
       sandbox:true, contextIsolation:true, nodeIntegration:false, webviewTag:false,
       devTools:false, webSecurity:true, spellcheck:false, navigateOnDragDrop:false,
-      preload:setup ? join(import.meta.dirname,'setup','preload.cjs') : join(import.meta.dirname,'studio.cjs'),
     },
   });
   const contents = window.webContents;
@@ -79,7 +77,7 @@ export function makeWindow({setup=false,parent}={}) {
     return {action:'deny'};
   });
   contents.on('will-navigate', (event,url) => {
-    if (isPage(url,which)) return;
+    if (isPage(url)) return;
     event.preventDefault();
     outside(url);
   });

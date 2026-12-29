@@ -6,7 +6,6 @@ import { join } from 'node:path';
 
 export const electron = '45.8.2';
 export const node = '24.24.0';
-export const ort = '1.31.1';
 
 // Upstream release checksums are pinned here so a build never resolves a
 // floating latest version. Runtime packages use the root package-lock.json.
@@ -40,12 +39,9 @@ export async function materials(dir, target) {
   const chrome = 'electron-v'+electron+'-'+target+'.zip';
   const nodeDir = 'node-v'+node+'-'+(target === 'win32-x64' ? 'win-x64' : target);
   const file = nodeDir + (target === 'win32-x64' ? '.zip' : '.tar.gz');
-  const notices = 'https://raw.githubusercontent.com/microsoft/onnxruntime/v'+ort+'/';
   await download(dir,chrome,'https://github.com/electron/electron/releases/download/v'+electron+'/'+chrome,hash.electron);
   return {
     nodeDir,
     nodeFile:await download(dir,file,'https://nodejs.org/dist/v'+node+'/'+file,hash.node),
-    ortLicense:await download(dir,'ort-LICENSE',notices+'LICENSE','2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c'),
-    ortNotices:await download(dir,'ort-ThirdPartyNotices.txt',notices+'ThirdPartyNotices.txt','143764b952fdb1a7c69ce653bfba74a7744d6a8a573bfb73e235fba356c83de3'),
   };
 }

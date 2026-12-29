@@ -2,13 +2,13 @@ import { request as httpRequest } from 'node:http';
 import { Readable } from 'node:stream';
 
 const publicSites = new Set([
-  'github.com', 'www.youtube.com', 'web.archive.org', 'utaudb.cc',
+  'github.com', 'www.youtube.com', 'web.archive.org',
   'creativecommons.org', 'jaevocalproject.weebly.com', 'vlbonnieutauvoice.carrd.co',
 ]);
 
-export function isPage(url, host = 'studio') {
+export function isPage(url) {
   const target = URL.parse(url);
-  return target?.protocol === 'ditty:' && target.host === host && !target.username && !target.password;
+  return target?.protocol === 'ditty:' && target.host === 'studio' && !target.username && !target.password;
 }
 
 export function isPublishedLink(url) {

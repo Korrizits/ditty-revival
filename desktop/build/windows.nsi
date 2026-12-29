@@ -1,5 +1,5 @@
 ; Install per user. The studio, future source rebuilds, and its uninstaller
-; all keep downloaded singers and IndexedDB outside of the program folder.
+; all keep the user's data outside of the program folder.
 Unicode true
 RequestExecutionLevel user
 ManifestDPIAware true
@@ -26,8 +26,8 @@ VIAddVersionKey "LegalCopyright" "Ditty Revival contributors"
 !include "WinVer.nsh"
 !define MUI_ICON "${ARTWORK}"
 !define MUI_UNICON "${ARTWORK}"
-!define MUI_INSTFILESPAGE_ADDITIONALTEXT "Setting up the studio for this Windows user. Your singers and saved songs stay on this PC."
-!define MUI_UNCONFIRMPAGE_TEXT_TOP "Remove Ditty Revival? This keeps the singers, drafts and songs saved on this PC."
+!define MUI_INSTFILESPAGE_ADDITIONALTEXT "Setting up the studio for this Windows user. Your drafts and songs stay on this PC."
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "Remove Ditty Revival? This keeps the drafts and songs saved on this PC."
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
