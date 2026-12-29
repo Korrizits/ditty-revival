@@ -9,11 +9,11 @@ Type a message, choose a singer and make a square lyric video. The editor, singi
 
 ## Get it on your iPhone
 
-These instructions cover the built-in singers on `main`. The earlier 0.3.0 release uses a one-time download instead.
+**Updating from 0.3.0** — Install 0.4.0 over the existing app with the same Apple Account and bundle identifier to keep your library. The new voices are built in. You can skip the old singer download.
 
 ### With Xcode
 
-The [ready-to-open Xcode project](https://github.com/Korrizits/ditty-revival/releases/latest) includes the build dependencies and editor. Use a Mac with Xcode and an Apple Account.
+The [ready-to-open Xcode project](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.0/Ditty-Revival-0.4.0-iPhone-Xcode.zip) includes the build dependencies and editor. Use a Mac with Xcode and an Apple Account.
 
 1. Unzip the download and open **Ditty.xcodeproj**.
 2. In Xcode, select the **Ditty** target, open **Signing & Capabilities**, select your team and leave automatic signing enabled. If needed, add your Apple Account in Xcode Settings and choose a unique bundle identifier.
@@ -21,7 +21,7 @@ The [ready-to-open Xcode project](https://github.com/Korrizits/ditty-revival/rel
 
 ### With Sideloadly
 
-The [IPA](https://github.com/Korrizits/ditty-revival/releases/latest) is **unsigned**. Opening it in Files will not install it. Use a computer to sign a personal copy.
+The [IPA](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.0/Ditty-Revival-0.4.0-iPhone-unsigned.ipa) is **unsigned**. Opening it in Files will not install it. Use a computer to sign a personal copy.
 
 1. Open [Sideloadly](https://sideloadly.io/) and connect your unlocked iPhone. Use USB for first-time pairing. If you already use Wi-Fi sync, the phone can also appear on the same network.
 2. Drag the IPA into Sideloadly. Check the selected iPhone and Apple Account, then choose **Start**. Keep the phone awake during the transfer.
@@ -51,23 +51,23 @@ Run the preparation step again after changing the web editor or JavaScript engin
 | Command | Result |
 | --- | --- |
 | `bash ios/build.sh ipa` | Verified unsigned ARM64 package in `dist/Ditty-Revival-<version>-iPhone-unsigned.ipa` |
-| `bash ios/build.sh simulator` | Debug simulator app in `ios/.build/DerivedData/Build/Products/Debug-iphonesimulator` |
-| `bash ios/build.sh test` | Shared engine tests and Pop and Tenor renders in Swift and JavaScriptCore |
+| `bash ios/build.sh simulator` | Optimized simulator app with Debug checks in `ios/.build/DerivedData/Build/Products/Debug-iphonesimulator` |
+| `bash ios/build.sh test` | Compare 23 Swift and JavaScriptCore renders against fresh portable audio |
 | `python3 release/iphone-xcode.py` | Ready-to-sign project ZIP with the editor, engine, runtime and notices. |
-| `node ios/verify.mjs path/to/unsigned.ipa` | Inspect an unsigned package for architecture, runtime dependencies, resources and both sets of singer weights |
+| `node ios/verify.mjs path/to/unsigned.ipa` | Inspect an unsigned package for architecture, runtime dependencies, resources and the embedded acoustic model |
 
 The editor reads bundled resources from a private WebKit scheme. A serial JavaScriptCore queue runs the [shared renderer](engine/README.md). AVFoundation decodes local recordings and encodes videos with the same timed lyric scene used by the editor.
 
 ## Testing
 
-Use a dedicated simulator. Add any of these launch arguments under **Product → Scheme → Edit Scheme → Run → Arguments**. They are available in Debug builds and do not play audio.
+The shared Xcode scheme runs the Release configuration so rendering on a phone uses optimized audio code. To run these checks on a dedicated simulator, build with `bash ios/build.sh simulator` or change **Product → Scheme → Edit Scheme → Run → Info → Build Configuration** to **Debug** in Xcode. Set the launch flags under **Run → Arguments**. The checks do not play audio.
 
 | Launch argument | Checks |
 | --- | --- |
 | `-testEditor` | Opens the catalog and Settings, checks Home artwork, exercises IndexedDB and imports then removes a MIDI fixture |
 | `-testImports` | Transfers a stereo test signal in chunks, detects three notes, converts a GIF to an MP4 preview |
 | `-testVideo` | Checks the encoded frames, timing, end card, singer metadata, H.264 video and AAC audio |
-| `-testSingers` | Verifies Pop and Tenor previews repeat byte for byte, exports the Pop video and opens it in WebKit |
+| `-testSingers` | Renders every preset across five arrangements, verifies WAV length, signal and exact replay, then checks the Pop export in WebKit |
 
 Read **Documents/PhoneCheck.txt** in the simulator app container. The singer test also writes its WAVs and MP4 there.
 
