@@ -87,6 +87,45 @@ test('registers use different spectra on the same fundamental and the same phone
   }
 });
 
+test('Pop rounds /w/ before opening into the vowel in went',()=>{
+  const singer = singers.pop;
+  const {order,reference} = singer;
+  const f0 = new Float32Array(145).fill(reference);
+  function centre(phone,frame) {
+    const {amplitudes} = spectrum(singer,f0,[
+      {phone:'aa',start:0,stop:54},
+      {phone,start:54,stop:76},
+      {phone:'eh',start:76,stop:145},
+    ]);
+    const row = amplitudes.subarray(frame*order,(frame+1)*order);
+    return row.reduce((sum,a,i)=>sum+(i+1)*reference*a*a,0)/energy(row);
+  }
+  // /w/ begins much darker than /l/. Most of the rise happens before
+  // the vowel, while /m/ stays closed until much closer to the beat.
+  assert.ok(centre('w',62)<.6*centre('l',62));
+  assert.ok(centre('w',73)>2*centre('w',62));
+  assert.ok(centre('w',73)>1.4*centre('m',73));
+});
+
+test('nasals swell and release without carrying a vowel across a gap',()=>{
+  for (const singer of [singers.pop,singers.tenor]) {
+    const {order,reference} = singer;
+    const f0 = new Float32Array(145).fill(reference);
+    const start = [{phone:'aa',start:0,stop:54},{phone:'m',start:54,stop:76}];
+    const take = (phone,at)=>spectrum(singer,f0,[...start,{phone,start:at,stop:145}]).amplitudes;
+    const power = (row,i)=>energy(row.subarray(i*order,(i+1)*order));
+    const joined = take('eh',76);
+    assert.ok(power(joined,62)>1.5*power(joined,56));
+    assert.ok(power(joined,62)>1.5*power(joined,73));
+    // A final /m/ can start fading earlier than the one between vowels.
+    const a = take('eh',89), b = take('uw',89);
+    assert.ok(power(a,62)>1.5*power(a,73));
+    assert.equal(power(a,83),0);
+    assert.deepEqual(a.subarray(0,83*order),b.subarray(0,83*order));
+    assert.ok(power(a,110)>power(a,143));
+  }
+});
+
 test('short voiced stop attacks end at the vowel boundary and repeat deterministically',()=>{
   function render(phone,frames,next='aa') {
     const samples = new Float32Array(sampleAt(frames+10));

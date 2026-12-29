@@ -8,8 +8,8 @@ import { SAMPLE_RATE, sampleAt } from './pulse.js';
 // Entries give centre frequency, time before the vowel and decay in ms,
 // then level and the amount of broadband noise.
 const stops = {
-  b:[1140,14,1.4,.161,.52],
-  d:[3600,17,1.7,.087,.40],
+  b:[1370,16,1.21,.184,.72],
+  d:[3530,14,2.15,.107,.40],
   g:[2550,20,2.0,.112,.37],
 };
 
@@ -29,7 +29,7 @@ export function releaseStops(samples,segments,seed) {
     for (let j=first; j<end; j++) {
       const open = Math.max(0,(j-onset)/length);
       const fade = Math.min(1,(j-first)/390);
-      samples[j] *= 1-.81*fade*(1-open**3);
+      samples[j] *= 1-.409*fade*(1-open**3);
     }
     // A brief pressure impulse excites a damped resonance. The vowels
     // that follow it keep their original clock, envelope and phase.
@@ -43,7 +43,7 @@ export function releaseStops(samples,segments,seed) {
       older = previous;
       previous = y;
       wide = .72*x+.28*wide;
-      const envelope = Math.min(1,(j+7)/24)*Math.exp(-j*fall)*Math.min(1,(length-j)/32);
+      const envelope = Math.min(1,(j+4)/13)*Math.exp(-j*fall)*Math.min(1,(length-j)/32);
       samples[onset+j] += amplitude*envelope*(resonant+wide*air);
     }
   }
