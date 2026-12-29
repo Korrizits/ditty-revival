@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import pop from '../assets/classic/pop.json' with {type:'json'};
+import { compileSinger, predictFrames } from '../src/synth/acoustic.js';
+
+const singer = compileSinger(pop);
+
+function predict(phones,pitch=392) {
+  const length = 36;
+  const frequency = new Float32Array(phones.length*length).fill(pitch);
+  const result = [];
+  const pieces = phones.map((phone,i)=>({phone,start:i*length,stop:(i+1)*length}));
+  predictFrames(singer,frequency,pieces,(i,y,segment,u)=>{
+    assert.ok(u>0 && u<1);
+    assert.ok(i>=segment.start && i<segment.stop);
+    assert.equal(y.length,2+singer.order+singer.bands.length);
+    assert.ok(y.every(Number.isFinite));
+    result[i]=y.slice();
+  });
+  return result;
+}
+
+test('the compact singer conditions a vowel on context, pitch and elapsed time',()=>{
+  const isolated = predict(['sp','ay','sp']);
+  const afterNasal = predict(['m','ay','sp']);
+  const beforeStop = predict(['sp','ay','t']);
+  assert.deepEqual(isolated,predict(['sp','ay','sp']));
+  assert.notDeepEqual(isolated[36],afterNasal[36]);
+  assert.notDeepEqual(isolated[71],beforeStop[71]);
+  assert.notDeepEqual(isolated[39],isolated[68]);
+  assert.notDeepEqual(isolated[54],predict(['sp','ay','sp'],465)[54]);
+  assert.equal(isolated[35],undefined);
+  assert.equal(isolated[72],undefined);
+});
+
+test('every articulated phone has a finite, correctly sized prediction',()=>{
+  const frames=predict(singer.phones);
+  assert.equal(frames.filter(Boolean).length,36*(singer.phones.length-2));
+  const [vowel,hiss] = ['aa','s'].map(p=>predict([p])[17]);
+  assert.ok(vowel[0]>hiss[0]+1);
+  assert.ok(hiss[1]-hiss[0]>vowel[1]-vowel[0]);
+});
+
+test('the decoder rejects mismatched dimensions and overlapping phonemes',()=>{
+  const first=pop.layers[0];
+  assert.throws(()=>compileSinger({...pop,layers:[{...first,weights:'AA=='}]}),/layer/);
+  assert.throws(()=>compileSinger({...pop,order:1}),/spectrum/);
+  assert.throws(()=>predict(['unrecognized']),/phoneme/);
+  const repeated = {phone:'sp',start:0,stop:1};
+  assert.throws(()=>predictFrames(singer,[392,392],[repeated,repeated],()=>{}),/timing/);
+});
