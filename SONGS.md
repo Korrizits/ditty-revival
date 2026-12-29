@@ -1,6 +1,20 @@
 # Songs and recordings
 
-[Discover](http://localhost:8080/#discover) has **70 playable arrangements from 60 scores**. Choose a song there or tap a song title in the composer. Every built-in score has a cover and a default vocal role. Open the microphone to audition another singer with the same message.
+[Discover](http://localhost:8080/#discover) has **75 playable arrangements from 64 scores**. Choose a song there or tap a song title in the composer. Every built-in score has a cover and a default vocal role. Open the microphone to audition another singer with the same message.
+
+## Try the original songs
+
+Choose **Originals** in the song picker. Try the default voice first, then keep the same text and switch singers to compare.
+
+| Song | Singer | Tempo | What to listen for |
+| --- | --- | ---: | --- |
+| Left on Read | Pop | 132 BPM | Two held words start the hook. Short syllables follow the bounce of the drums. |
+| Last Train Home | Tenor | 101 BPM | The guitar answers the lower voice. An echo follows the beat. |
+| Echo Room | Bright | 114 BPM | An unaccompanied alto sings into a long reverb. Try a full sentence. |
+| Curtain Call | Opera | 118 BPM | An orchestral backing and a wide, continuous vibrato. |
+| Curtain Call (Soprano) | Soprano | 108 BPM | A shorter take with a high lead and a quicker vibrato. |
+| Text Me Back | Pop | 128 BPM | A quick message can trigger the stepped Hard tune delivery. |
+| Late Night Glow | R&B | 120 BPM | Long slides and a delayed answer from the lead. |
 
 ## What's in the archive
 
@@ -14,7 +28,7 @@ The [catalog](song_catalog.csv) lists **271** entries from Ditty. It includes id
 
 The 62 include the original `beethoven5th_trigger` identifier, which opens Symphony No. 5. The 52 base tunes have ten additional versions. Amazing Grace and Symphony No. 5 have a cappella versions. Bingo, La Donna and Spring have short and micro cuts. La Cucaracha has Beat and Low Rider arrangements. Durations are estimates based on the clip format.
 
-Eight more tunes are independent of the archive. These are Happy Birthday, Row Row Row Your Boat, Old MacDonald, In the Hall of the Mountain King, Can-Can, Yankee Doodle and the project's two originals, Text Me Back and Late Night Glow.
+Thirteen arrangements sit outside the archive. Six are Happy Birthday, Row Row Row Your Boat, Old MacDonald, In the Hall of the Mountain King, Can-Can and Yankee Doodle. The seven originals above include both versions of Curtain Call.
 
 ## Add a song from this device
 
