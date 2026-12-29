@@ -1,11 +1,42 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { customWords, loadCmudict, spellingToPhonemes, splitSyllables, wordToPhonemes } from '../src/synth/g2p.js';
 import { analyzeLyrics } from '../src/lyrics.js';
 import { assignPhonemes } from '../src/synth/phonemes.js';
 import { resample } from '../src/synth/resample.js';
 
 const dict = loadCmudict(new URL('../assets/english/cmudict.dict', import.meta.url));
+
+test('the shared dictionary preserves boundaries, alternatives, accents and comments',()=>{
+  assert.equal(loadCmudict(),dict);
+  assert.deepEqual(dict.get("'bout"),['b','aw','t']);
+  assert.deepEqual(dict.stress.get('zywicki'),[0,1,0]);
+  assert.deepEqual(dict.stress.get('hm'),[]);
+  assert.deepEqual(dict.get('a'),['ah']);
+  assert.deepEqual(dict.get('a(2)'),['ey']);
+  assert.deepEqual(dict.get("a's"),['ey','z']);
+  assert.deepEqual(dict.stress.get('aalborg'),[1,0]);
+  assert.equal(dict.has('aalborg AO1'),false);
+  assert.equal(dict.get('zywick'),undefined);
+  assert.deepEqual(analyzeLyrics('Café crème').map(t=>t.stress),['01','1']);
+  assert.deepEqual(analyzeLyrics('Señor café','es').map(t=>t.stress),['01','01']);
+});
+
+test('dictionary files can have disjoint prefixes, tabs and no final newline',t=>{
+  const dir = mkdtempSync(join(tmpdir(),'ditty-dict-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const path = join(dir,'custom.dict');
+  writeFileSync(path,'café\tK AE0 F EY1 # note 2\r\nhey HH EY1\r\ncafé F UW1\r\ncat K AE1 T');
+  const extra = loadCmudict(path);
+  assert.deepEqual(extra.get('café'),['k','ae','f','ey']);
+  assert.deepEqual(extra.stress.get('café'),[0,1]);
+  assert.deepEqual(extra.get('cat'),['k','ae','t']);
+  assert.equal(extra.get('ca'),undefined);
+  assert.equal(extra.has('pizza'),false);
+});
 
 test('CMUdict lookup and syllable split', () => {
   assert.deepEqual(wordToPhonemes(dict, 'Pizza!'), ['p', 'iy', 't', 's', 'ah']);

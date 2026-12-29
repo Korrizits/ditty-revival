@@ -1,25 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { analyzeText } from './syllables.js';
 import { spanishWords } from './spanish.js';
-import { customWords, isVowel, spellingToPhonemes } from './synth/g2p.js';
-
-// The timing process only needs vowel stresses. Leave the full phoneme
-// dictionary in the audio worker.
-let stresses;
-function loadStresses() {
-  const raw = readFileSync(new URL('../assets/english/cmudict.dict', import.meta.url), 'utf8');
-  const entries = new Map();
-  for (const line of raw.split('\n')) {
-    const end = line.indexOf(' ');
-    if (end < 1) continue;
-    const word = line.slice(0,end);
-    if (entries.has(word)) continue;
-    const pattern = line.slice(end).split('#')[0].match(/[012]/g);
-    if (pattern) entries.set(word,pattern.join(''));
-  }
-  for (const [word,entry] of customWords) entries.set(word,entry.stress.join(''));
-  return entries;
-}
+import { loadCmudict, isVowel, spellingToPhonemes } from './synth/g2p.js';
 
 // Local context distinguishes common readings in short messages. Never
 // carry a clue such as "please" across a phrase break. The original word
@@ -61,11 +42,11 @@ function readingFor(token, i, words) {
 // Some text messages extend a vowel ("soooo"). Only collapse a run if the
 // result is a dictionary word. The timing text still shows the typed word.
 export function pronunciation(word) {
-  stresses ??= loadStresses();
+  const stresses = loadCmudict().stress;
   const key = word.toLowerCase();
   const choices = [key, key.replace(/'/g,''), key.replace(/([a-z])\1{2,}/g,'$1'), key.replace(/([a-z])\1{2,}/g,'$1$1')];
   for (const reading of choices) {
-    const pattern = stresses.get(reading);
+    const pattern = stresses.get(reading)?.join('');
     if (pattern) return { reading, pattern };
   }
   const count = spellingToPhonemes(choices[1]).filter(isVowel).length;

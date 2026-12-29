@@ -117,8 +117,12 @@ export function parseSoundfont(buf) {
     });
 
   const smpl = chunks.smpl;
-  // Copy the 16-bit sample data so the Int16Array is aligned.
-  const data = new Int16Array(buf.buffer.slice(buf.byteOffset + smpl.offset, buf.byteOffset + smpl.offset + smpl.size));
+  // Keep the original mapped instrument samples on iPhone. A buffer
+  // starting at an odd offset needs a copy to align its 16-bit samples.
+  if (!smpl || smpl.size%2 || smpl.offset+smpl.size>buf.length) throw Error('Invalid SoundFont samples');
+  const offset = buf.byteOffset + smpl.offset;
+  const data = offset%2 ? new Int16Array(buf.buffer.slice(offset,offset+smpl.size))
+    : new Int16Array(buf.buffer,offset,smpl.size/2);
   return {
     presets: zonesOf(phdr, records('pbag', 4, bag), records('pgen', 4, gen), records('pmod', 10, mod), G.instrument),
     instruments: zonesOf(inst, records('ibag', 4, bag), records('igen', 4, gen), records('imod', 10, mod), G.sampleId),

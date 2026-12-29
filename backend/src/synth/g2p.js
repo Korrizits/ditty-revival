@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 // English grapheme-to-phoneme via CMUdict (ARPAbet, stress digits dropped;
 // dict.stress keeps each word's vowel stresses), with a crude letter-based
@@ -10,22 +11,50 @@ export function isVowel(ph) {
   return VOWELS.has(ph);
 }
 
-export function loadCmudict(path) {
-  const dict = new Map();
-  dict.stress = new Map();
-  for (const line of readFileSync(path, 'utf8').split('\n')) {
-    // Preserve numbered alternatives such as live(2). The planner
-    // chooses the reading before arranging repetitions of a word.
-    const m = line.match(/^(\S+)\s+(.+?)(?:\s+#.*)?$/);
-    if (m && !dict.has(m[1])) {
-      dict.set(m[1], m[2].toLowerCase().replace(/\d/g, '').split(/\s+/));
-      dict.stress.set(m[1], [...m[2].matchAll(/\d/g)].map((d) => Number(d[0])));
-    }
+const bundled = fileURLToPath(new URL('../../assets/english/cmudict.dict',import.meta.url));
+let standard;
+
+// Share one small, read-only index between the lyric planner and singer.
+// A short message needs a few dozen of the 135,000 pronunciations. Keep
+// the original text in two-character ranges and unpack only those words.
+export function loadCmudict(path = bundled) {
+  if (path instanceof URL) path = fileURLToPath(path);
+  if (path===bundled && standard) return standard;
+  const source = '\n'+readFileSync(path,'utf8').replace(/\r\n?/g,'\n').replaceAll('\t',' ')+'\n';
+  const ranges = new Map();
+  for (let start=0; start<source.length-1;) {
+    const prefix = source.slice(start+1,start+3);
+    let end = start;
+    do { end = source.indexOf('\n',end+1); } while (source.startsWith(prefix,end+1));
+    // Alternative readings can separate adjacent groups in the file.
+    ranges.set(prefix,(ranges.get(prefix) ?? '') + source.slice(start,end));
+    start = end;
   }
-  for (const [word, entry] of customWords) {
-    dict.set(word,entry.phones);
-    dict.stress.set(word,entry.stress.map(Number));
+  function phones(word) {
+    if (!word || /\s/.test(word)) return;
+    const needle = '\n'+word+' ';
+    const block = ranges.get(needle.slice(1,3));
+    if (!block) return;
+    const from = block.indexOf(needle);
+    if (from<0) return;
+    const end = block.indexOf('\n',from+1);
+    return block.slice(from+needle.length,end<0 ? undefined : end).split('#')[0].trim();
   }
+  const has = word=>customWords.has(word) || phones(word)!==undefined;
+  const dict = {
+    has,
+    get:word=>customWords.get(word)?.phones ?? phones(word)?.toLowerCase().replace(/\d/g,'').split(/\s+/),
+    stress:{
+      has,
+      get(word) {
+        const custom = customWords.get(word);
+        if (custom) return custom.stress.map(Number);
+        const text = phones(word);
+        if (text!==undefined) return (text.match(/\d/g) ?? []).map(Number);
+      },
+    },
+  };
+  if (path===bundled) standard = dict;
   return dict;
 }
 

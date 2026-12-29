@@ -6,10 +6,29 @@ import { backingTrack, styleFor } from '../src/synth/backing.js';
 import { BAND_STYLES, bandTrack, instrumentalLine } from '../src/synth/band.js';
 import { chordVoicing, guitarVoicing } from '../src/synth/voicings.js';
 import { biquad, rms } from '../src/synth/dsp.js';
-import { findPreset, loadSoundfont, renderEvents, soundfontAvailable } from '../src/synth/soundfont.js';
+import { findPreset, loadSoundfont, parseSoundfont, renderEvents, soundfontAvailable } from '../src/synth/soundfont.js';
 
 const SR = 44100;
 const skip = !soundfontAvailable() && 'GeneralUser GS sample bank not installed';
+
+test('mapped SoundFont samples share the aligned source and handle odd offsets',()=>{
+  const chunks = ['phdr','pbag','pmod','pgen','inst','ibag','imod','igen','shdr','smpl'];
+  const bytes = Buffer.alloc(24+8*chunks.length+6);
+  bytes.write('RIFF    sfbkLIST    sdta');
+  bytes.writeUInt32LE(bytes.length-8,4);
+  bytes.writeUInt32LE(bytes.length-20,16);
+  chunks.forEach((name,i)=>bytes.write(name,24+8*i));
+  bytes.writeUInt32LE(6,bytes.length-10);
+  bytes.writeInt16LE(-32000,bytes.length-6);
+  bytes.writeInt16LE(1200,bytes.length-4);
+  const {data} = parseSoundfont(bytes);
+  assert.equal(data.buffer,bytes.buffer);
+  assert.deepEqual([...data],[-32000,1200,0]);
+  const shifted = Buffer.alloc(bytes.length+1);
+  bytes.copy(shifted,1);
+  assert.deepEqual(parseSoundfont(shifted.subarray(1)).data,data);
+  assert.throws(()=>parseSoundfont(bytes.subarray(0,-2)),/Invalid SoundFont samples/);
+});
 
 test('compact chord voicings retain the seventh', () => {
   assert.deepEqual(chordVoicing('C7',60,3),[60,64,70]);
