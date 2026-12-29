@@ -341,6 +341,13 @@ export async function share(blob, title) {
   await navigator.share({ title, files });
 }
 
+// Firefox can clear recorder.mimeType before the stop event. The data
+// chunks still identify the format actually produced by the encoder.
+function recordingBlob(chunks, recorder, fallback = '') {
+  const type = chunks.find(chunk => chunk.type)?.type || recorder.mimeType || fallback;
+  return new Blob(chunks,{type});
+}
+
 // Camera clips are silent. Melody capture is a separate, explicit action.
 export async function camera(video, signal, deviceId) {
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw Error('Camera unavailable. Try HTTPS or upload a video.');
@@ -363,8 +370,8 @@ export async function camera(video, signal, deviceId) {
     const chunks = [];
     recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
     const result = new Promise((resolve, reject) => {
-      recorder.onstop = () => resolve(new Blob(chunks, {type:recorder.mimeType}));
-      recorder.onerror = e => reject(e.error);
+      recorder.onstop = () => resolve(recordingBlob(chunks,recorder));
+      recorder.onerror = e => reject(e.error || Error('Unable to record. Try choosing a video.'));
     });
     signal.addEventListener('abort',()=>{
       if (recorder.state !== 'inactive') recorder.stop();
@@ -398,7 +405,7 @@ export async function recordTune(signal, onStart) {
     const data = await new Promise((resolve,reject)=>{
       recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
       recorder.onerror = () => reject(Error('Unable to record. Try choosing a file.'));
-      recorder.onstop = () => resolve(new Blob(chunks,{type:recorder.mimeType}));
+      recorder.onstop = () => resolve(recordingBlob(chunks,recorder,humType));
       const cancel = () => {
         stop();
         reject(new DOMException('Capture ended','AbortError'));

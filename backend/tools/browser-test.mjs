@@ -728,8 +728,44 @@ test('a local GIF trims, pauses with the song and loops in the exported video', 
   assert(await page.locator('#player').evaluate(v=>v.duration > 14));
 });
 
-test('camera with simulated video, pause, resume, recording and MP4', {skip: engine !== 'chromium'}, async t => {
+test('camera with simulated video, pause, resume, recording and MP4', async t => {
   const {page, click} = await open(t);
+  if (engine !== 'chromium') {
+    // Chromium supplies two virtual cameras at launch. On the other
+    // engines, feed moving canvas frames to the browser's own recorder.
+    const supported = await page.evaluate(()=>{
+      if (!HTMLCanvasElement.prototype.captureStream || !window.MediaRecorder) return false;
+      const devices = ['front','back'].map(deviceId=>({kind:'videoinput',deviceId}));
+      Object.defineProperty(navigator,'mediaDevices',{value:{
+        enumerateDevices:async()=>devices,
+        async getUserMedia({video,audio}) {
+          if (audio!==false || !video) throw Error('Expected silent video');
+          const deviceId = video.deviceId?.exact ?? 'front';
+          if (!devices.some(device=>device.deviceId===deviceId)) throw Error('Unknown camera');
+          const canvas = document.createElement('canvas');
+          canvas.width=320;
+          canvas.height=240;
+          const ctx = canvas.getContext('2d');
+          const stream = canvas.captureStream(20);
+          const track = stream.getVideoTracks()[0];
+          const settings = track.getSettings.bind(track);
+          track.getSettings = ()=>({...settings(),deviceId});
+          function frame(t) {
+            if (track.readyState==='ended') return;
+            ctx.fillStyle = deviceId==='front' ? '#ff4664' : '#0345ad';
+            ctx.fillRect(0,0,320,240);
+            ctx.fillStyle = '#fff';
+            ctx.fillRect((t/4)%300,100,20,40);
+            requestAnimationFrame(frame);
+          }
+          frame(0);
+          return stream;
+        },
+      }});
+      return true;
+    });
+    if (!supported) return t.skip('No canvas video capture or MediaRecorder');
+  }
   // Even a cold singer cannot block lens selection. Hold every WAV request
   // until the test has switched cameras while the shutter is still locked.
   let release;
@@ -754,24 +790,27 @@ test('camera with simulated video, pause, resume, recording and MP4', {skip: eng
     window.firstTrack=stream.getVideoTracks()[0];
     return window.firstTrack.getSettings().deviceId;
   });
-  await page.click('.switchCamera');
+  await activate(page.locator('.switchCamera'));
   await page.waitForFunction(id=>{
     const v=document.querySelector('.camera video');
     return v?.srcObject && v.srcObject.getVideoTracks()[0]?.getSettings().deviceId!==id &&
       window.firstTrack.readyState==='ended';
   },device);
+  await page.locator('.camera video').evaluate(v=>{window.lastTrack=v.srcObject.getVideoTracks()[0];});
   release();
   await page.waitForSelector('.shutter:enabled',renderWait);
-  await page.click('.shutter');
+  const shutter = page.locator('.shutter');
+  await activate(shutter);
   await page.waitForSelector('.shutter.recording');
   assert.equal(await page.locator('.switchCamera').isVisible(),false);
   await page.waitForFunction(() => document.querySelector('.camera audio').currentTime >= .6);
-  await page.click('.shutter');
+  await activate(shutter);
   assert(await page.locator('.camera audio').evaluate(a => a.paused));
-  await page.click('.shutter');
+  await activate(shutter);
   await page.waitForFunction(() => document.querySelector('.camera audio').currentTime >= 1);
-  await page.click('.camera .done');
+  await activate(page.locator('.camera .done'));
   await page.waitForSelector('.stage video');
+  assert.equal(await page.evaluate(()=>window.lastTrack.readyState),'ended');
   await click('make');
   await waitVideo(page);
 });
