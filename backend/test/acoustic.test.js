@@ -68,10 +68,37 @@ test('book keeps its rounded vowel and boy moves from an open to a close vowel',
   }
 });
 
+test('a held vowel in “my” turns towards the second sound later than a short one',()=>{
+  const trajectory = (voice, length, phone) => {
+    const frames = [];
+    const pitch = new Float32Array(length).fill(voice.reference);
+    predictFrames(voice,pitch,[{phone,start:0,stop:length}],(i,y)=>frames.push(y.slice(2,14)));
+    return frames;
+  };
+  const distance = (x,y)=>Math.sqrt(x.reduce((acc,v,i)=>acc+(v-y[i])**2,0));
+  const openness = (voice,length) => {
+    const [glide,open,close] = ['ay','aa','ih'].map(p=>trajectory(voice,length,p));
+    return position=>{
+      const i = Math.floor(position*length);
+      return distance(glide[i],close[i])-distance(glide[i],open[i]);
+    };
+  };
+  for (const voice of [singers.pop,singers.tenor,singers.opera,singers.light]) {
+    const short = openness(voice,28), held = openness(voice,132);
+    for (const line of [short,held]) {
+      assert.ok(line(.11)>0,voice.id);
+      assert.ok(line(.93)<0,voice.id);
+    }
+    assert.ok(held(.7)>short(.7),voice.id);
+  }
+});
+
 test('the decoder rejects mismatched dimensions and overlapping phonemes',()=>{
   const first=ensemble.layers[0];
   const profile=ensemble.profiles[0];
   const invalid=patch=>()=>compileSingers({...ensemble,...patch});
+  assert.throws(invalid({version:2}),/format/);
+  assert.throws(invalid({phones:[...ensemble.phones].reverse()}),/format/);
   assert.throws(invalid({layers:[{...first,weights:'AA=='}]}),/layer/);
   assert.throws(invalid({knots:ensemble.knots.slice(1)}),/spectrum/);
   assert.throws(invalid({knots:[100,100]}),/format/);

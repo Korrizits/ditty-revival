@@ -1,6 +1,7 @@
 import { isVowel } from './g2p.js';
 
 const CONTROLS = 26;
+const MAX_DURATION = 25*Math.exp(1.65/.64);
 const clamp = (x,lo,hi)=>Math.min(hi,Math.max(lo,x));
 
 // Decode each layer once per worker. Columns have independent scales,
@@ -30,14 +31,17 @@ function ascending(frequencies) {
 // for each timbre lets infrequent consonants benefit from the whole cast.
 export function compileSingers(model) {
   const {phones,bands,knots,profiles,layers,condition} = model;
-  if (model.version!==2 || !phones.includes('sp') || !phones.includes('gs') ||
+  const vowels = phones.filter(isVowel);
+  if (model.version!==3 || vowels.length!==16 ||
+      vowels.some((p,i)=>p!==phones[i]) || !phones.includes('sp') || !phones.includes('gs') ||
       new Set(phones).size!==phones.length || !layers.length ||
       !profiles.length || !Number.isFinite(condition) || condition<=0 ||
       !ascending(bands) || !ascending(knots)) {
     throw Error('Unknown singer format');
   }
   const index = new Map(phones.map((p,i)=>[p,i]));
-  const inputs = 3*phones.length+CONTROLS+profiles.length;
+  const axis = 3*phones.length+CONTROLS+profiles.length;
+  const inputs = axis+2*phones.length+vowels.length;
   let width = inputs;
   const network = layers.map(raw=>{
     const value = layer(raw,width);
@@ -54,7 +58,7 @@ export function compileSingers(model) {
     }
     // Lower voices use a longer harmonic series to reach the same bandwidth.
     singers[id] = {id,phones,bands,knots,order,reference,network,index,inputs,condition,lower:order===46,
-      column:inputs-profiles.length+i};
+      axis,column:axis-profiles.length+i};
   }
   return singers;
 }
@@ -125,23 +129,47 @@ function forward(input,network,buffers) {
   return input;
 }
 
-// A few voices have almost no examples of the vowels in "book" and "boy".
-// Interpolate the learned inputs before the first nonlinear layer. This
-// keeps the same pitch, neighbours and note length all the way through.
-function nucleus(x,index,phone,u) {
+const diphthongs = {
+  ow:['ao','uw'], aw:['aa','uw'], oy:['ao','iy'], ey:['eh','iy'], ay:['aa','ih'],
+};
+
+// Two time curves for each sound let a nasal closure follow a different
+// envelope from a released vowel. A long diphthong also holds its first
+// vowel longer. The last columns describe the slide between vowels.
+function articulation(x,singer,phone,u,centre) {
+  const {index,axis,phones} = singer;
+  const phase = 2*u-1;
+  function sound(name,weight) {
+    const i = index.get(name);
+    const amount = 4*weight;
+    x[i] = amount;
+    const level = amount*(isVowel(name) ? 1.28 : .73);
+    x[axis+i] = phase*level*.487;
+    x[axis+phones.length+i] = (2*phase*phase-.63)*level*.371;
+    const pair = diphthongs[name];
+    if (pair) {
+      const offset = axis+2*phones.length;
+      const slide = amount*.59*.77*Math.tanh((u-centre)*6);
+      x[offset+index.get(pair[0])] = -slide;
+      x[offset+index.get(pair[1])] = slide;
+    }
+  }
+
+  // Blend neighbours for the sparsely observed vowels in “book” and
+  // “boy”. The blend changes without restarting the acoustic clock.
   if (phone==='uh') {
-    x[index.get('uh')] = 4*.12;
-    x[index.get('uw')] = 4*.36;
-    x[index.get('ah')] = 4*.28;
-    x[index.get('ow')] = 4*.24;
+    sound('uh',.12);
+    sound('uw',.36);
+    sound('ah',.28);
+    sound('ow',.24);
   } else if (phone==='oy') {
     const t = clamp((u-.37)*2.32,0,1);
     const slide = t*t*(3-2*t);
-    x[index.get('ao')] = 4*.53*(1-slide);
-    x[index.get('ow')] = 4*.47*(1-slide);
-    x[index.get('iy')] = 4*.85*slide;
-    x[index.get('ih')] = 4*.15*slide;
-  } else x[index.get(phone)] = 4;
+    sound('ao',.53*(1-slide));
+    sound('ow',.47*(1-slide));
+    sound('iy',.85*slide);
+    sound('ih',.15*slide);
+  } else sound(phone,1);
 }
 
 // Visit only active frames. The prediction buffer is reused after each call.
@@ -169,9 +197,11 @@ export function predictFrames(singer,frequency,segments,visit) {
     const next = segments[i+1]?.start===stop ? segments[i+1].phone : 'sp';
     x.fill(0);
     x[singer.column] = singer.condition;
+    const length = stop-start;
+    const centre = .58+.32*Math.max(0,1-52/Math.min(length,MAX_DURATION));
     for (let frame=start; frame<stop; frame++) {
-      const j = frame-start, length = stop-start;
-      if (j===0 || phone==='oy') nucleus(x,index,phone,(j+.5)/length);
+      const j = frame-start;
+      articulation(x,singer,phone,(j+.5)/length,centre);
       x[n+index.get(prev)] = 1.75*Math.exp(-(j+.5)/10)+.10;
       x[2*n+index.get(next)] = 1.75*Math.exp(-(length-j-.5)/10)+.10;
       controls(x,3*n,frequency[frame],reference,j,length,phone,prev,next);
