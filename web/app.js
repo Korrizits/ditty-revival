@@ -129,16 +129,26 @@ function openLink() {
   const name = location.hash.slice(1);
   const sample = /^example\/(\d+)$/.exec(name);
   const take = sample && localExample(Number(sample[1]),songs,studio.voices);
+  const preset = /^singer\/([a-z0-9]+)\/(natural|hardtune|rap)$/.exec(name);
+  const available = preset && studio.voices?.some(v=>v.id===preset[1]);
   if (!draft.id || take) {
     draft = {id:crypto.randomUUID(),song:draft.song,text:'',voice:'auto',style:'auto',caption:'',...take};
     tool = classic || draft.loop ? 'GIFS' : 'LIBRARY';
+  }
+  // Only the preset travels in a listening link. Pasting one into an
+  // open editor keeps the user's words, song and media on this device.
+  if (available) {
+    draft.voice = preset[1];
+    draft.style = preset[2];
+    draft.movie = draft.filtered = null;
   }
   if (name==='discover') {
     search = category = '';
     playable = false;
   }
-  const compose = (name==='compose' || take) && draft.song;
+  const compose = (name==='compose' || take || preset) && draft.song;
   navigate(sections.includes(name) ? name : compose ? 'compose' : 'home',true);
+  if (preset && !available) notify('This singer is unavailable here. Choose an installed voice.');
 }
 window.addEventListener('popstate', event => event.state?.name ? render(event.state) : openLink());
 window.addEventListener('keydown', e => {

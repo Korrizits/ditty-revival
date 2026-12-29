@@ -145,6 +145,28 @@ test('direct Discover and remix links also work inside an open editor tab', asyn
   await page.waitForSelector('.bio');
 });
 
+test('a listening link sets the singer and delivery without exposing or clearing the message', async t => {
+  const {page} = await open(t);
+  const voice = () => page.locator('[data-do="singers"]').innerText();
+  await page.goto(url+'/#singer/tenor/hardtune');
+  await page.waitForSelector('#message');
+  assert.equal((await voice()).trim(),'Tenor');
+  assert.equal((await page.locator('[data-do="voice"]').innerText()).trim(),'Hard tune');
+  assert.equal(await page.inputValue('#message'),'');
+  await page.fill('#message','Mi canción');
+  await page.goto(url+'/#singer/spanish/natural');
+  await page.waitForSelector('#message[lang="es"]');
+  assert.equal((await voice()).trim(),'Español');
+  assert.equal((await page.locator('[data-do="voice"]').innerText()).trim(),'Natural');
+  assert.equal(await page.inputValue('#message'),'Mi canción');
+  assert.equal(page.url(),url+'/#compose');
+  await page.goto(url+'/#singer/missing/rap');
+  await page.waitForSelector('#notice.visible');
+  assert.match(await page.textContent('#notice'), /unavailable/);
+  assert.equal((await voice()).trim(),'Español');
+  assert.equal(await page.inputValue('#message'),'Mi canción');
+});
+
 test('a profile photo can be cropped, saved, restored, cancelled and removed', async t => {
   const {page,click}=await open(t,url,340,640);
   await click('profile');
