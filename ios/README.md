@@ -71,6 +71,8 @@ The shared Xcode scheme runs the Release configuration so rendering on a phone u
 
 Read **Documents/PhoneCheck.txt** in the simulator app container. The singer test also writes its WAVs and MP4 there.
 
+For the 0.4.0 check, I ran all four flags together on an iPhone 17 Pro simulator with iOS 26. I sent the same [messages and song choices](App/SmokeTests.swift) to the web server’s `/song/play.wav` endpoint, using Auto delivery. All 19 WAVs matched byte for byte, including the two Spanish takes. The exported *Left on Read* video was 480 × 480 at 30 fps. The H.264 and AAC streams ended within one millisecond of each other.
+
 Physical camera and microphone capture still need device testing.
 
 **Video compatibility.** GIF, H.264 MP4, MOV and VP8 WebM samples passed the trim, loop and export checks. This simulator could read VP9 WebM metadata but could not decode a frame. WebM support depends on the device’s WebKit decoder. If a clip will not open, use H.264 MP4 or MOV.

@@ -98,7 +98,7 @@ The [mastering stage](backend/src/master.js) aims for −14.25 LUFS. It measures
 
 I measured 23 full mixes with FFmpeg’s `ebur128=peak=true` filter. This covered all 19 Classic presets on *Left on Read* and the featured singers on *Last Train Home*, *Echo Room* and both versions of *Curtain Call*. Integrated loudness averaged −14.3 LUFS and ranged from −15.6 to −14.1 LUFS. The highest true peak was −1.9 dBTP. The quieter Low Rap take reached −15.6 LUFS.
 
-On an Apple silicon Mac, all 23 WAVs from the optimized iPhone renderer matched the portable engine sample for sample. A fresh render took 1.13 to 2.03 seconds on this host. The check compares the two implementations of the revival. It does not measure similarity to the original Ditty singers.
+On an Apple silicon Mac, all 23 WAVs from the optimized iPhone renderer matched the portable engine sample for sample. A fresh render took 1.13 to 2.03 seconds on this host. A second check used the [iPhone simulator](ios/README.md#testing) to sing two different messages across five songs. All 19 resulting files matched the WAVs downloaded from the web app byte for byte. Both checks measure agreement between the revival’s implementations. They do not measure similarity to the original Ditty singers.
 
 ## 9. Performance checks
 
