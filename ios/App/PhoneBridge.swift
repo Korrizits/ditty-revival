@@ -1,7 +1,6 @@
 import WebKit
 
 @MainActor protocol StudioActions: AnyObject {
-    func singers() async throws -> Bool
     func export(_ file: URL, share: Bool) async throws
 }
 
@@ -30,13 +29,6 @@ import WebKit
         guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.scheme == "ditty",
               message.frameInfo.request.url?.host == "app", let values = message.body as? [String: Any],
               let action = values["action"] as? String else { return replyHandler(nil, invalid.localizedDescription) }
-        if action == "singers", let host {
-            Task {
-                do { replyHandler(try await host.singers(), nil) }
-                catch { replyHandler(nil, error.localizedDescription) }
-            }
-            return
-        }
         guard let key = values["id"] as? String, let id = UUID(uuidString: key) else {
             return replyHandler(nil, invalid.localizedDescription)
         }

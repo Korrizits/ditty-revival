@@ -70,7 +70,6 @@
   }
   window.dittyPhone = Object.freeze({
     fetch:localFetch,
-    manageSingers:() => send({action:'singers'}),
     download:(file,name) => exportFile(file,name,'download'),
     share:file => exportFile(file,'ditty.mp4','share'),
   });

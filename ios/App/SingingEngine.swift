@@ -2,8 +2,13 @@ import Foundation
 import JavaScriptCore
 import AVFoundation
 
+struct PhoneError: LocalizedError {
+    let errorDescription: String?
+    init(_ message: String) { errorDescription = message }
+}
+
 // WebKit owns the editor. A separate JavaScriptCore context on a serial
-// queue owns the score compiler, voice sessions, recording cache and mixer.
+// queue owns the score compiler, singers, recording cache and mixer.
 // All exchange with the editor is typed data, never executable source.
 final class SingingEngine: @unchecked Sendable {
     struct Reply: Decodable {
@@ -21,44 +26,30 @@ final class SingingEngine: @unchecked Sendable {
     }
 
     private let queue = DispatchQueue(label: "it.ditty.render", qos: .userInitiated)
-    private let voices: URL
     private let resources: URL
     private var context: JSContext?
-    private var inference: DittyInference?
     private var ticket: Cancellation?
     private var recordings: [String: Recording] = [:]
-    private var release: DispatchWorkItem?
     private let lock = NSLock()
     private var current = "queued"
     var phase: String { lock.withLock { current } }
 
-    init(voices: URL, resources: URL = Bundle.main.resourceURL!) {
-        self.voices = voices
+    init(resources: URL = Bundle.main.resourceURL!) {
         self.resources = resources
     }
 
     func reset() {
-        queue.async {
-            self.release?.cancel()
-            self.inference?.reset()
-            self.inference = nil
-            self.context = nil
-        }
+        queue.async { self.context = nil }
     }
 
-    // Drop weight tensors between sessions, while retaining the exact
-    // preview audio selected by the user for their upcoming video export.
-    func unloadModels() {
+    // Keep the user's current take and locally imported songs available.
+    // Run everything, including GC, on the same queue as synthesis.
+    func trimMemory() {
         queue.async {
-            self.release?.cancel()
-            self.inference?.reset()
+            guard let js = self.context else { return }
+            js.evaluateScript("DittyEngine.trimMemory()")
+            JSGarbageCollect(js.jsGlobalContextRef)
         }
-    }
-
-    private func onIdle() {
-        let cleanup = DispatchWorkItem { [weak self] in self?.inference?.reset() }
-        release = cleanup
-        queue.asyncAfter(deadline: .now() + 75, execute: cleanup)
     }
 
     func request(_ path: String, method: String = "GET", body: [String: Any]? = nil,
@@ -73,13 +64,11 @@ final class SingingEngine: @unchecked Sendable {
                     autoreleasepool {
                         do {
                             if ticket.cancelled { throw CancellationError() }
-                            self.release?.cancel()
                             self.ticket = ticket
                             self.recordings = audio
                             defer {
                                 self.ticket = nil
                                 self.recordings.removeAll()
-                                self.onIdle()
                             }
                             let reply = try self.run(String(decoding: data, as: UTF8.self))
                             if ticket.cancelled { throw CancellationError() }
@@ -123,15 +112,11 @@ final class SingingEngine: @unchecked Sendable {
         js.setObject(log, forKeyedSubscript: "__dittyLog" as NSString)
         #endif
 
-        let voices = self.voices, root = self.resources
+        let root = self.resources
+        let soundFont = "backend/instruments/generaluser-gs/GeneralUser-GS.sf2"
         func locate(_ path: String) -> URL? {
-            guard path.utf8.count < 512, !path.contains(".."), !path.contains("\0") else { return nil }
-            let prefix = "backend/singers/diffsinger/voices/"
-            if path.hasPrefix(prefix) {
-                return voices.appendingPathComponent(String(path.dropFirst(prefix.count)))
-            }
-            guard path == "song_catalog.csv" || path.hasPrefix("backend/assets/") ||
-                    path.hasPrefix("backend/instruments/") else { return nil }
+            guard path == "song_catalog.csv" || path == "backend/assets/english/cmudict.dict" ||
+                    path == soundFont else { return nil }
             return root.appendingPathComponent(path)
         }
 
@@ -139,9 +124,16 @@ final class SingingEngine: @unchecked Sendable {
             guard let url = locate(path) else { return nil }
             return try? String(contentsOf: url, encoding: .utf8)
         }
-        let readData: @convention(block) (String) -> String? = { path in
-            guard let url = locate(path) else { return nil }
-            return try? Data(contentsOf: url, options: .mappedIfSafe).base64EncodedString()
+        // Access the bundled SoundFont once as bytes. A base64 round trip
+        // would allocate multiple copies of the largest file in the app.
+        let instrument: @convention(block) (String) -> JSValue? = { path in
+            guard path == soundFont, let url = locate(path), let vm = JSContext.current(),
+                  let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+                  let array = JSObjectMakeTypedArray(vm.jsGlobalContextRef, kJSTypedArrayTypeUint8Array,
+                                                     data.count, nil),
+                  let bytes = JSObjectGetTypedArrayBytesPtr(vm.jsGlobalContextRef, array, nil) else { return nil }
+            data.copyBytes(to: bytes.assumingMemoryBound(to: UInt8.self), count: data.count)
+            return JSValue(jsValueRef: array, in: vm)
         }
         let fileSize: @convention(block) (String) -> NSNumber? = { path in
             guard let url = locate(path),
@@ -157,13 +149,11 @@ final class SingingEngine: @unchecked Sendable {
         }
         let cancelled: @convention(block) () -> Bool = { [weak self] in self?.ticket?.cancelled ?? false }
         js.setObject(readText, forKeyedSubscript: "__dittyReadText" as NSString)
-        js.setObject(readData, forKeyedSubscript: "__dittyReadBase64" as NSString)
+        js.setObject(instrument, forKeyedSubscript: "__dittyReadBytes" as NSString)
         js.setObject(fileSize, forKeyedSubscript: "__dittyFileSize" as NSString)
         js.setObject(progress, forKeyedSubscript: "__dittyProgress" as NSString)
         js.setObject(cancelled, forKeyedSubscript: "__dittyCancelled" as NSString)
         js.setObject(decode, forKeyedSubscript: "__dittyDecodeRecording" as NSString)
-        let runtime = DittyInference(voicesRoot: voices)
-        runtime.install(in: js)
         let file = root.appendingPathComponent("engine.js")
         js.evaluateScript(try String(contentsOf: file, encoding: .utf8), withSourceURL: file)
         guard js.exception == nil else { throw failure }
@@ -174,7 +164,6 @@ final class SingingEngine: @unchecked Sendable {
             }
             """)
         guard js.exception == nil else { throw failure }
-        inference = runtime
         return js
     }
 }

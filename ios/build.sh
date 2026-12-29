@@ -6,7 +6,6 @@ cd "$(dirname "$0")"
 mode="${1:-ipa}"
 case "$mode" in ipa|simulator|prepare|test) ;; *) echo "Usage: $0 [ipa|simulator|prepare|test]" >&2; exit 2 ;; esac
 mkdir -p .build
-bash Inference/fetch-ort.sh
 if ! test -x engine/node_modules/.bin/esbuild || ! cmp -s engine/package-lock.json .build/engine-lock.json; then
     npm ci --prefix engine --ignore-scripts --no-fund --no-audit
     cp engine/package-lock.json .build/engine-lock.json
@@ -15,8 +14,8 @@ node stage.mjs
 if [[ $mode == prepare ]]; then exit 0; fi
 if [[ $mode == test ]]; then
     npm test --prefix engine
-    xcrun swiftc -swift-version 5 -O App/VoiceArchive.swift App/VoiceStore.swift Tests/VoiceTests.swift -o .build/VoiceTests
-    .build/VoiceTests .build/resources/singers.json
+    xcrun swiftc -swift-version 5 -O App/SingingEngine.swift Tests/SingingEngineTests.swift -o .build/SingingEngineTests
+    .build/SingingEngineTests .build/resources
     exit 0
 fi
 build=(xcodebuild -project Ditty.xcodeproj -scheme Ditty -derivedDataPath .build/DerivedData -jobs 1)
@@ -39,5 +38,7 @@ ditto --norsrc --noextattr --noqtn "$app" "$temp/Payload/Ditty.app"
 xcrun strip -S -x "$temp/Payload/Ditty.app/Ditty"
 (cd "$temp"; /usr/bin/zip -Xqr package.ipa Payload)
 node verify.mjs "$temp/package.ipa"
-mv "$temp/package.ipa" ../dist/Ditty-iOS-unsigned.ipa
-echo "$PWD/../dist/Ditty-iOS-unsigned.ipa"
+version=$(node -p "require('../package.json').version")
+dest="../dist/Ditty-Revival-$version-iPhone-unsigned.ipa"
+mv "$temp/package.ipa" "$dest"
+echo "$PWD/$dest"

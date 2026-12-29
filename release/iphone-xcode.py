@@ -1,7 +1,6 @@
 """Package a ready-to-sign iPhone project that builds without npm or a network."""
 
 import json
-import plistlib
 from pathlib import Path
 import subprocess
 import tempfile
@@ -11,7 +10,6 @@ ROOT = Path(__file__).resolve().parent.parent
 IOS = ROOT / "ios"
 NAME = "Ditty for iPhone"
 VERSION = json.loads((ROOT / "package.json").read_text())["version"]
-FRAMEWORK = Path("Inference/vendor/onnxruntime.xcframework")
 
 
 def files():
@@ -19,8 +17,6 @@ def files():
         "Ditty.xcconfig", "PrivacyInfo.xcprivacy", "Ditty.xcodeproj/project.pbxproj",
         "Ditty.xcodeproj/xcshareddata/xcschemes/Ditty.xcscheme",
         "App/*.swift", "Video/*.swift", "Video/Tests/*.swift",
-        "Inference/DittyInference.h", "Inference/DittyInference.mm",
-        "Inference/vendor/Notices/*.txt", "Inference/vendor/Headers/*.h",
         ".build/resources/**/*", ".build/Assets.xcassets/**/*",
     ]:
         matches = sorted(p for p in IOS.glob(pattern) if p.is_file())
@@ -43,31 +39,13 @@ def archive(target):
 
         for path in files():
             add(path)
-        # Keep the unmodified device and simulator libraries. This project
-        # has no Mac Catalyst target, so omit its framework and index entry.
-        spec = plistlib.loads((IOS / FRAMEWORK / "Info.plist").read_bytes())
-        spec["AvailableLibraries"] = [
-            lib for lib in spec["AvailableLibraries"]
-            if lib["SupportedPlatform"] == "ios"
-            and lib.get("SupportedPlatformVariant") in (None, "simulator")
-        ]
-        if {lib.get("SupportedPlatformVariant") for lib in spec["AvailableLibraries"]} != {None, "simulator"}:
-            raise ValueError("Missing device or simulator runtime")
-        for lib in spec["AvailableLibraries"]:
-            directory = IOS / FRAMEWORK / lib["LibraryIdentifier"]
-            if not (directory / lib["BinaryPath"]).is_file():
-                raise FileNotFoundError(lib["BinaryPath"])
-            for path in sorted(directory.rglob("*")):
-                if path.is_file():
-                    add(path)
-        out.writestr(f"{NAME}/{FRAMEWORK}/Info.plist", plistlib.dumps(spec))
         out.write(ROOT / "LICENSE", f"{NAME}/LICENSE")
         out.write(ROOT / "release/Install on iPhone.txt", f"{NAME}/Start Here.txt")
 
     with zipfile.ZipFile(target) as result:
         names = set(result.namelist())
-        for item in ["engine.js", "singers.json", "web/index.html", "web/export-canvas.js",
-                     "backend/assets/english/cmudict.dict", "Notices/ONNXRuntime-LICENSE.txt"]:
+        for item in ["engine.js", "web/index.html", "web/export-canvas.js",
+                     "backend/assets/english/cmudict.dict", "Notices/Classic.txt"]:
             if f"{NAME}/.build/resources/{item}" not in names:
                 raise FileNotFoundError(item)
         failed = result.testzip()

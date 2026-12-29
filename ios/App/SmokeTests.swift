@@ -39,13 +39,6 @@ import WebKit
                     results.append(try await javascript(web, importCheck))
                     write("RUNNING\n" + results.joined(separator: "\n"))
                 }
-                if CommandLine.arguments.contains("-showSetup") {
-                    _ = try await web.evaluateJavaScript("""
-                        document.querySelector('[data-do=profile]').click();
-                        document.querySelector('[data-do=settings]').click();
-                        document.querySelector('[data-do=manageSingers]').click();
-                        """)
-                }
                 if CommandLine.arguments.contains("-showComposer") {
                     _ = try await web.evaluateJavaScript("document.querySelector('[data-do=new]').click()")
                 }
@@ -125,7 +118,8 @@ import WebKit
         check(profile,'Missing profile');
         profile.click();
         document.querySelector('[data-do="settings"]').click();
-        check(!document.querySelector('#key') && document.querySelector('[data-do="manageSingers"]'),'Native settings');
+        check(!document.querySelector('#key') && document.body.textContent.includes('Ditty Revival Classic'),'Native settings');
+        check(studio.voices.length===19 && studio.voices.every(v=>v.bank==='classic'),'Built-in singers');
         document.querySelector('[data-do="back"]').click();
         await wait(200);
         document.querySelector('[data-do="home"]')?.click();

@@ -19,7 +19,6 @@ private struct Studio: UIViewControllerRepresentable {
 @MainActor final class StudioController: UIViewController, WKNavigationDelegate, WKUIDelegate,
                                          UIDocumentPickerDelegate, StudioActions {
     private var web: WKWebView!
-    private var store: VoiceStore!
     private var engine: SingingEngine!
     private var bridge: PhoneBridge!
     private var pickerReply: CheckedContinuation<Void, Error>?
@@ -28,8 +27,7 @@ private struct Studio: UIViewControllerRepresentable {
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 0.99, green: 0.27, blue: 0.39, alpha: 1)
         do {
-            store = try VoiceStore.open()
-            engine = SingingEngine(voices: store.root)
+            engine = SingingEngine()
             bridge = PhoneBridge(engine: engine)
             bridge.host = self
             let config = WKWebViewConfiguration()
@@ -69,7 +67,7 @@ private struct Studio: UIViewControllerRepresentable {
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
-        engine?.unloadModels()
+        engine?.trimMemory()
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
@@ -107,19 +105,6 @@ private struct Studio: UIViewControllerRepresentable {
         SmokeTests.run(web: webView, engine: engine)
     }
     #endif
-
-    func singers() async throws -> Bool {
-        guard presentedViewController == nil else { throw PhoneError("Close the open sheet first.") }
-        return await withCheckedContinuation { continuation in
-            let sheet = UIHostingController(rootView: SingersView(store: store) { [weak self] changed in
-                guard let self else { return continuation.resume(returning: false) }
-                if changed { self.engine.reset() }
-                self.dismiss(animated: true) { continuation.resume(returning: changed) }
-            })
-            sheet.isModalInPresentation = true
-            present(sheet, animated: true)
-        }
-    }
 
     func export(_ file: URL, share: Bool) async throws {
         guard presentedViewController == nil else { throw PhoneError("Close the open sheet first.") }

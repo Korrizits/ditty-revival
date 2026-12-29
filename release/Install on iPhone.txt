@@ -19,15 +19,12 @@ Install from a Mac
 
 Your first song
 
-Open Manage Singers and review the voice terms. Install Nishiren DS v2.1 for
-higher parts, Aceloid 01 for lower parts, or both for all 19 presets. You can
-also select the original singer archives from Files. After setup you can make
-songs with the phone offline. There is no server to start. Keep the app open
-during renders.
+Tap the plus button, enter a few words, and choose a song. All 19 voice
+presets are ready on the first launch. You can make a song and export a
+video with Airplane Mode on. Keep the app open during the export.
 
-The revival is independent of Zya. The original commercial recordings and
-voice models are not included. Keep the credited voices and use restrictions
-in mind when you share your work.
+Ditty Revival is independent of Zya. The singers are new acoustic models.
+The app does not include the original commercial recordings or voice files.
 
 Apple’s setup guide
 https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices
@@ -35,5 +32,5 @@ https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or
 Personal Team limits
 https://developer.apple.com/support/compare-memberships/
 
-Voice credits and terms
-https://github.com/Korrizits/ditty-revival/blob/main/backend/singers/diffsinger/README.md
+How the singers were made
+https://github.com/Korrizits/ditty-revival/blob/main/docs/voices.md
