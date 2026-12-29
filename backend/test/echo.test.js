@@ -5,7 +5,7 @@ import { beatEcho, vocalChain } from '../src/synth/vocalfx.js';
 
 const rms = x=>Math.sqrt(x.reduce((a,v)=>a+v*v,0)/x.length);
 
-test('Pop and Tenor tame different nasal peaks without losing the fundamental',()=>{
+test('Pop, Tenor and Alto tame different nasal peaks without losing the fundamental',()=>{
   const sr = 44100;
   function response(layer,hz) {
     const input = Float32Array.from({length:sr/8},(_,i)=>.035*Math.sin(2*Math.PI*i*hz/sr));
@@ -21,6 +21,10 @@ test('Pop and Tenor tame different nasal peaks without losing the fundamental',(
   assert.ok(ratio('tenor',415)>.9);
   assert.ok(ratio('tenor',1135)<.82);
   assert.ok(ratio('tenor',2630)>1.02);
+  assert.ok(ratio('alto',340)>.95);
+  assert.ok(ratio('alto',1830)<.86);
+  assert.ok(ratio('alto',3600)>1.06);
+  assert.ok(ratio('alto',8600)<.84);
 });
 
 test('the long vocal return is diffuse, damped and ends at the video boundary',()=>{

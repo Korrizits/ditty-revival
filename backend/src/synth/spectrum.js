@@ -381,7 +381,8 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
       // at the bottom of the alto range.
       if (alto) {
         const h = limited((frequency[i]-315)/145,0,1);
-        gain *= (1.215-.397*h)*limited((gain/.16)**.31,.72,1.30);
+        const short = limited((45-(stop-start))/27,0,1);
+        gain *= (1.18-.317*h)*limited((gain/.16)**.34,.72,1.30)*(.93+.19*short);
       }
       const pressure = vowelEdges(left,right,i-start,stop-i-1,u);
       gain *= linear(1.07*flutter-.77*approach-1.96*decay-pressure);
@@ -393,9 +394,9 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
     if (alto && !vowel) {
       if (sonorant) gain *= 1.033;
       else if (release[phone]) {
-        breath *= .82;
-        gain *= 1.48;
-      } else if (hiss[phone]) breath *= .956;
+        breath *= voicedStop ? .655 : .694;
+        gain *= 1.28;
+      } else if (hiss[phone]) breath *= .835;
     }
     if (soprano) {
       if (!vowel) gain *= 1.12;
@@ -414,6 +415,10 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
     } else if (vowel) breath = Math.min(breath,.31*gain);
     const base = i*order;
     const band = i*bands.length;
+    // Upper notes already carry the vowel. Give quicker, lower syllables
+    // more presence before the hall return masks their upper harmonics.
+    const highAlto = alto && vowel ? limited((frequency[i]-330)/128,0,1) : 0;
+    const altoLift = alto && vowel ? 1.88*limited((45-(stop-start))/28,0,1)-.11-1.02*highAlto : 0;
     let weight = 0;
     for (let j=0; j<order; j++) {
       movement[j] = movement[j]*.817+random()*variation;
@@ -433,16 +438,16 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
       // it against the lower formants, especially on /ih/ and /iy/.
       if (alto && vowel) {
         const front = phone==='iy' || phone==='ih';
-        const high = limited((frequency[i]-330)/128,0,1);
-        if (j===0) shape -= 1.04+1.23*high;
-        shape += (front ? 2.95 : 1.47)*resonance(hz,1575,.46)
-          +1.8*resonance(hz,2490,.32)-1.28*resonance(hz,4360,.39);
+        if (j===0) shape -= .9+.14*highAlto;
+        shape += (front ? 1.91 : .956)*resonance(hz,1600,.37)
+          +.30*resonance(hz,2490,.32)+.25*resonance(hz,4360,.39);
+        shape += altoLift*limited(Math.log2(hz/1830),0,1.12);
       }
       if (soprano && vowel) {
         if (j===0) shape -= .97;
         shape += 1.95*resonance(hz,3080,.39)-.54*resonance(hz,700,.45);
       }
-      if (alto && sonorant) shape += 2*resonance(hz,1980,.79);
+      if (alto && sonorant) shape += 1.38*resonance(hz,2170,.61)+3.1*limited(Math.log2(hz/2580),0,1.25);
       if (vowel && lower) {
         if (singer.id==='tenor') shape -= 3.6*resonance(hz,2480,.33);
         shape += 2.03*resonance(hz,1290,.51)+3.85*limited(Math.log2(hz/3900)*.82,0,1)
