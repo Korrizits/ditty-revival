@@ -3,6 +3,7 @@ import { recordingTags, sing, singerName } from './synth/index.js';
 import { backingTrack, styleFor } from './synth/backing.js';
 import { BAND_STYLES, bandTrack } from './synth/band.js';
 import { soundfontAvailable } from './synth/soundfont.js';
+import { hall } from './synth/hall.js';
 import { vocalChain } from './synth/vocalfx.js';
 import { master } from './master.js';
 import { rms } from './synth/dsp.js';
@@ -43,13 +44,15 @@ export async function renderVocal(plan, progress = ()=>{}) {
   const engine = singerName(plan.score.voice);
   progress('preparing');
   const raw = await sing(plan.score, SAMPLE_RATE, progress);
-  if (engine==='classic') {
-    const {voice,tempo} = plan.score;
-    return vocalChain(raw,SAMPLE_RATE,{tone:'classic',voice,tempo,reverbMix:voice?.room ?? .045});
-  }
-  return vocalChain(raw, SAMPLE_RATE, {
-    tone: engine==='utau' ? 'singer' : 'tts', voice: plan.score.voice,
+  const {voice,tempo} = plan.score;
+  const send = plan.song?.backing?.hall;
+  const classic = engine==='classic';
+  const lead = vocalChain(raw,SAMPLE_RATE,{
+    tone:classic ? 'classic' : engine==='utau' ? 'singer' : 'tts',
+    voice, tempo:classic ? tempo : undefined,
+    reverbMix:send ? 0 : classic ? (voice?.room ?? .045) : .07,
   });
+  return send ? hall(lead,SAMPLE_RATE,send,Math.round(plan.totalSec*SAMPLE_RATE)) : lead;
 }
 
 export async function renderWav(plan, accompaniment, progress = ()=>{}) {

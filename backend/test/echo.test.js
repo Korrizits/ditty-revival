@@ -1,20 +1,54 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { hall } from '../src/synth/hall.js';
 import { beatEcho, vocalChain } from '../src/synth/vocalfx.js';
 
 const rms = x=>Math.sqrt(x.reduce((a,v)=>a+v*v,0)/x.length);
 
-test('the Pop voice controls the nasal peak while keeping its fundamental',()=>{
+test('Pop and Tenor tame different nasal peaks without losing the fundamental',()=>{
   const sr = 44100;
   function response(layer,hz) {
     const input = Float32Array.from({length:sr/8},(_,i)=>.035*Math.sin(2*Math.PI*i*hz/sr));
     const out = vocalChain(input,sr,{tone:'classic',voice:{layer},reverbMix:0});
     return rms(out.subarray(2000));
   }
-  const relative = hz=>response('pop',hz)/response('tenor',hz);
-  assert.ok(relative(415)>.88);
-  assert.ok(relative(970)<.74);
-  assert.ok(relative(9200)<.88);
+  // Use the stock Classic response as the reference. Neither singer's
+  // EQ should depend on how bright the other one happens to be.
+  const ratio = (layer,hz)=>response(layer,hz)/response(undefined,hz);
+  assert.ok(ratio('pop',415)>.88);
+  assert.ok(ratio('pop',970)<.74);
+  assert.ok(ratio('pop',9200)<.88);
+  assert.ok(ratio('tenor',415)>.9);
+  assert.ok(ratio('tenor',1135)<.82);
+  assert.ok(ratio('tenor',2630)>1.02);
+});
+
+test('the long vocal return is diffuse, damped and ends at the video boundary',()=>{
+  for (const rate of [22050,44100,48000]) {
+    const dry = Float32Array.of(1);
+    const result = hall(dry,rate,.373,rate*2);
+    const at = sec=>Math.round(sec*rate);
+    const block = sec=>result.subarray(at(sec),at(sec+.1));
+    assert.equal(result.length,2*rate);
+    assert.equal(result[0],1);
+    assert.equal(rms(result.subarray(1,at(.03))),0);
+    assert.ok(rms(block(.08))>0);
+    assert.ok(block(.45).filter(x=>Math.abs(x)>1e-8).length>at(.095));
+    const decay = 20*Math.log10(rms(block(1.25))/rms(block(.25)));
+    assert.ok(decay > -25 && decay < -14,String(decay));
+    assert.ok(Math.abs(result.at(-1))===0);
+    assert.deepEqual(result,hall(dry,rate,.373,rate*2));
+    assert.deepEqual(dry,Float32Array.of(1));
+  }
+});
+
+test('the hall keeps more of a held vowel than high-frequency hiss',()=>{
+  const rate = 44100;
+  const tail = hz=>{
+    const dry = Float32Array.from({length:rate},(_,i)=>.4*Math.sin(2*Math.PI*hz*i/rate));
+    return rms(hall(dry,rate,.373,rate*2).subarray(rate*1.25,rate*1.8));
+  };
+  assert.ok(tail(400)>6*tail(6800));
 });
 
 function taps(frequency,tempo=150,beats=1,sr=44100) {
