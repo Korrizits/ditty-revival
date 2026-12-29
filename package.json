@@ -1,6 +1,6 @@
 {
   "name": "ditty-revival",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Local text-to-song video studio for the web",
   "private": true,
   "type": "module",

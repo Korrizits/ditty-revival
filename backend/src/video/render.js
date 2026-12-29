@@ -66,7 +66,7 @@ export async function prepareBackground({ ext, data }, signal, crop = {}) {
       '-t',String(crop.length ?? 20),'-vf',cropFilter(crop),
       '-c:v','libx264','-threads','2','-preset','veryfast','-crf','15','-maxrate','8M',
       '-bufsize','16M','-pix_fmt','yuv420p','-movflags','+faststart','loop.mp4',
-    ], { cwd:dir, timeout:40000, signal });
+    ], { cwd:dir, timeout:40000, windowsHide:true, signal });
     const output = await readFile(join(dir, 'loop.mp4'));
     if (output.length < 800) throw Error('Empty background');
     return output;
