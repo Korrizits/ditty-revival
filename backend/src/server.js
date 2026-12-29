@@ -4,19 +4,16 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { loadSongs, toSongList } from './songs.js';
 import { archiveRows } from './catalog.js';
-import { planRender } from './timing.js';
+import { planFromQuery } from './plan-query.js';
 import { RenderBusyError, RenderCache } from './render.js';
 import { CONTENT_TYPES, FfmpegMissingError, transcode } from './audio.js';
-import { subjects } from './video/loops.js';
-import { lookById } from './video/filters.js';
 import { serveWeb } from './web.js';
 import { singerName, singerCredit } from './synth/index.js';
-import { installedVoices, missingSinger, roleFor, voiceList } from './voices.js';
+import { installedVoices, roleFor, voiceList } from './voices.js';
 import { ImportError, LocalScores } from './import/song.js';
 import { findFfmpeg } from './ffmpeg.js';
 import { framing, prepareBackground, renderVideo, videoTiming } from './video/render.js';
 
-const MAX_TEXT_LENGTH = 500;
 const MAX_MEDIA_BYTES = 50e6;
 const MEDIA_TYPES = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'image/gif': 'gif', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
@@ -185,39 +182,6 @@ export function createApp({ songsDir, apiKey, log = false } = {}) {
   });
   server.once('close', () => cache.close());
   return server;
-}
-
-function planFromQuery(url, lookup, res) {
-  const text = url.searchParams.get('text') ?? '';
-  const cleanText = url.searchParams.get('cleantext') ?? '';
-  const songId = url.searchParams.get('song') ?? '';
-
-  if (!text.trim()) return { status: 400, error: 'Missing text' };
-  if (Math.max(text.length, cleanText.length) > MAX_TEXT_LENGTH) return { status: 400, error: `text longer than ${MAX_TEXT_LENGTH} characters` };
-  const found = lookup(songId);
-  if (!found) return { status: 404, error: `Unknown song: ${songId}` };
-  const song = found.song;
-  if (found.via !== 'exact') res?.setHeader('x-song-resolved', `${songId} (${found.via})`);
-
-  const style = url.searchParams.get('style') || 'auto';
-  if (!['auto', 'natural', 'hardtune', 'rap'].includes(style)) return { status: 400, error: 'Unknown singing style' };
-  const selected = url.searchParams.get('voice') || 'auto';
-  const voice = roleFor(song, selected);
-  if (!voice && selected === 'auto' && singerName() === 'diffsinger') return {status:503,error:missingSinger(song)};
-  if (!voice && selected !== 'auto') return { status: 400, error: 'Unknown or unavailable singer' };
-  const plan = planRender(song, text, cleanText, style, voice);
-  const loop = url.searchParams.get('loop');
-  if (loop && loop !== 'auto' && !Object.hasOwn(subjects, loop)) return { status: 400, error: 'Unknown GIF' };
-  plan.loop = loop;
-  plan.look = url.searchParams.get('look') || 'fresh';
-  if (!lookById(plan.look)) return {status:400,error:'Unknown video filter'};
-  if (plan.numSyllables > 90) return { status: 400, error: 'Too many syllables. Shorten the message to fit the song.' };
-  if (plan.numSyllables > plan.capacity) {
-    const limit = plan.capacity+' syllable'+(plan.capacity===1?'':'s');
-    return {status:400,error:'This clip fits '+limit+'. Shorten the message or choose a longer section.'};
-  }
-  if (plan.numSyllables === 0) return { status: 400, error: 'Text has nothing singable' };
-  return plan;
 }
 
 async function sendAudio(res, wav, format, id) {

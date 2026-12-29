@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
-import { Worker } from 'node:worker_threads';
-import { decodeRecording } from './recording.js';
+import { analyze, decodeRecording } from './analysis.js';
 import { autoTranspose } from '../music.js';
 import { importReference } from '../catalog.js';
 import { exactCapacity } from '../arrange.js';
@@ -11,30 +10,6 @@ const VOCAL = 12.4;
 const VIDEO = 15.9;
 const RATE = 44100;
 
-// Analyze one file at a time per worker. Parsing a dense score and
-// estimating pitches should not delay page loads or ongoing previews.
-async function analyze(data, options, signal) {
-  signal?.throwIfAborted();
-  const worker = new Worker(new URL('./analysis-worker.js',import.meta.url), {
-    workerData:{data,...options}, transferList:[data.buffer],
-    resourceLimits:{maxOldGenerationSizeMb:96}, execArgv:[],
-  });
-  let timeout, cancel;
-  try {
-    return await new Promise((resolve,reject)=>{
-      cancel = () => reject(signal.reason);
-      signal?.addEventListener('abort',cancel,{once:true});
-      timeout = setTimeout(()=>reject(Error('This file took too long to read. Choose a smaller section.')),12000);
-      worker.once('message',({result,error})=>error ? reject(Error(error)) : resolve(result));
-      worker.once('error',()=>reject(Error('Could not analyze the melody. Try a smaller file.')));
-      worker.once('exit',()=>reject(Error('Could not finish reading this file.')));
-    });
-  } finally {
-    clearTimeout(timeout);
-    signal?.removeEventListener('abort',cancel);
-    await worker.terminate();
-  }
-}
 const number = (value, max, message) => {
   const n = Number(value);
   if (!Number.isFinite(n) || n < 0 || n > max) throw Error(message);
@@ -144,16 +119,20 @@ export class LocalScores {
   async add(data, type, signal) {
     try {
       const form = await new Response(data,{headers:{'content-type':type}}).formData();
-      const song = await importSong(form, signal);
-      signal.throwIfAborted();
-      this.songs.delete(song._id);
-      this.songs.set(song._id,song);
-      if (this.songs.size > 8) this.remove(this.songs.keys().next().value);
-      return song;
+      return await this.addForm(form, signal);
     } catch (error) {
       if (error instanceof FfmpegMissingError || signal.aborted) throw error;
       throw new ImportError(error.message || 'Could not read the song.');
     }
+  }
+  // Native clients already have the form fields and file handles.
+  async addForm(form, signal) {
+    const song = await importSong(form, signal);
+    signal?.throwIfAborted();
+    this.songs.delete(song._id);
+    this.songs.set(song._id,song);
+    if (this.songs.size > 8) this.remove(this.songs.keys().next().value);
+    return song;
   }
   remove(id) {
     this.songs.delete(id);

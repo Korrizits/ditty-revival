@@ -7,19 +7,17 @@ import { pipeline } from 'node:stream/promises';
 import { createCanvas, GlobalFonts, Path2D } from '@napi-rs/canvas';
 import { FfmpegMissingError } from '../audio.js';
 import { findFfmpeg } from '../ffmpeg.js';
-import { toTiming } from '../timing.js';
+import { videoTiming } from './timing.js';
 import { FONT_FILES } from './style.js';
 import { FPS, SIZE, buildScene, drawFrame } from './scene.js';
 import { videoFilter } from './filters.js';
-import { recordingTags, singerCredit } from '../synth/index.js';
+import { recordingTags } from '../synth/index.js';
+
+export { videoTiming };
 
 export const FONTS_DIR = join(import.meta.dirname, '../../assets/fonts');
 for (const [name, file] of Object.entries(FONT_FILES)) {
   if (!GlobalFonts.registerFromPath(join(FONTS_DIR, file), name)) throw Error('Missing font: ' + file);
-}
-
-export function videoTiming(plan) {
-  return { ...toTiming(plan), loop: plan.loop, credit: singerCredit(plan.score.voice), watermark: process.env.WATERMARK ?? 'ditty.it' };
 }
 
 const run = promisify(execFile);
@@ -117,7 +115,7 @@ export async function renderVideo(plan, wav, { background, signal } = {}) {
       '-t', plan.totalSec.toFixed(3), '-r', String(FPS),
       '-c:v', 'libx264', '-threads', '3', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p',
       '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-movflags', '+faststart', 'out.mp4',
-    ], { cwd: dir, stdio: ['pipe', 'ignore', 'pipe'], timeout: 120000, signal });
+    ], { cwd: dir, stdio: ['pipe', 'ignore', 'pipe'], windowsHide:true, timeout: 120000, signal });
     let err = '';
     proc.stderr.on('data', chunk => { if (err.length < 2048) err += chunk; });
     const closed = new Promise((resolve, reject) => {

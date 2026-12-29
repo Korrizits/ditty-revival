@@ -7,7 +7,7 @@ import { findFfmpeg } from '../src/ffmpeg.js';
 import { createApp } from '../src/server.js';
 import { midiTracks, topLine } from '../src/import/midi.js';
 import { recordedNotes } from '../src/import/recording.js';
-import { importSong, melodyFor } from '../src/import/song.js';
+import { importSong, LocalScores, melodyFor } from '../src/import/song.js';
 import { rearticulate } from '../src/synth/phrasing.js';
 import { planRender } from '../src/timing.js';
 import { importedBacking } from '../src/import/backing.js';
@@ -32,6 +32,19 @@ test('imported titles are safe for video metadata and preserve whole characters'
   assert.equal((await importSong(form)).Song.title,'Hey 🎶');
   form.set('title','a'.repeat(71)+'🎶!');
   assert.equal((await importSong(form)).Song.title,'a'.repeat(71)+'🎶');
+});
+
+test('a native form imports and removes the same score without a multipart request',async () => {
+  const forgotten = [];
+  const scores = new LocalScores(id=>forgotten.push(id));
+  const song = await scores.addForm(source());
+  assert.equal(song._id,(await importSong(source()))._id);
+  assert.equal(scores.get(song._id),song);
+  scores.remove(song._id);
+  assert.equal(scores.get(song._id),undefined);
+  assert.deepEqual(forgotten,[song._id]);
+  await assert.rejects(scores.addForm(source(),AbortSignal.abort()),{name:'AbortError'});
+  assert.equal(scores.get(song._id),undefined);
 });
 
 test('MIDI import follows tempo changes and selects a named vocal track', async () => {
