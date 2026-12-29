@@ -48,6 +48,40 @@ test('short, long, accented and unspaced messages keep all ink above the waterma
   }
 });
 
+test('each performance keeps its typeface and the message fades over the last word',()=>{
+  const words = 'The cat is singing and the dog is on the telephone'.split(' ');
+  const timing = {id:'441fe0ca',text:words.join(' '),spb:.5,duration:14.5,
+    words:words.map((word,i)=>({word,startTime:i,endTime:i+.9}))};
+  const scene = buildScene(timing,true);
+  for (const card of scene.cards) {
+    assert.ok(card.font===scene.body || card.font===scene.accent);
+    assert.equal(card.shape,null);
+  }
+  assert.equal(scene.cards.at(-1).end,scene.ending);
+  assert.ok(scene.ending>timing.words.at(-1).endTime+.5);
+  assert.ok(timing.duration-scene.ending>2);
+  const ctx = createCanvas(480,480).getContext('2d');
+  const frame = time=>{
+    drawFrame(ctx,scene,time);
+    return ctx.getImageData(0,0,480,480).data;
+  };
+  const before=frame(scene.ending), after=frame(scene.ending+.2), during=frame(scene.ending+.08);
+  assert.notDeepEqual(before,during);
+  assert.notDeepEqual(during,after);
+  assert.deepEqual(after,frame(timing.duration));
+  assert.deepEqual(before,frame(scene.ending));
+});
+
+test('vary the size of a full line instead of isolating the final word',()=>{
+  const scene = make('Please bring the cookies I left at home');
+  const ctx = createCanvas(480,480).getContext('2d');
+  const runs = layoutTitle(ctx,scene);
+  const sizes = new Set(runs.map(r=>r.size));
+  assert.ok(sizes.size>1);
+  assert.ok(runs.at(-1).size < 2*runs[0].size);
+  assert.ok(runs.some(run=>run.y===runs.at(-1).y && run!==runs.at(-1)));
+});
+
 test('all transitions can be sought out of order without retaining pixels', () => {
   const ctx = createCanvas(96,96).getContext('2d');
   ctx.scale(.2,.2);

@@ -16,16 +16,17 @@ export const FONT_FILES = {
 };
 
 export function lettering(mood, random) {
-  const festive = mood === 'christmas' || mood === 'hanukkah';
-  const spooky = mood === 'halloween';
-  const body = random.pick(['bebas', 'montserrat', 'bebas', 'archivo']);
-  const accent = spooky ? random.pick(['creepster', 'pirata', 'jolly'])
-    : mood === 'stpatricksday' ? 'pirata' : random.pick(['marker', 'marker', 'pacifico']);
-  const main = spooky ? ['creepster', 'anton', 'jolly', 'bebas']
-    : festive ? ['bebas', 'montserrat', 'alfaslab', 'bungee']
-    : ['montserrat', 'bebas', 'montserrat', 'bebas', 'anton', 'archivo', body, body];
-  const display = spooky ? accent : body === 'bebas' ? 'bebas' : random.pick(['montserrat', 'anton', 'bebas']);
-  return { main, body, accent, display };
+  const festive = mood==='christmas' || mood==='hanukkah';
+  const spooky = mood==='halloween';
+  // In the later clips one face carries most of a performance. Keep the
+  // brush accent for a few important words and the closing message.
+  const faces = spooky ? ['creepster','anton','jolly','bebas']
+    : festive ? ['bebas','montserrat','alfaslab','bungee']
+    : ['montserrat','archivo','montserrat','bebas','anton','montserrat','archivo'];
+  const body = random.pick(faces);
+  const accent = spooky ? random.pick(['creepster','pirata','jolly'])
+    : mood==='stpatricksday' ? 'pirata' : random.pick(['marker','marker','pacifico']);
+  return {body,accent,brush:random.next()<.32};
 }
 
 // Each palette: [background, accent, highlight, deep]. Text is white unless

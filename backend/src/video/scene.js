@@ -39,33 +39,35 @@ export function buildScene(timing, hasMedia = false) {
   let active = loop === 'auto' ? (matchSubject(timing.text) ?? 'disco') : loop;
   const r = rng(timing.id);
   const palette = r.pick(palettesFor(timing.mood));
-  const { main, body, accent, display } = lettering(timing.mood, r);
-  const { message, mixed, emphasis } = titleWords(timing.text);
-  const ending = timing.words.at(-1).endTime + .08;
+  const { body, accent, brush } = lettering(timing.mood, r);
+  const { message, mixed, emphasis } = titleWords(timing.text,brush);
+  const release = timing.words.at(-1).endTime;
+  // Some late clips sustain the final word over the backing before
+  // dissolving to the message. Give longer messages more reading time.
+  const reading = Math.min(3.45,1.08+message.length*.115);
+  const hold = Math.max(.08,Math.min(2.35,(timing.duration ?? release)-release-reading));
+  const ending = release+hold;
   let prev = palette[0], previousMove;
   const cards = timing.words.map(({ word, display:spelling, startTime: start, endTime }, i) => {
     const next = timing.words[i + 1]?.startTime ?? ending;
     // Let the background play by itself in an instrumental break.
-    const end = next-endTime >= .32 ? endTime+.08 : next;
+    const end = i===timing.words.length-1 || next-endTime<.32 ? next : endTime+.08;
     const bg = prev = r.pick(palette.filter(c => c !== prev));
     const ink = !hasMedia && bright(bg) ? black : white;
     const contrasting = palette.filter(c => c !== bg && bright(bg) !== bright(c));
     const color = r.pick(contrasting.length ? contrasting : palette.filter(c=>c !== bg));
     const loud = mixed && singledOut(word);
     const label = (spelling ?? word).toUpperCase();
-    // Keep long words legible at the same width by using the end card's
-    // display face in place of the widest block fonts.
-    const face = r.next() < .12 ? accent : r.pick(main);
-    const font = label.length >= 5 && ['archivo','montserrat'].includes(face) ? display : face;
+    const font = emphasis>=0 && label===message[emphasis] ? accent : body;
     const move = previousMove = chooseMove(r, word, loud, previousMove, end-start);
     if (loop === 'auto') active = matchSubject(word) ?? active;
     return {
-      loop:active, start, end, label, lines:wrapRun(label,13), bg, ink, color, font, move,
+      loop:active, start, end, last:i===timing.words.length-1, label, lines:wrapRun(label,13), bg, ink, color, font, move,
       direction:r.next() > .5 ? 1 : -1, size:.98 + .04*r.next(),
-      shape:r.next() < (hasMedia ? .08 : .60) ? r.pick(shapes) : null,
+      shape:!hasMedia && r.next()<.60 ? r.pick(shapes) : null,
     };
   });
-  return { cards, palette, hasMedia, ending, spb:timing.spb, body, display, accent, message, emphasis,
+  return { cards, palette, hasMedia, ending, spb:timing.spb, body, accent, message, emphasis,
     credit:timing.showCredit===false ? null : timing.credit, watermark:timing.watermark ?? 'ditty.it' };
 }
 
@@ -163,7 +165,7 @@ function drawCard(ctx, card, elapsed, media) {
   const t = elapsed / Math.min(.19, duration * .53);
   const p = elapsed / duration;
   const v = 1 - ease(t);
-  const out = 1 - ease((duration-elapsed)/Math.min(.10, duration*.25));
+  const out = card.last ? 0 : 1 - ease((duration-elapsed)/Math.min(.10, duration*.25));
   const size = cardSize(ctx,card);
   if (card.shape && t < 1.35) shape(ctx, card.shape, t/1.35, color, bg);
   shadow(ctx,media);
@@ -262,22 +264,12 @@ function drawCard(ctx, card, elapsed, media) {
   }
 }
 
-function endCard(ctx, scene, elapsed) {
-  const { hasMedia, palette } = scene;
-  const ink = !hasMedia && bright(palette[0]) ? black : white;
-  if (hasMedia) {
-    ctx.fillStyle = '#08051d44';
-    ctx.fillRect(0,0,SIZE,SIZE);
-    shadow(ctx,true);
-  }
-  const runs = layoutTitle(ctx,scene);
-  for (const run of runs) {
-    if (run === runs.at(-1)) {
-      ctx.translate(run.x,run.y);
-      const scale = .75+.25*pop(elapsed/.22);
-      ctx.scale(scale,scale);
-      print(ctx,run.text,run.font,run.size,ink,0,0,run.width+1);
-    } else print(ctx,run.text,run.font,run.size,ink,run.x,run.y,run.width+1);
+function endCard(ctx, scene) {
+  const { hasMedia } = scene;
+  const ink = hasMedia ? white : scene.cards.at(-1).ink;
+  if (hasMedia) shadow(ctx,true);
+  for (const run of layoutTitle(ctx,scene)) {
+    print(ctx,run.text,run.font,run.size,ink,run.x,run.y,run.width+1);
   }
 }
 
@@ -297,13 +289,23 @@ export function drawFrame(ctx, scene, time, Paths = globalThis.Path2D) {
     if (!loopPainters.has(ctx)) loopPainters.set(ctx, createLoops(ctx, Paths));
     loopPainters.get(ctx)(loop, (time / (scene.spb * 4)) % 1);
   } else if (!hasMedia) {
-    ctx.fillStyle = card?.bg ?? palette[0];
+    ctx.fillStyle = card?.bg ?? (time>=scene.ending ? cards.at(-1).bg : palette[0]);
     ctx.fillRect(0, 0, SIZE, SIZE);
   }
   ctx.save();
-  if (card) drawCard(ctx, card, time - card.start, hasMedia);
-  else if (time >= scene.ending) endCard(ctx, scene, time - scene.ending);
-  else if (!hasMedia) {
+  if (card) drawCard(ctx,card,time-card.start,hasMedia);
+  else if (time>=scene.ending) {
+    const mix = clamp((time-scene.ending)/.16);
+    if (mix<1) {
+      const last = cards.at(-1);
+      ctx.save();
+      ctx.globalAlpha = 1-mix;
+      drawCard(ctx,last,last.end-last.start,hasMedia);
+      ctx.restore();
+    }
+    ctx.globalAlpha = mix;
+    endCard(ctx,scene);
+  } else if (!hasMedia) {
     const beat = time/scene.spb;
     const i = Math.floor(beat);
     shape(ctx, shapes[i % shapes.length], (beat-i)*.75, palette[1+i%3], palette[0]);

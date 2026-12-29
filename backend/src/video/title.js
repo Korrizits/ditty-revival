@@ -61,12 +61,12 @@ export function wrapRun(text, limit = 17) {
   return pieces;
 }
 
-export function titleWords(text) {
+export function titleWords(text,brush=true) {
   const mixed = hasLowercase(text) && /\p{Lu}/u.test(text);
   const raw = text.trim().split(/\s+/);
   const message = raw.map(word => word.toUpperCase());
   let emphasis = mixed ? raw.findIndex(singledOut) : -1;
-  if (emphasis === -1 && message.length > 4) {
+  if (brush && emphasis === -1 && message.length > 4) {
     const skip = /^(THE|THIS|THAT|THERE|JUST|WITH|YOUR|FROM|HAVE|WHAT|WHEN|THEN|WERE|EVERY|PARA|ESTA)$/;
     emphasis = message.findIndex((word,i) => i < message.length-1 &&
       !skip.test(word) && /^\p{L}{4,9}[!?,.]?$/u.test(word));
@@ -74,83 +74,88 @@ export function titleWords(text) {
   return { message, emphasis, mixed };
 }
 
-const WIDTH = 390, HEIGHT = 376;
-function lineWidth(runs, gap) {
-  return runs.reduce((sum, run)=>sum+run.w,0) + Math.max(0,runs.length-1)*gap;
-}
-
-// Pick line breaks that balance the centered block without leaving a single
-// short word on a line of its own. The final line has its own scale.
-function rows(runs, gap, width) {
-  const table = new Array(runs.length+1);
-  table[runs.length] = { cost:0, lines:[] };
-  for (let i = runs.length - 1; i >= 0; i--) {
-    let used = 0;
-    for (let j = i; j < runs.length; j++) {
-      used += runs[j].w + (j > i ? gap : 0);
-      if (used > width && j > i) break;
-      const cost = (width-used)**2 + table[j+1].cost;
-      if (!table[i] || cost < table[i].cost) {
-        table[i] = { cost, lines:[runs.slice(i,j+1), ...table[j+1].lines] };
+// Find balanced rows for a specific line count. If a word is too wide it
+// still has a line of its own. Optimise the row widths before scaling the
+// type, so an uneven last word never forces the whole title to shrink.
+function rows(words,count,space) {
+  const n = words.length;
+  const widths = [0];
+  for (const word of words) widths.push(widths.at(-1)+word.w+space);
+  const ideal = widths[n]/count-space;
+  const back = [];
+  let costs = Array(n+1).fill(Infinity);
+  costs[0] = 0;
+  for (let k=1; k<=count; k++) {
+    const line = Array(n+1).fill(Infinity);
+    const starts = [];
+    for (let j=k; j<=n-count+k; j++) {
+      for (let i=j-1; i>=k-1; i--) {
+        const w = widths[j]-widths[i]-space;
+        const delta = (w-ideal)/ideal;
+        const penalty = delta<0 && j===n ? .58 : 1;
+        const score = costs[i]+penalty*delta**2;
+        if (score<line[j]) {
+          line[j] = score;
+          starts[j] = i;
+        }
       }
     }
+    costs = line;
+    back.push(starts);
   }
-  return table[0].lines;
+  const result = [];
+  let end = n;
+  for (let k=count-1; k>=0; k--) {
+    const start = back[k][end];
+    result.unshift({words:words.slice(start,end),width:widths[end]-widths[start]-space});
+    end = start;
+  }
+  return result;
 }
 
-function buildRuns(ctx, message, emphasis, body, accent, display) {
-  const words = message.flatMap((word,i) => wrapRun(word).map(text=>({text,index:i})));
-  const simple = words.length <= 4 && emphasis < 0;
-  let finalLength = 1;
-  if (simple && words.length >= 3) {
-    const parts = words.map(word=>measure(ctx,word.text,display).width);
-    const upper = parts.slice(0,-2).reduce((a,b)=>a+b,0);
-    // Short social messages often have two almost equally wide lines.
-    if (upper >= .55*(parts.at(-1)+parts.at(-2))) finalLength = 2;
-  }
-  const split = words.length - finalLength;
-  const top = words.slice(0,split).map(({text,index})=>{
-    const font = index===emphasis ? accent : simple ? display : body;
+function sizeTitle(ctx,{message,emphasis,body,accent}) {
+  const words = message.flatMap((word,index)=>wrapRun(word,15).map(text=>{
+    const font = index===emphasis ? accent : body;
     const box = measure(ctx,text,font);
     return {text,font,w:box.width/100,h:box.height/100};
-  });
-  const last = words.slice(split).map(w=>w.text).join(' ');
-  const font = words.length === 1 && last.length > 7 ? 'montserrat' : display;
-  const box = measure(ctx,last,font);
-  const final = {text:last,font,w:box.width/100,h:box.height/100};
-  return {top,final,simple};
-}
-
-function sizeTitle(ctx, scene) {
-  const { message, emphasis, body, accent, display } = scene;
-  const {top,final,simple} = buildRuns(ctx,message,emphasis,body,accent,display);
-  const maxLast = Math.min(WIDTH/final.w, (top.length ? 136 : 178) / final.h);
-  const maxSize = Math.min(simple ? 118 : body === 'bebas' ? 85 : 67, ...top.map(run=>WIDTH/run.w));
-  let chosen;
-  for (let size = maxSize; size > 6; size -= 1) {
-    const space = body==='bebas' ? .21 : .25;
-    const lines = rows(top,space,WIDTH / size);
-    const gap = size * .18;
-    const heights = lines.map(line=>size * Math.max(.72,...line.map(run=>run.h)));
-    const upperHeight = heights.reduce((sum,height)=>sum+height+gap,0);
-    const lastSize = Math.min(maxLast,top.length ? size*(simple?2.6:3.4) : Infinity);
-    const height = upperHeight + lastSize * final.h;
-    chosen = {size, lines, gap, space, heights, lastSize, height};
-    if (height <= HEIGHT) break;
-  }
-  const {size, lines, gap, space, heights, lastSize, height} = chosen;
-  const output = [];
-  let y = 232 - height/2;
+  }));
+  if (!words.length) return [];
+  const letters = words.reduce((sum,word)=>sum+graphemes(word.text).length,0);
+  const width = Math.min(404,345+letters*.79);
+  const height = words.length<=4 ? 279 : Math.min(397,128+3.22*letters);
+  const space = body==='bebas' ? .19 : .225;
+  const total = words.reduce((sum,w)=>sum+w.w+space,0);
+  const maximum = words.length<=4 && letters<19 ? Math.min(words.length,2) : words.length;
+  const count = Math.min(maximum,Math.max(1,Math.round(Math.sqrt(total*height/(width*.93)))));
+  const lines = rows(words,count,space);
+  const average = width*count/total;
+  // On a long message each line almost touches both margins. A short
+  // final phrase has more room to grow, up to the line-height limit.
+  let block = 0;
   for (const [i,line] of lines.entries()) {
-    let x = 240 - lineWidth(line,space)*size/2;
-    for (const run of line) {
-      const width = run.w * size;
-      output.push({text:run.text,font:run.font,size,width,x:x+width/2,y:y+heights[i]/2});
-      x += width + space*size;
-    }
-    y += heights[i] + gap;
+    const final = i===count-1;
+    const h = Math.max(...line.words.map(word=>word.h));
+    const cap = count===1 ? 173 : count<=3 ? 138 : 84;
+    line.size = Math.min(width/line.width,cap/h,average*(final ? 1.65 : 1.28));
+    line.height = line.size*h;
+    block += line.height;
   }
-  output.push({text:final.text,font:final.font,size:lastSize,width:lastSize*final.w,x:240,y:y+lastSize*final.h/2});
+  const gap = Math.min(16,block/count*.19);
+  block += gap*(count-1);
+  const scale = Math.min(1,height/block);
+  let y = 231-block*scale/2;
+  const output = [];
+  for (const line of lines) {
+    const size = line.size*scale;
+    const centre = y+line.height*scale/2;
+    let x = 240-line.width*size/2;
+    for (const {text,font,w} of line.words) {
+      const width = w*size;
+      output.push({text,font,size,width,x:x+width/2,y:centre});
+      x += width+space*size;
+    }
+    y += (line.height+gap)*scale;
+  }
   return output;
 }
 
