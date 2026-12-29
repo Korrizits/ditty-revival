@@ -32,11 +32,6 @@ export function readFileSync(resource, encoding) {
       const data = Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength);
       return encoding ? data.toString(encoding) : data;
     }
-    const text = globalThis.__dittyReadBase64(path);
-    if (typeof text==='string') {
-      const data = Buffer.from(text,'base64');
-      return encoding ? data.toString(encoding) : data;
-    }
   }
   throw Error('A required resource is missing from this installation.');
 }

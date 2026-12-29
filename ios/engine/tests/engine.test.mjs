@@ -17,46 +17,43 @@ const target = join(temp,'engine.js');
 await buildEngine(target);
 const bundle = readFileSync(target,'utf8');
 
-// No DOM, fetch, Node globals, native models or installed voices are needed
-// by these tests. The actual ORT + JSCore integration lives in Inference/tests.
-function load({banks=['nishiren','aceloid'],...callbacks}={}) {
+// Run the same offline bundle used on iOS without DOM or Node globals.
+function load(callbacks={}) {
   const warnings = [];
   const context = createContext(constants.DONT_CONTEXTIFY);
   Object.assign(context,{
-    __dittyFileSize:path=>{
-      if (path.startsWith('backend/instruments/')) return 1;
-      return banks.some(id=>path.startsWith('backend/singers/diffsinger/voices/'+id+'/')) ? 1 : null;
-    },
+    __dittyFileSize:path=>path.startsWith('backend/instruments/') ? 1 : null,
     __dittyReadText:path=>{
       if (path==='song_catalog.csv' || path==='backend/assets/english/cmudict.dict') {
         return readFileSync(join(root,path),'utf8');
       }
-      if (path.endsWith('languages.json')) return '{"en":1}';
-      if (path.endsWith('phonemes.json')) return '{"SP":0,"gs":1,"en/l":2,"en/aa":3,"en/ah":4,"en/ax":5}';
       throw Error('Unexpected resource '+path);
     },
     __dittyReadBytes:path=>path.endsWith('.sf2') ? readFileSync(join(root,path)) : null,
-    __dittyReadBase64:path=>path.endsWith('.emb') ? 'AAAAAA==' : null,
     __dittyLog:message=>warnings.push(message),
     ...callbacks,
   });
   runInContext(bundle,context,{filename:'engine.js'});
-  return async (path,method='GET',body,expected=200)=>{
+  const request = async (path,method='GET',body,expected=200)=>{
     const response = JSON.parse(await context.DittyEngine.request(JSON.stringify({path,method,body})));
     assert.equal(response.status,expected,warnings.join('\n') || response.text);
     return response.text ? JSON.parse(response.text) : response;
   };
+  request.trimMemory = ()=>context.DittyEngine.trimMemory();
+  return request;
 }
 
 test('iPhone script has no external loader, network calls or build machine paths',()=>{
   assert.ok(!bundle.includes(root));
-  assert.doesNotMatch(bundle,/\brequire\(|\bfetch\(|\bXMLHttpRequest\b|localhost:|onnxruntime-node|SINGER_CMD/);
+  assert.doesNotMatch(bundle,/\brequire\(|\bfetch\(|\bXMLHttpRequest\b|localhost:|onnxruntime|__dittyORT|SINGER_CMD/);
 });
 
 test('catalog and Unicode lyric IDs use the desktop contract and credit the selected singer',async()=>{
   const request = load();
   const studio = await request('/studio');
   assert.equal(studio.video,true);
+  assert.equal(studio.voices.length,19);
+  assert.ok(studio.voices.every(v=>v.bank==='classic'));
   assert.ok(studio.voices.some(v=>v.id==='tenor'));
   const list = await request('/song/list');
   const archive = await request('/song/archive');
@@ -67,45 +64,30 @@ test('catalog and Unicode lyric IDs use the desktop contract and credit the sele
   const result = await request('/song/timing?'+query);
   assert.equal(result.text,text);
   assert.equal(result.loop,'auto');
-  assert.match(result.tags.artist,/Nishiren/);
+  assert.equal(result.tags.artist,'Ditty Revival Classic');
   assert.ok(result.tags.comment.startsWith(result.credit));
   const digest = (value,n)=>createHash('sha1').update(value).digest('hex').slice(0,n);
-  assert.equal(result.id,digest('textmeback\n'+text+'\n',16)+digest('nishiren/Standard/pop/natural',8));
+  assert.equal(result.id,digest('textmeback\n'+text+'\n',16)+digest('classic/pop/pop/natural',8));
   assert.ok(result.words.length>1);
   const last = result.words.at(-1);
   assert.ok(last.isEnd && result.duration>last.endTime);
 });
 
-test('catalog remains usable before setup and automatic roles use the installed bank',async()=>{
+test('every local score picks an available role and explicit choices are validated',async()=>{
   const path = '/song/timing?song=textmeback&text=Test';
-  const empty = load({banks:[]});
-  assert.deepEqual((await empty('/studio')).voices,[]);
-  assert.ok((await empty('/song/list')).data.length);
-  assert.doesNotMatch((await empty(path,'GET',null,503)).error,/npm/);
-  const request = load({banks:['aceloid']});
-  assert.equal((await request(path)).voice,'tenor');
-  await request(path+'&voice=pop','GET',null,400);
+  const request = load();
+  const {voices} = await request('/studio');
+  const {data} = await request('/song/list');
+  assert.ok(data.length>0 && data.every(row=>voices.some(v=>v.id===row.voice)));
+  assert.equal((await request(path)).voice,data.find(row=>row.id==='textmeback').voice);
+  assert.equal((await request(path+'&voice=tenor')).voice,'tenor');
+  await request(path+'&voice=missing','GET',null,400);
   await request(path+'&look=unknown','GET',null,400);
   await request(path+'&text=ignored&loop=bogus','GET',null,400);
   await request('/song/timing?song=textmeback&text=%Z','GET',null,400);
   await request('/song/timing?text=hey&song=missing','GET',null,404);
   await request('/song/play.wav','POST',null,405);
   await request('https://example.invalid/song/list','GET',null,400);
-});
-
-test('a singer install or removal refreshes roles and suppresses unavailable voices',async()=>{
-  const banks = [];
-  const request = load({banks});
-  assert.deepEqual((await request('/studio')).voices,[]);
-  banks.push('nishiren');
-  assert.ok((await request('/studio')).voices.some(v=>v.id==='pop'));
-  const list = await request('/song/list');
-  assert.ok(list.data.every(row=>row.voice));
-  await request('/song/timing?song=textmeback&text=Hey&voice=pop');
-  banks.splice(0,1,'aceloid');
-  const {voices} = await request('/studio');
-  assert.ok(voices.length && voices.every(v=>v.bank==='aceloid'));
-  await request('/song/timing?song=textmeback&text=Hey&voice=pop','GET',null,400);
 });
 
 test('MIDI and decoded PCM imports keep the user file local and deletable',async()=>{
@@ -136,6 +118,7 @@ test('MIDI and decoded PCM imports keep the user file local and deletable',async
   assert.equal(added.detail.count,4);
   assert.equal((await request('/song/import','POST',body)).id,added.id);
   const timing = '/song/timing?song='+added.id+'&text=Hello';
+  request.trimMemory();
   assert.equal((await request(timing)).title,'Scale');
   await request('/song/import/'+added.id,'DELETE');
   await request(timing,'GET',null,404);
@@ -148,55 +131,37 @@ test('MIDI and decoded PCM imports keep the user file local and deletable',async
   await request('/song/import','POST',audio,422);
 });
 
-test('superseded work stops before loading an inference session',async()=>{
-  let calls = 0;
-  const request = load({__dittyCancelled:()=>true,__dittyORT:()=>calls++});
+test('superseded work stops before rendering an instrument',async()=>{
+  const request = load({__dittyCancelled:()=>true,__dittyReadBytes:()=>assert.fail('instrument read')});
   await request('/song/play.wav?song=textmeback&text=La','GET',null,499);
-  assert.equal(calls,0);
 });
 
-test('native tensor IO reaches the real instrument mix, voice credit and cached WAV',async()=>{
-  const phases = [], calls = [];
-  const tensor = n => ({type:'float32',dims:[1,n],data:new Float32Array(n)});
-  const request = load({
-    __dittyProgress:phase=>phases.push(phase),
-    __dittyORT:(path,feeds)=>{
-      calls.push(path);
-      assert.ok(path.startsWith('backend/singers/diffsinger/voices/nishiren/'));
-      if (path.endsWith('linguistic.onnx')) {
-        assert.equal(feeds.tokens.data.constructor.name,'BigInt64Array');
-        return {encoder_out:tensor(feeds.tokens.data.length)};
-      }
-      if (path.endsWith('dur.onnx')) return {ph_dur_pred:tensor(feeds.ph_midi.data.length)};
-      if (path.endsWith('variance.onnx')) {
-        assert.equal(feeds.retake.type,'bool');
-        const n = feeds.pitch.data.length;
-        return {breathiness_pred:tensor(n),voicing_pred:tensor(n),tension_pred:tensor(n)};
-      }
-      if (path.endsWith('acoustic.onnx')) return {mel:tensor(feeds.f0.data.length)};
-      if (path.endsWith('hifigan.onnx')) {
-        const waveform = tensor(feeds.f0.data.length*512);
-        for (let i=0;i<waveform.data.length;i++) waveform.data[i] = .25*Math.sin(2*Math.PI*330*i/44100);
-        return {waveform};
-      }
-      throw Error('Unexpected model '+path);
-    },
-  });
-  const query = '?song=textmeback&text=La&voice=pop';
-  const {id} = await request('/song/timing'+query);
-  const take = await request('/song/play.wav'+query);
-  assert.equal(take.headers['X-Render-Id'],id);
-  const wav = Buffer.from(take.base64,'base64');
-  assert.equal(wav.toString('ascii',0,4),'RIFF');
-  assert.equal(wav.readUInt32LE(24),44100);
-  assert.equal(wav.readUInt32LE(4),wav.length-8);
-  assert.ok(wav.length>1_000_000 && wav.subarray(0,512).includes('Nishiren'));
-  assert.ok(wav.subarray(-44100).some(b=>b!==0),'instrumental outro');
-  assert.deepEqual(phases.slice(-2),['band','mix']);
-  const count = calls.length;
-  assert.ok(count>=6);
-  assert.equal((await request('/song/play/'+id+'.wav')).base64,take.base64);
-  assert.equal((await request('/song/play.wav'+query)).base64,take.base64);
-  assert.equal((await request('/song/progress/'+id)).phase,'ready');
-  assert.equal(calls.length,count);
+test('Pop and Tenor sing offline and retain the current recording for export',async()=>{
+  const phases = [];
+  const request = load({__dittyProgress:phase=>phases.push(phase)});
+  const ids = [], digests = new Set();
+  for (const voice of ['pop','tenor']) {
+    const query = '?song=textmeback&text=Hello+again&voice='+voice;
+    const {id} = await request('/song/timing'+query);
+    ids.push(id);
+    const take = await request('/song/play.wav'+query);
+    assert.equal(take.headers['X-Render-Id'],id);
+    const wav = Buffer.from(take.base64,'base64');
+    assert.equal(wav.toString('ascii',0,4),'RIFF');
+    assert.equal(wav.readUInt32LE(24),44100);
+    assert.equal(wav.readUInt32LE(4),wav.length-8);
+    assert.ok(wav.length>1_000_000 && wav.subarray(0,512).includes('Ditty Revival Classic'));
+    assert.ok(wav.subarray(-44100).some(b=>b!==0),'instrumental outro');
+    digests.add(createHash('sha256').update(wav.subarray(2048)).digest('hex'));
+    assert.deepEqual(phases.slice(-2),['band','mix']);
+    const count = phases.length;
+    assert.equal((await request('/song/play/'+id+'.wav')).base64,take.base64);
+    assert.equal((await request('/song/play.wav'+query)).base64,take.base64);
+    assert.equal((await request('/song/progress/'+id)).phase,'ready');
+    assert.equal(phases.length,count);
+  }
+  assert.equal(digests.size,2);
+  request.trimMemory();
+  await request('/song/play/'+ids[0]+'.wav','GET',null,404);
+  await request('/song/play/'+ids[1]+'.wav');
 });

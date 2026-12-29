@@ -9,7 +9,6 @@ const root = resolve(here, '../..');
 const require = createRequire(import.meta.url);
 const modules = join(here, 'node_modules');
 const deps = {
-  'onnxruntime-node': join(here, 'inference.js'),
   'node:crypto': join(here, 'digest.js'),
   'node:fs': join(here, 'resources.js'),
   'node:path': join(here, 'paths.js'),
@@ -24,7 +23,7 @@ const deps = {
 };
 
 // The static scores ship inside the script. Web assets, instrument samples,
-// dictionaries and user-installed voice files stay outside JavaScript.
+// and dictionaries stay outside JavaScript.
 async function scores() {
   const base = join(root, 'backend/songs');
   const names = (await readdir(base)).filter(name=>name.endsWith('.json') && !name.startsWith('_')).sort();
@@ -49,7 +48,7 @@ async function notices() {
 const platform = {
   name:'javascriptcore',
   setup(bundler) {
-    bundler.onResolve({filter:/^(node:|onnxruntime-node$|midi-file$|fft\.js$)/}, ({path}) => {
+    bundler.onResolve({filter:/^(node:|midi-file$|fft\.js$)/}, ({path}) => {
       if (!Object.hasOwn(deps, path)) throw Error('Unsupported iOS dependency ' + path);
       return {path:deps[path]};
     });
