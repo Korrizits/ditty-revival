@@ -22,7 +22,8 @@
     "test:web": "node --test backend/tools/browser-test.mjs",
     "build:songs": "node backend/tools/build-songs.mjs",
     "build:featured": "node backend/tools/featured.mjs",
-    "build:gifs": "node backend/tools/gifs.mjs"
+    "build:gifs": "node backend/tools/gifs.mjs",
+    "build:listen": "node backend/tools/listen/build.mjs"
   },
   "dependencies": {
     "@napi-rs/canvas": "1.2.1",

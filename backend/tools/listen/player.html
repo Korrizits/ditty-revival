@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' data:; img-src data:; font-src data:; base-uri 'none'; object-src 'none'">
+<title>Ditty — Compare singers</title><link rel="icon" href="data:image/svg+xml;base64,%ICON%">
+<style>
+%FONTS%
+%CSS%
+</style>
+</head><body>
+<main>
+<header>%LOGO%<a id="compose" href="%STUDIO%" target="_blank" rel="noopener">Use this singer <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg></a></header>
+<output id="err" role="alert"></output>
+<div class="shell">
+<section class="player" aria-label="Text Me Back">
+<button class="display" aria-label="Play or pause the lyric preview"><canvas width="480" height="480"></canvas></button>
+<div class="identity"><div><p id="who" aria-live="polite"></p><p id="hint"></p></div><small id="detail"></small></div>
+<div class="position"><span id="elapsed">0.0</span><input type="range" min="0" max="7.5" step=".01" value="0" aria-label="Playback position"><span id="length">7.5s</span></div>
+<div class="transport">
+<button id="again" disabled aria-label="Swap with last singer" title="Swap with last singer"></button>
+<button id="prev" aria-label="Previous singer" title="Previous singer"></button>
+<button id="mainPlay" aria-label="Play"></button>
+<button id="next" aria-label="Next singer" title="Next singer"></button>
+<button id="loop" aria-label="Repeat current take" title="Repeat current take" aria-pressed="false"></button>
+</div>
+<small id="byline"></small>
+</section>
+<section class="choice">
+<div class="headbar"><h1>Compare singers</h1><span id="counter"></span></div>
+<p class="intro">Pick a voice to hear <i>Text Me Back</i>. Switch singers or turn the band off without losing your place.</p>
+<div class="switch" role="group" aria-label="Version"><button id="music" aria-pressed="true">With music</button><button id="solo" aria-pressed="false">Vocals only</button></div>
+<div id="groups"></div>
+</section>
+</div>
+<footer><span>Ditty Revival · Offline player</span><button id="about">Credits and shortcuts</button></footer>
+<dialog><div class="headbar"><h2>Listening to the revival</h2><button id="close">Done</button></div>
+<p>Press Space to play or pause, ← or → to switch singers, A to return to the last one and L to loop. English and Spanish takes use different messages. Both versions of each preset use exactly the same vocal take.</p>
+<p>Independent singers perform the revival’s original song <i>Text Me Back</i>. This player contains no recordings from the original Ditty service. When your studio is running, select <b>Use this singer</b> to write a new message with the selected voice and delivery.</p>
+<p>Noncommercial listening. Retain the voice credits. <a href="https://github.com/Korrizits/ditty-revival/blob/main/backend/singers/diffsinger/README.md" target="_blank" rel="noopener">Nishiren DS v2.1 (Nishiren Gard) by Gardanana and Aceloid 01 by ArtSpace 02 /Aden 03</a>. PC-NSF-HiFiGAN by OpenVPI, CC BY-NC-SA 4.0.</p>
+<p><a href="https://github.com/Korrizits/ditty-revival/blob/main/backend/singers/utau/README.md" target="_blank" rel="noopener">Guest singers</a> include J-LYN by vlbonnie, Canary Arpasing by JAE VOCAL PROJECT and Mina Moonrise, and Ser0 by Purpled and JAE VOCAL PROJECT. GeneralUser GS instruments by S. Christian Collins.</p>
+<details><summary>Code and font licenses</summary><pre>%NOTICES%</pre></details>
+</dialog>
+</main>
+<script id="takes" type="application/json">%AUDIO%</script>
+<script type="module">%PLAYER%</script>
+</body></html>
