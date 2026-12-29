@@ -15,7 +15,7 @@ export function leadPhrases(score) {
   if (!score.notes.length) return [];
   dictionary ??= loadCmudict(join(import.meta.dirname,'../../assets/english/cmudict.dict'));
   const rap = score.style === 'rap';
-  const spanishPhones = score.voice?.language==='es' && score.voice?.bank!=='classic';
+  const spanishPhones = score.voice?.language==='es';
   const sung = buildUnits(assignPhonemes(dictionary,score.notes,spanishPhones));
   const connected = score.exact ? rearticulate(sung) : sung;
   const units = rap ? clipRap(connected) : connected;
@@ -26,7 +26,7 @@ export function leadPhrases(score) {
   let first = 0;
   for (let i=0; i<units.length; i++) {
     const next = units[i+1];
-    // Leave long instrumental breaks out of the neural render. Short
+    // Leave long instrumental breaks out of the vocal render. Short
     // rests stay in context for cross-word consonants and phrase rhythm.
     if (next && next.startSec - units[i].endSec < .65) continue;
     const groups = vowelGroups(units.slice(first,i+1),gap);
@@ -90,37 +90,4 @@ function vowelGroups(units,gap) {
     g.length = (next?.at ?? end)-g.at;
   }
   return groups;
-}
-
-// The duration network predicts relative lengths. Fit them back to
-// the exact melody timeline by rounding cumulative phone boundaries.
-export function phoneLengths(groups, prediction) {
-  const result = [];
-  for (const [index,{phones,length}] of groups.entries()) {
-    const weights = phones.map((_,i)=>Math.max(.01, prediction[result.length+i]));
-    const sum = weights.reduce((a,b)=>a+b,0);
-    if (!Number.isFinite(sum)) throw Error('Invalid phoneme duration prediction');
-    let used = 0, cumulative = 0;
-    for (const [j,weight] of weights.entries()) {
-      cumulative += weight;
-      const remaining = phones.length-1-j;
-      const end = Math.max(used+1, Math.min(length-remaining,Math.round(length*cumulative/sum)));
-      result.push(end-used);
-      used = end;
-    }
-    // A very short final nasal can disappear into the trailing rest
-    // ("phone" loses the n). Take a little from the sustained vowel.
-    // At a phrase start give unvoiced stops time to open before the beat.
-    // Never borrow frames from an adjacent syllable or a consonant cluster.
-    if (phones.length===2) {
-      const nasal = ['m','n','ng'].includes(phones[1]) && groups[index+1]?.phones[0]==='SP';
-      const stop = phones[0]==='SP' && ['p','t','k'].includes(phones[1]);
-      const min = stop ? Math.min(8,Math.floor(length*.4))
-        : nasal ? Math.min(7,Math.floor(length*.24)) : 0;
-      const extra = Math.max(0,min-result.at(-1));
-      result[result.length-2] -= extra;
-      result[result.length-1] += extra;
-    }
-  }
-  return result;
 }

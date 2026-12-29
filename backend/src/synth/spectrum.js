@@ -1,5 +1,6 @@
 import { predictFrames } from './acoustic.js';
 import { noise } from './dsp.js';
+import { isVowel } from './g2p.js';
 
 const linear = db=>10**(.05*db);
 const limited = (x,lo,hi)=>Math.min(hi,Math.max(lo,x));
@@ -38,6 +39,9 @@ function dynamics(y,phone,u,voice) {
     air += Math.min(2.4*breath,Math.max(0,level-air+3));
     level -= breath*1.1;
   }
+  // A little aspiration travels with sustained vowels. Leave headroom
+  // for the pitch even on the softest delivery, without dulling /s/ or /f/.
+  if (isVowel(phone)) air = Math.min(air,level-17+1.25*breath);
   return [linear(level),linear(air)];
 }
 
@@ -74,10 +78,16 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
   const power = widths(bands);
   const random = noise(seed);
   const movement = new Float32Array(order);
+  const lower = voice.layer==='tenor';
   const tension = voice.tension ?? 0;
   const tilt = (voice.color ?? 0)+tension;
   predictFrames(singer,frequency,segments,(i,y,segment,u)=>{
-    const [gain,breath] = dynamics(y,segment.phone,u,voice);
+    let [gain,breath] = dynamics(y,segment.phone,u,voice);
+    if (segment.sound==='rr' || segment.sound==='dx') {
+      const taps = segment.sound==='rr' ? 3 : 1;
+      gain *= 1-.91*Math.sin(Math.PI*u*taps)**6;
+    }
+    if (lower) breath *= .76;
     const base = i*order;
     const band = i*bands.length;
     let weight = 0;
@@ -87,9 +97,18 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
       movement[j] = movement[j]*.84+random()*1.19;
       const db = y[2+j]*13-26;
       const brightness = tilt*Math.min(2.5,(j-1)*.42);
-      const value = linear(limited(1.16*db+movement[j]+brightness,-75,3));
+      // Keep the lower vowels concentrated around their dominant partials.
+      const hz = (j+1)*frequency[i];
+      const shape = lower ? 1.38*db-4*Math.exp(-9*Math.log2(hz/2880)**2) : 1.16*db;
+      const value = linear(limited(shape+movement[j]+brightness,-75,3));
       tonal[base+j] = value;
       weight += value*value;
+    }
+    // A strong formant can mask the fundamental of a sustained vowel.
+    if (isVowel(segment.phone) && tonal[base]**2<weight*.019) {
+      weight -= tonal[base]**2;
+      tonal[base] = Math.sqrt(weight*.019);
+      weight += tonal[base]**2;
     }
     const amplitude = gain*(segment.emphasized ? 1.16 : 1)/Math.sqrt(Math.max(1e-12,weight));
     for (let j=0; j<order; j++) tonal[base+j] *= amplitude;

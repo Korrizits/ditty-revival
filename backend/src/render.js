@@ -38,8 +38,7 @@ export function monitorRender(state) {
   };
 }
 
-// Capture one performance. Diffusion samples noise, so two calls to sing()
-// can differ even when the words, voice and pitch curve are identical.
+// Capture one performance for the solo, the mix and the video.
 export async function renderVocal(plan, progress = ()=>{}) {
   const engine = singerName(plan.score.voice);
   progress('preparing');
@@ -49,7 +48,7 @@ export async function renderVocal(plan, progress = ()=>{}) {
     return vocalChain(raw,SAMPLE_RATE,{tone:'classic',voice,tempo,reverbMix:voice?.room ?? .045});
   }
   return vocalChain(raw, SAMPLE_RATE, {
-    tone: engine==='diffsinger' ? 'neural' : engine==='utau' ? 'singer' : 'tts', voice: plan.score.voice,
+    tone: engine==='utau' ? 'singer' : 'tts', voice: plan.score.voice,
   });
 }
 

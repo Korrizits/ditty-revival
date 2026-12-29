@@ -8,6 +8,12 @@ The reference set was 31 different messages over a common accompaniment in two l
 
 The profile predicts two levels, 30 harmonic amplitudes and 24 noise bands. It has two hidden layers of 160 and 132 units. The fitting process used a weighted robust loss, reduced the influence of ambiguous boundaries, and kept the best validation checkpoint. A few phones were rare. In particular, the source material provided little coverage of /ɔɪ/ and /tʃ/.
 
+## Lower lead
+
+The first lower profile uses seven additional messages from the two supplied compilations. A separate pass estimated the echo and excluded repeated tails, breaths from neighbouring clips and instrumental passages from the labelled regions. I marked 388 sounds over 76.59 seconds, then refined their boundaries using voicing, timing, changes in spectral shape and a phoneme recognizer.
+
+The lower register uses 46 harmonics, a 242 Hz centre and the same 24 noise bands. Its initial parameters come from the high profile with its frequency grid rescaled. Six messages provided 12,946 frames for fitting. The remaining 2,372 frames served as a check on unfamiliar phrases. To keep the less frequent consonants usable, the fit also included lightly weighted predictions from the high profile. A listening comparison of new lines helped select the tenth training pass. Lower-voice references differ in tone and recording quality, so this is a starting point for several presets. It is not evidence that those presets came from one performer.
+
 ## File format
 
 - `reference` gives the register centre in Hz. Pitch features use semitone distances from it.

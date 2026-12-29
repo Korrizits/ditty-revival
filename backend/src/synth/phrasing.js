@@ -141,6 +141,11 @@ const inflections = {
     vibratoHz:5.9, vibratoDepth:.115, vibratoGrow:.14, vibratoDelay:.183,
     minVibratoNote:.31, vibratoRamp:.066, vibratoAm:.02,
   },
+  tenor: {
+    glideSec:.024, glidePerSemi:.009, maxGlideSec:.11, overshoot:.04,
+    scoopSemis:1.55, scoopSec:.087, vibratoDepth:.12, vibratoDelay:.28,
+    vibratoHz:5.8, vibratoRamp:.11, minVibratoNote:.4,
+  },
   opera: { vibratoHz: 5.45, vibratoDepth: .7, vibratoDelay: .25, minVibratoNote: .38, vibratoRamp: .2, scoopSemis: 2 },
   soul: { glideSec: .095, maxGlideSec: .175, scoopSec: .18, scoopSemis: 2.3, vibratoDepth: .39, vibratoDelay: .32 },
   haunt: { vibratoHz: 3.1, vibratoDepth: .53, vibratoDelay: .16, minVibratoNote: .3, glideSec: .11, maxGlideSec: .2 },

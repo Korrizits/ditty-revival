@@ -61,7 +61,7 @@ test('song notation parses notes, sharps/flats and rests', () => {
 test('registers share the same key, melody shape and downbeat', () => {
   for (const id of ['twinkle','symphonyforty','popgoestheweasel']) {
     const take = role => planRender(songs.get(id),'Can you hear me now?', '', 'natural',role).score;
-    const a = take({id:'tenor',shift:-12,bank:'aceloid',layer:'normal'}), b = take({id:'pop',shift:0,bank:'nishiren',layer:'Standard'});
+    const a = take({id:'tenor',shift:-12,bank:'classic',layer:'tenor'}), b = take({id:'pop',shift:0,bank:'classic',layer:'pop'});
     assert.equal(a.downbeatSec,b.downbeatSec);
     assert.deepEqual(a.notes.map(n=>[n.startSec,n.midi+12]),b.notes.map(n=>[n.startSec,n.midi]));
     assert.ok(b.notes.every(n=>n.midi<=79));

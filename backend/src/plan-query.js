@@ -1,8 +1,7 @@
 import { planRender } from './timing.js';
 import { subjects } from './video/loops.js';
 import { lookById } from './video/filters.js';
-import { singerName } from './synth/index.js';
-import { missingSinger, roleFor } from './voices.js';
+import { roleFor } from './voices.js';
 
 const MAX_TEXT_LENGTH = 500;
 
@@ -24,7 +23,6 @@ export function planFromQuery(url, lookup, res) {
   if (!['auto', 'natural', 'hardtune', 'rap'].includes(style)) return { status: 400, error: 'Unknown singing style' };
   const selected = url.searchParams.get('voice') || 'auto';
   const voice = roleFor(song, selected);
-  if (!voice && selected === 'auto' && singerName() === 'diffsinger') return {status:503,error:missingSinger(song)};
   if (!voice && selected !== 'auto') return { status: 400, error: 'Unknown or unavailable singer' };
   const plan = planRender(song, text, cleanText, style, voice);
   const loop = url.searchParams.get('loop');

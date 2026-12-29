@@ -1,4 +1,5 @@
 import pop from '../../assets/classic/pop.json' with {type:'json'};
+import tenor from '../../assets/classic/tenor.json' with {type:'json'};
 import { compileSinger } from './acoustic.js';
 import { midiToHz } from './dsp.js';
 import { HOP, leadPhrases } from './lead-timing.js';
@@ -7,6 +8,7 @@ import { resample } from './resample.js';
 import { spectrum } from './spectrum.js';
 
 const high = compileSinger(pop);
+const low = compileSinger(tenor);
 const frames = hop=>Math.round(hop*HOP*FRAME_RATE/SAMPLE_RATE);
 
 // Typical consonant lengths in milliseconds. For a cluster, reserve a
@@ -15,7 +17,13 @@ const frames = hop=>Math.round(hop*HOP*FRAME_RATE/SAMPLE_RATE);
 const durations = {
   b:61,ch:79,d:55,dh:47,f:69,g:54,hh:56,jh:70,k:66,l:74,m:79,n:68,ng:68,
   p:64,r:69,s:82,sh:80,t:61,th:65,v:62,w:73,y:61,z:76,zh:74,gs:38,
+  dx:36,rr:92,ny:86,x:79,yy:61,dd:47,tt:61,vw:61,
 };
+
+// Retain the Spanish articulation through scheduling. The timbre model
+// shares sounds across languages, with distinct timing for a tap, a
+// trill, and both halves of a palatal nasal.
+const shared = {dx:'r',rr:'r',ny:'n',x:'hh',yy:'y',dd:'dh',tt:'t',vw:'b',SP:'sp'};
 
 export function articulate(phrase,style) {
   const segments = [];
@@ -39,9 +47,17 @@ export function articulate(phrase,style) {
     }
     let at = start;
     for (let i=0; i<phones.length; i++) {
-      const phone = phones[i]==='SP' ? 'sp' : phones[i];
-      segments.push({phone,start:at,stop:points[i],emphasized:group.emphasized && i===0});
-      at = points[i];
+      const sound = phones[i];
+      const phone = shared[sound] ?? sound;
+      const stop = points[i];
+      const emphasized = group.emphasized && i===0;
+      if (sound==='ny' && stop-at>1) {
+        const mid = at+Math.round(.6*(stop-at));
+        segments.push({phone:'n',start:at,stop:mid},{phone:'y',start:mid,stop});
+      } else {
+        segments.push({phone,sound,start:at,stop,emphasized});
+      }
+      at = stop;
     }
   }
   return segments;
@@ -60,13 +76,14 @@ export function pitchFrames(phrase) {
 
 export function singClassic(score,sampleRate=SAMPLE_RATE,progress=()=>{}) {
   const voice = score.voice ?? {};
+  const singer = voice.layer==='tenor' ? low : high;
   const out = new Float32Array(Math.ceil((score.durationSec+1.5)*SAMPLE_RATE));
   progress('timing');
   for (const phrase of leadPhrases(score)) {
     const segments = articulate(phrase,score.style);
     const frequency = pitchFrames(phrase);
     progress('expression');
-    const frames = spectrum(high,frequency,segments,voice,phrase.start+17879);
+    const frames = spectrum(singer,frequency,segments,voice,phrase.start+17879);
     progress('singing');
     const pcm = synthesize(frames);
     const start = phrase.start*HOP;

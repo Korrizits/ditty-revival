@@ -26,7 +26,7 @@ export function delivery(score,voice) {
   const melismatic = onsets.length < score.notes.length * .9;
   // Short repeats on an upbeat hook read as stepped speech. A word
   // stretched over the same fast backing still deserves its long glide.
-  const hook = voice?.bank==='nishiren' && ['pop','power'].includes(voice.id)
+  const hook = voice?.bank==='classic' && ['pop','power'].includes(voice.id)
     && score.tempo>=110 && !score.exact && rate>=2.5;
   const quick = short.length / onsets.length >= .46 && rate >= (melismatic ? 2.65 : 2.1);
   return hook || quick || rate >= 3.1 || median < .216 ? 'hardtune' : 'natural';

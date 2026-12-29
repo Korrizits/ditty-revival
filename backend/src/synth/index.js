@@ -1,20 +1,19 @@
 import { spawn } from 'node:child_process';
 import { singUtau, voiceCredit } from './utau.js';
 import { decodeWav } from '../audio.js';
-import { neuralBank } from './lead.js';
 import { singClassic } from './classic.js';
 
 export function singerName(voice) {
   if (process.env.SINGER_CMD) return 'external';
-  if (!process.env.UTAU_VOICE && voice?.bank==='classic') return 'classic';
-  if (process.env.UTAU_VOICE || !neuralBank(voice)) return 'utau';
-  return 'diffsinger';
+  if (process.env.UTAU_VOICE) return 'utau';
+  if (!voice?.bank || voice.bank==='classic') return 'classic';
+  if (['jlyn','canary','ser0'].includes(voice.bank)) return 'utau';
+  throw Error('Unknown singer');
 }
 
 export function singerCredit(voice) {
   switch (singerName(voice)) {
     case 'classic': return 'voice: Ditty Revival Classic';
-    case 'diffsinger': return neuralBank(voice).credit;
     case 'utau': return voiceCredit(voice);
     default: return null;
   }
@@ -23,18 +22,12 @@ export function singerCredit(voice) {
 export function recordingTags(title, voice) {
   const credit = singerCredit(voice);
   if (!credit) return { title };
-  const comment = singerName(voice)==='diffsinger' ? credit+' · '+neuralBank(voice).terms
-    : credit;
-  return { title, artist:credit.replace(/^voice: /,''), comment };
+  return { title, artist:credit.replace(/^voice: /,''), comment:credit };
 }
 
 export async function sing(score, sampleRate, progress) {
   if (process.env.SINGER_CMD) return singExternal(process.env.SINGER_CMD, score, sampleRate);
   if (singerName(score.voice)==='classic') return singClassic(score,sampleRate,progress);
-  if (singerName(score.voice)==='diffsinger') {
-    const {singDiffSinger} = await import('./diffsinger.js');
-    return singDiffSinger(score,sampleRate,progress);
-  }
   return singUtau(score, sampleRate);
 }
 

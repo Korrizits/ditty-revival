@@ -1,40 +1,37 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dirname, join } from 'node:path';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { loadSongs } from '../src/songs.js';
 import { planRender } from '../src/timing.js';
 import { installedVoices, roleFor, voiceList } from '../src/voices.js';
 import { recordingTags, singerName } from '../src/synth/index.js';
-import { LEAD_CREDIT, LEAD_TERMS, leadInstalled, lead as popBank, tenor } from '../src/synth/lead.js';
-import { leadPhrases, phoneLengths, HOP, RATE } from '../src/synth/lead-timing.js';
+import { articulate, pitchFrames } from '../src/synth/classic.js';
+import { leadPhrases, HOP, RATE } from '../src/synth/lead-timing.js';
 import { example } from '../../web/example.js';
 
 const sample = (word,wordIndex,midi,startSec,durationSec,hold=false) =>
   ({lyric:word,word,wordIndex,midi,startSec,durationSec,hold});
 const time = frames=>frames*HOP/RATE;
-const lead = {bank:'nishiren',id:'pop',shift:0,layer:'Standard'};
+const lead = {bank:'classic',id:'pop',shift:0,layer:'pop'};
 const songs = loadSongs(join(import.meta.dirname,'../songs'));
 
 test('Pop uses the same singer and credit in the editor, Home, WAV and MP4', t=>{
   if (process.env.SINGER_CMD || process.env.UTAU_VOICE) return t.skip('Custom singer configured');
   const song = songs.get(example.songId);
-  assert.equal(singerName(),'diffsinger');
+  assert.equal(singerName(),'classic');
   assert.equal(example.voice,'pop');
-  assert.equal(roleFor(song,'auto',installedVoices().filter(v=>v.bank!=='nishiren')),undefined,
+  assert.equal(roleFor(song,'auto',installedVoices().filter(v=>v.bank!=='classic')),undefined,
     'the lead cannot silently fall back to a recorded singer');
-  if (!leadInstalled()) return t.skip('Run npm run setup:lead for model tests');
   const voice = roleFor(song);
   assert.equal(voice.bank,lead.bank);
   assert.equal(voice.layer,lead.layer);
   assert.equal(voice.id,example.voice);
-  const bank = voiceList().filter(v=>v.bank==='nishiren');
-  assert.deepEqual(bank.map(v=>v.id),['pop','soul','power','falsetto','whisper','aria','spanish','bright']);
-  for (const v of bank) assert.equal(v.credit,LEAD_CREDIT);
+  const high = voiceList().filter(v=>v.group==='High voices');
+  assert.deepEqual(high.map(v=>v.id),['pop','soul','power','falsetto','whisper','aria','spanish','bright']);
+  for (const v of high) assert.equal(v.credit,'voice: Ditty Revival Classic');
   const tags = recordingTags(song.Song.title,voice);
-  assert.equal(tags.artist,LEAD_CREDIT.slice(7));
-  assert.ok(tags.comment.includes(LEAD_TERMS));
+  assert.equal(tags.artist,'Ditty Revival Classic');
+  assert.equal(tags.comment,high[0].credit);
 });
 
 test('fast syllables step but a sparse lyric still glides on the same song', t=>{
@@ -46,47 +43,23 @@ test('fast syllables step but a sparse lyric still glides on the same song', t=>
   assert.equal(planRender(song,example.text,'','natural',lead).score.style,'natural');
 });
 
-test('all default roles use the released neural modes, including when guests are installed', t=>{
+test('all song defaults and 19 editor roles work without installing a voice', t=>{
   if (process.env.SINGER_CMD || process.env.UTAU_VOICE) return t.skip('Custom singer configured');
-  const voices = installedVoices();
-  assert.equal(voices.filter(v=>singerName(v)==='diffsinger').length,19);
-  for (const bank of [popBank,tenor]) {
-    const modes = voices.filter(v=>v.bank===bank.id);
-    assert.deepEqual(new Set(modes.map(v=>v.layer)),new Set(bank.layers));
-    for (const voice of modes) {
-      const tags = recordingTags('Example',voice);
-      assert.equal(tags.artist,bank.credit.slice(7));
-      assert.ok(tags.comment.includes(bank.terms));
-    }
+  const voices = installedVoices().filter(v=>singerName(v)==='classic');
+  assert.equal(voices.length,19);
+  assert.equal(new Set(voices.map(v=>v.id)).size,19);
+  assert.equal(voiceList().filter(v=>v.group==='Lower voices').length,11);
+  for (const voice of voices) {
+    assert.equal(recordingTags('Example',voice).artist,'Ditty Revival Classic');
+    assert.ok(['pop','tenor'].includes(voice.layer));
   }
   for (const song of songs.values()) {
     const automatic = roleFor(song);
     assert.ok(automatic);
-    assert.equal(singerName(automatic),'diffsinger',song._id);
+    assert.equal(singerName(automatic),'classic',song._id);
   }
-  assert.equal(roleFor({reference:{voice:'voctro_en_mrap1_v2'}}).layer,'rhytmic');
-  assert.equal(roleFor({},'tenor',voices.filter(v=>v.bank!==tenor.id)),undefined);
-});
-
-test('check every model, dictionary and mode before offering a neural singer',()=>{
-  const dir=mkdtempSync(join(tmpdir(),'ditty-bank-check-'));
-  try {
-    for (const bank of [popBank,tenor]) {
-      for (const file of bank.required) {
-        const path=join(dir,file);
-        mkdirSync(dirname(path),{recursive:true});
-        writeFileSync(path,'stub');
-      }
-      assert.ok(bank.installed(dir));
-      const last = join(dir,bank.required.at(-1));
-      writeFileSync(last,'');
-      assert.equal(bank.installed(dir),false);
-      rmSync(last);
-      assert.equal(bank.installed(dir),false);
-    }
-  } finally {
-    rmSync(dir,{recursive:true,force:true});
-  }
+  assert.equal(roleFor({reference:{voice:'voctro_en_mrap1_v2'}}).style,'rap');
+  assert.equal(roleFor({},'tenor',voices.filter(v=>v.layer==='pop')),undefined);
 });
 
 test('both Spanish roles preserve taps, trills, ñ and vowels before synthesis',()=>{
@@ -100,7 +73,7 @@ test('both Spanish roles preserve taps, trills, ñ and vowels before synthesis',
 });
 
 test('a sustained falsetto keeps one vowel across pitch changes and releases its coda once',()=>{
-  const voice = {...lead,id:'falsetto',layer:'Sweet'};
+  const voice = {...lead,id:'falsetto'};
   const [{groups,midi,start}] = leadPhrases({voice,style:'hardtune',notes:[
     sample('sing',0,67,.25,.26),sample('sing',0,70,.51,.33,true),sample('back',1,69,.84,.3),
   ]});
@@ -132,16 +105,15 @@ test('zero-count-in imports preserve pickup consonants and rest before a held vo
   assert.ok(time(parts[0].start+parts[0].frames)<time(parts[1].start));
 });
 
-test('different predicted phone ratios cannot change the melody clock',()=>{
-  const groups=[{phones:['s','t','r','ay'],length:7},{phones:['ih','z'],length:13}];
-  for (const prediction of [[0,4,22,1,1,1],[12,.1,0,.1,.2,12],[0,0,0,0,0,0]]) {
-    const lengths = phoneLengths(groups,prediction);
-    assert.equal(lengths.length,6);
-    assert.ok(lengths.every(n=>Number.isInteger(n)&&n>0));
-    assert.equal(lengths.slice(0,4).reduce((a,b)=>a+b),7);
-    assert.equal(lengths[4]+lengths[5],13);
-  }
-  assert.throws(()=>phoneLengths(groups,[1,2,3]),/duration prediction/);
+test('the Spanish singer distinguishes taps and trills and connects both halves of ñ',()=>{
+  const song=songs.get('textmeback');
+  const {score}=planRender(song,'La niña corre y mira la luna.','','natural',roleFor(song,'spanish'));
+  const phones=leadPhrases(score).flatMap(p=>articulate(p,score.style));
+  for (const sound of ['rr','dx']) assert.equal(phones.find(p=>p.sound===sound)?.phone,'r');
+  const index=phones.findIndex(p=>p.phone==='n' && p.sound===undefined);
+  assert.ok(index>=0);
+  assert.equal(phones[index+1].phone,'y');
+  assert.equal(phones[index].stop,phones[index+1].start);
 });
 
 test('hard tune, natural and rap give every syllable time on every bundled arrangement',()=>{
@@ -151,6 +123,9 @@ test('hard tune, natural and rap give every syllable time on every bundled arran
     assert.ok(phrases.length>0,song._id);
     for (const p of phrases) {
       assert.equal(p.midi.length,p.frames);
+      const phones=articulate(p,style);
+      assert.ok(phones.every(s=>s.stop>s.start),song._id);
+      assert.equal(phones.at(-1).stop,pitchFrames(p).length,song._id);
       assert.ok(p.midi.every(Number.isFinite),song._id);
       assert.equal(p.groups.reduce((n,g)=>n+g.length,0),p.frames);
       assert.ok(p.groups.every(g=>g.length>=g.phones.length && g.phones.length>0),song._id);

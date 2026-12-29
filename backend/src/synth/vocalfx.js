@@ -24,30 +24,6 @@ const TONES = {
     biquad('peaking', 2400, 0.9, sr, 6),
     biquad('highshelf', 6500, 0.7, sr, 3),
   ],
-  // The neural source already supplies aspiration and a clear top end.
-  // Keep consonants present without turning sibilants into sharp peaks.
-  neural: sr => [
-    biquad('peaking', 370, .9, sr, -1.5),
-    biquad('peaking', 735, 2.1, sr, -2.8),
-    biquad('peaking', 1950, 1, sr, 3.6),
-    biquad('highshelf', 6100, .7, sr, 1.2),
-  ],
-  // The high lead can pile up energy in its second harmonic. Leave room
-  // for the vowel formants around 1 and 2 kHz without lifting every hiss.
-  lead: sr => [
-    biquad('peaking', 385, .88, sr, -2.8),
-    biquad('peaking', 792, 1.75, sr, -8.6),
-    biquad('peaking', 1110, 1.8, sr, .2),
-    biquad('peaking', 2390, 1.21, sr, 8.1),
-    biquad('highshelf', 6100, .7, sr, .8),
-  ],
-  tenor: sr => [
-    biquad('peaking', 340, .88, sr, -2.5),
-    biquad('peaking', 710, 2.1, sr, -1.7),
-    biquad('peaking', 1110, 1.6, sr, 1.8),
-    biquad('peaking', 2030, 1, sr, 4.7),
-    biquad('highshelf', 6100, .7, sr, 1.1),
-  ],
   pop: sr => [
     biquad('peaking', 350, .85, sr, -3.2),
     biquad('peaking', 716, 2.25, sr, -5.7),
@@ -60,8 +36,6 @@ const TONES = {
 export function vocalChain(x, sr, { reverbMix = 0.07, tone = 'tts', voice, tempo, breath = tone === 'tts' ? Number(process.env.VOICE_BREATH ?? 0.015) : 0 } = {}) {
   if (breath > 0) x = addBreath(x, sr, breath);
   if (tone === 'singer' && voice?.shift > -6) tone = 'pop';
-  if (tone === 'neural' && ['pop','spanish'].includes(voice?.id)) tone = 'lead';
-  if (tone === 'neural' && ['tenor','tenores','rap','lowrap'].includes(voice?.id)) tone = 'tenor';
   const stages = [biquad('highpass', 120, 0.7, sr), ...(TONES[tone] ?? TONES.tts)(sr)];
   // Exciter: saturate only the top end to add the bright harmonics a
   // purpose-built singing synth has and a soft TTS voice lacks.

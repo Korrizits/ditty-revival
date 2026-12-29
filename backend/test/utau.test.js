@@ -193,8 +193,8 @@ test('the optional J-LYN pitches stay separate from the default Country singer',
   const song = {_id:'oldmacdonald'};
   const country = roleFor(song);
   assert.equal(country.id,'country');
-  assert.equal(country.bank,'aceloid');
-  assert.match(singerCredit(country),/Aceloid 01/);
+  assert.equal(country.bank,'classic');
+  assert.match(singerCredit(country),/Ditty Revival Classic/);
   const voice = roleFor(song,'jlyn');
   if (!voice) return;
   assert.equal(voiceCredit(voice),'voice: J-LYN');
