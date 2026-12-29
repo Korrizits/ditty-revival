@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import ensemble from '../assets/classic/ensemble.json' with {type:'json'};
 import { compileSingers, predictFrames } from '../src/synth/acoustic.js';
+import { spectrum } from '../src/synth/spectrum.js';
 
 const singers = compileSingers(ensemble);
 const singer = singers.pop;
@@ -32,6 +33,32 @@ test('the compact singer conditions a vowel on context, pitch and elapsed time',
   assert.notDeepEqual(isolated[54],predict(['sp','ay','sp'],465)[54]);
   assert.equal(isolated[35],undefined);
   assert.equal(isolated[72],undefined);
+});
+
+test('she and see have distinct noise bands before the same vowel',()=>{
+  function middleBand(singer,phone) {
+    const pitch = new Float32Array(80).fill(singer.reference);
+    const {bands,air} = spectrum(singer,pitch,[
+      {start:0,stop:16,phone:'sp'}, {start:16,stop:32,phone}, {start:32,stop:80,phone:'iy'},
+    ]);
+    // Integrate over the centre of the consonant. The upper frequency
+    // bands are wider, so a bin count alone would bias this toward /sh/.
+    let total = 0, middle = 0;
+    for (let k=0; k<bands.length; k++) {
+      const width = (bands[k+1] ?? 17500)-(bands[k-1] ?? 75);
+      for (let i=19; i<29; i++) {
+        const power = width*air[i*bands.length+k]**2;
+        total += power;
+        if (bands[k]>1900 && bands[k]<4500) middle += power;
+      }
+    }
+    return middle/total;
+  }
+  for (const singer of [singers.pop, singers.tenor, singers.light, singers.alto]) {
+    assert.ok(middleBand(singer,'sh')>.47,singer.id);
+    assert.ok(middleBand(singer,'s')<.3,singer.id);
+  }
+  assert.ok(middleBand(singers.pop,'f')>middleBand(singers.pop,'s'));
 });
 
 test('every articulated phone has a finite, correctly sized prediction',()=>{

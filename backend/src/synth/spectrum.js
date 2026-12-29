@@ -20,7 +20,7 @@ const release = {
   ch:[.53,-24,4750], jh:[.66,-26,3810],
 };
 const hiss = {s:-28,z:-29,sh:-27.5,zh:-29,f:-31,th:-32,v:-33,hh:-23.4,dh:-32};
-const focus = {s:6830,z:6520,sh:4040,zh:4030,th:7950,f:7430,dh:4740,v:3540};
+const focus = {s:6830,z:6520,sh:2870,zh:4030,th:7950,f:7430,dh:4740,v:3540};
 // As the mouth opens or closes, the adjacent vowel briefly takes on
 // resonances from the consonant. The second formant moves towards here.
 const locus = {p:840,b:840,m:980,f:1060,v:1060,t:1800,d:1850,n:1810,g:2110,k:1760,
@@ -55,6 +55,9 @@ function dynamics(y,phone,u,breath,lower) {
     const edge = 5*(2*u-1)**2;
     air = limited(air,peak-edge,peak+3.4-.6*edge);
     if (phone==='hh') air += (lower ? 13.5 : 8)*(u-1)+1.2;
+    else if (phone==='sh') air += (lower ? 4.4 : 5.55)-3.86*(2*u-1)**2;
+    else if (phone==='f' && !lower) air += 3.38*(u-.47)+1.77;
+    else if (phone==='s' && !lower) air += 1.96-3.56*(2*u-1)**2;
     else if (phone==='f' || phone==='v' || phone==='th') air += 5.7*(u-.47);
     else air += .74-4.6*(2*u-1)**2;
   }
@@ -140,11 +143,23 @@ function colourNoise(db,hz,phone,lower,u,brightness,opening) {
       -3*limited(Math.log2(hz/4250),0,1.3);
   }
   if (focus[phone]) {
+    // Lip rounding leaves /sh/ a lower, broader peak than /s/.
+    // Let the centre move slightly between vowels.
+    if (phone==='sh') {
+      const centre = (lower ? 2540 : focus.sh)+310*Math.sin(Math.PI*u)+210*brightness;
+      return .26*db-.74*53+10.8*resonance(hz,centre,.34)+3.1*resonance(hz,5200,.3)
+        -1.37*resonance(hz,6980,.37)-7.13*limited((hz-9000)/4500,0,1);
+    }
+    // In the high voices /f/ has a diffuse hiss below the /s/ band.
+    if (!lower && phone==='f') {
+      return .74*db-.26*58+3.92*resonance(hz,2430,.82)-1.37*limited((hz-8700)/3750,0,1);
+    }
     const sibilant = phone==='s' || phone==='z';
     const movement = .83+.27*Math.sin(3.2*u)+.073*brightness;
     const formant = sibilant ? 8.15*resonance(hz,focus[phone]*movement,.32)
       -5.1*resonance(hz,7270,.38) : 4.7*resonance(hz,focus[phone],.41);
-    return .69*db-.31*(51+.005*Math.max(0,hz-10800))+formant;
+    return .69*db-.31*(51+.005*Math.max(0,hz-10800))+formant
+      +(!lower && phone==='s' ? 2.54*resonance(hz,2240,.96) : 0);
   }
   // Air through an open mouth follows the vowel. Suppress the narrow
   // whistle that makes an /h/ before a front vowel sound like an /s/.
