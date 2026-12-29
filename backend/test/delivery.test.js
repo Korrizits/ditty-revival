@@ -77,6 +77,26 @@ test('an airy vowel preserves its pitch, and /h/ and /s/ have their own noise le
   }
 });
 
+test('a breath takes the colour of the next vowel only when they touch',()=>{
+  for (const singer of [singers.pop,singers.tenor]) {
+    const {order,bands,reference}=singer;
+    const pitch = new Float32Array(96).fill(reference);
+    const onset = (vowel,start)=>spectrum(singer,pitch,[
+      {phone:'hh',start:7,stop:22},
+      {phone:vowel,start,stop:96},
+    ]);
+    const air = take=>take.air.subarray(9*bands.length,19*bands.length);
+    const hay = onset('ey',22), who = onset('uw',22);
+    assert.notDeepEqual(air(hay),air(who));
+    assert.ok(energy(air(hay))>0);
+    assert.ok(energy(hay.amplitudes.subarray(16*order,20*order))>0);
+    const gap = onset('ey',46);
+    assert.deepEqual(air(gap),air(onset('uw',46)));
+    assert.equal(energy(gap.air.subarray(25*bands.length,43*bands.length)),0);
+    assert.equal(energy(gap.amplitudes.subarray(25*order,43*order)),0);
+  }
+});
+
 test('registers use different spectra on the same fundamental and the same phoneme',()=>{
   for (const ph of ['aa','iy','ah','ow']) {
     const a=sound('pop',ph).tone(87,88), b=sound('tenor',ph).tone(87,88);
@@ -126,14 +146,14 @@ test('nasals swell and release without carrying a vowel across a gap',()=>{
   }
 });
 
-test('short voiced stop attacks end at the vowel boundary and repeat deterministically',()=>{
-  function render(phone,frames,next='aa') {
+test('voiced and aspirated stop attacks end at the vowel boundary and repeat deterministically',()=>{
+  function render(phone,frames,next='aa',lower=false) {
     const samples = new Float32Array(sampleAt(frames+10));
     const segments = [{start:5,stop:5+frames,phone},{start:5+frames,stop:10+frames,phone:next}];
-    releaseStops(samples,segments,895);
+    releaseStops(samples,segments,895,lower);
     return samples;
   }
-  for (const phone of ['b','d','g']) {
+  for (const phone of ['b','d','g','p','k','t']) {
     for (const frames of [1,4,12,18]) {
       const take = render(phone,frames);
       assert.ok(take.every(Number.isFinite));
@@ -141,6 +161,7 @@ test('short voiced stop attacks end at the vowel boundary and repeat determinist
       assert.equal(energy(take.subarray(sampleAt(5+frames))),0);
       assert.ok(energy(take)>0);
       assert.deepEqual(take,render(phone,frames));
+      assert.ok(energy(render(phone,frames,'aa',true))<energy(take));
       assert.ok(energy(render(phone,frames,'sp'))<energy(take)*.4);
     }
   }

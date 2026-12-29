@@ -26,8 +26,8 @@ const frames = hop=>Math.round(hop*HOP*FRAME_RATE/SAMPLE_RATE);
 // Values at fast and relaxed speeds. A single value stays fixed.
 const durations = {
   b:[61,64], ch:[79,80], d:[55,67], dh:[47,63], f:[69,73], g:[54,55],
-  hh:[56,63], jh:[70,80], k:[66,73], l:[74,96], m:[79,104], n:[68,98],
-  ng:[68,99], p:[64,71], r:[69,91], s:[82,80], sh:[80,83], t:[61,75],
+  hh:[65,86], jh:[70,80], k:[67,87], l:[74,96], m:[79,104], n:[68,98],
+  ng:[68,99], p:[64,79], r:[69,91], s:[82,80], sh:[80,83], t:[63,87],
   th:[65,68], v:[62,86], w:[73,95], y:[61,91], z:[76,96], zh:[74,83],
   gs:[38], dx:[36], rr:[92], ny:[86], x:[79], yy:[61], dd:[47], tt:[61], vw:[61],
 };
@@ -119,7 +119,7 @@ export function singClassic(score,sampleRate=SAMPLE_RATE,progress=()=>{}) {
     const frames = spectrum(singer,frequency,segments,voice,phrase.start+17879);
     progress('singing');
     const pcm = synthesize(frames);
-    releaseStops(pcm,segments,phrase.start+950);
+    releaseStops(pcm,segments,phrase.start+950,singer.lower);
     const start = phrase.start*HOP;
     const from = Math.max(0,-start), to = Math.min(pcm.length,out.length-start);
     for (let j=from; j<to; j++) {
