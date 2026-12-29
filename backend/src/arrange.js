@@ -121,3 +121,52 @@ function expand(words, reps) {
     })),
   );
 }
+
+// Some fast hooks answer the opening line with a complete closing phrase.
+// Prefer punctuation, then a conjunction or the start of a clause. A
+// repeated word keeps its original reading and display spelling.
+const conjunctions = new Set('and but so now because when then if while plus or y pero porque cuando entonces si'.split(' '));
+const subjects = new Set('i you he she we they it my your our his her yo tú él ella mi su'.split(' '));
+const lineLength = words=>words.reduce((n,w)=>n+w.syllables.length,0);
+
+export function fillRefrain(words,capacity) {
+  const length = lineLength(words);
+  if (!length || length>=capacity*.85) return words;
+  const out = [...words];
+  let used = length;
+  function answer(start,breath=true) {
+    if (breath) out[out.length-1] = {...out.at(-1),breathMark:true};
+    const line = words.slice(start);
+    out.push(...line.map(w=>({...w,repeat:true})));
+    used += lineLength(line);
+  }
+
+  // One or two words get short groups of about four syllables. Leave
+  // the remaining notes for sustains and an instrumental response.
+  const limit = Math.min(capacity,Math.max(12,3*length));
+  if (length<=4) {
+    const group = Math.max(1,Math.round(4/length));
+    for (let pass=1; used+length<=limit; pass++) answer(0,pass%group===0);
+    return out;
+  }
+  while (used+length<=limit && used<limit*.72) answer(0);
+  if (used>=limit*.85) return out;
+
+  // Find a complete ending that fits once, twice or three times. A
+  // natural break is worth leaving a few extra notes to the last word.
+  let best = Infinity, at = 0, copies = 0, count = 0;
+  for (let i=words.length-1; i>0; i--) {
+    count += words[i].syllables.length;
+    if (count>limit-used) break;
+    const word = words[i].word.toLowerCase();
+    const boundary = words[i-1].breathMark ? 0 : conjunctions.has(word) ? .78 : subjects.has(word) ? 2.6 : 3.8;
+    const lengthCost = count<3 ? 3.4 : .37*Math.max(0,count-10);
+    for (let k=1; k<=3 && used+k*count<=limit; k++) {
+      const slack = limit-used-k*count;
+      const value = .57*slack + boundary + .72*(k-1) + lengthCost;
+      if (value<best) { best=value; at=i; copies=k; }
+    }
+  }
+  for (let i=0; i<copies; i++) answer(at);
+  return out;
+}

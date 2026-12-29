@@ -4,7 +4,7 @@ import { buildScore } from './melody.js';
 import { roleFor } from './voices.js';
 import { findTrack, getChords, resolvePattern } from './songs.js';
 import { melodyOffsetBeats, transposeChord } from './music.js';
-import { FILL_SEC, WORD_SHARE, fillArrangement, melodyCapacity, exactCapacity } from './arrange.js';
+import { FILL_SEC, WORD_SHARE, fillArrangement, fillRefrain, melodyCapacity, exactCapacity } from './arrange.js';
 
 // Ditty clips ended on a ~3.5 s card showing the whole message while the
 // backing track played out (REFERENCE_ANALYSIS.md section 3).
@@ -71,7 +71,11 @@ export function planRender(song, text, cleanText, style = 'auto', voice = roleFo
   // Adding repetitions to an already fast passage makes the original
   // words harder to hear. Cap added words, never the typed message.
   const repeatTarget = exact ? exact.repeatTarget : Math.min(maxSyllables, Math.floor((fillSec-introSec)*2.85));
-  const sungWords = fillArrangement(words, Math.min(repeatTarget,Math.round(target * WORD_SHARE)));
+  // A written refrain specifies its target syllable count. An imported
+  // grid always keeps its own note limits and explicit rests.
+  const refrain = !song.melody.exact && song.melody.refrain;
+  const sungWords = refrain ? fillRefrain(words,Math.min(refrain,target,maxSyllables))
+    : fillArrangement(words, Math.min(repeatTarget,Math.round(target * WORD_SHARE)));
   const score = buildScore(song, sungWords, maxSyllables, target);
 
   // A very short line on a slow tune may hit the hold limits early.
@@ -82,8 +86,10 @@ export function planRender(song, text, cleanText, style = 'auto', voice = roleFo
     tail.durationSec += Math.min(gap, 1.2);
     score.durationSec += Math.min(gap, 1.2);
   }
+  // A held opening should keep its scoop even when the verse is fast.
+  const pickup = refrain && numSyllables<=target;
   score.style = style === 'auto'
-    ? (process.env.SINGING_STYLE ?? voice?.style ?? delivery(score,voice)) : style;
+    ? (process.env.SINGING_STYLE ?? voice?.style ?? (pickup ? 'natural' : delivery(score,voice))) : style;
   score.voice = voice;
   if (voice) {
     // Keep a catalog song in its listed key across singer auditions.

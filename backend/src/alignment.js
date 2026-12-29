@@ -59,6 +59,29 @@ function splitCounts(notes, beatSec, count, exact) {
   return splits;
 }
 
+// Preserve the sung pickup and the last held note of a refrain. Fit the
+// rest as a quick opening run that relaxes into a longer answer. Leave
+// these as preferences so a crowded message can still use every note.
+function shapeRefrain(notes,syllables,pickup,spb) {
+  const pickupNotes = notes.filter(note=>note.startBeat<pickup).length;
+  const count = syllables.length;
+  if (!pickupNotes || count<pickupNotes+3 || count>notes.length) return 0;
+  const seconds = notes.slice(pickupNotes,-1).reduce((sum,n)=>sum+n.beats*spb,0);
+  const space = Math.min(2.2*spb,seconds/(count-pickupNotes-1));
+  const base = Math.min(space,spb*.54);
+  for (const [j,s] of syllables.entries()) {
+    if (j<pickupNotes || j===count-1) {
+      s.target = (j<pickupNotes ? notes[j] : notes.at(-1)).beats*spb;
+      continue;
+    }
+    const u = (j-pickupNotes)/(count-pickupNotes-1);
+    const stretch = u<.37 ? .12 : u<.76 ? .84 : 2.4;
+    const stress = .9+.16*s.accent+.33*s.sentenceEnd;
+    s.target = Math.min(1.25,base+(space-base)*stretch)*stress;
+  }
+  return pickupNotes;
+}
+
 // Find the least disruptive assignment of the actual sung vowels to the
 // song. Each step consumes one or more notes (a held vowel), or subdivides
 // one note among several syllables. Instrumental rests stay where written.
@@ -79,6 +102,7 @@ export function alignPerformance(template, fitted, sung) {
       syllables[i].target = Math.max(.138,Math.min(.53,share*beatSec*weights[i]));
     }
   }
+  const pickupNotes = template.refrain && !template.exact ? shapeRefrain(notes,syllables,pickup,beatSec) : 0;
   const table = Array.from({length:m+1}, () => new Float64Array(n+1).fill(Infinity));
   const path = Array.from({length:m+1}, () => new Int16Array(n+1));
   // Short messages can leave an instrumental answer after a sentence.
@@ -94,6 +118,7 @@ export function alignPerformance(template, fitted, sung) {
   for (let i = 0; i < m; i++) {
     const note = notes[i], beat = note.startBeat - pickup;
     const splits = splitLimit[i];
+    const anchor = pickupNotes>0 && (i<pickupNotes || i===m-1);
     for (let j = 0; j < n; j++) {
       const prior = table[i][j];
       if (!Number.isFinite(prior)) continue;
@@ -109,12 +134,15 @@ export function alignPerformance(template, fitted, sung) {
         length += notes[i+k-1].beats * beatSec;
         if (!template.exact && k > 1 && length > (s.sentenceEnd ? 2.1 : 1.55)) break;
         const hold = (k-1) * (.63 - .35*s.accent - .24*s.sentenceEnd - .16*s.sentenceStart);
-        const value = prior + cost(s, beat, length, gaps[i+k-1], meter) + hold + breaks;
+        const crossesAnchor = k>1 && pickupNotes>0 && (i<pickupNotes || i+k===m);
+        const run = pickupNotes>0 && j<.48*n ? 1.15*(k-1) : 0;
+        const value = prior + cost(s, beat, length, gaps[i+k-1], meter) + hold + breaks
+          + run + (crossesAnchor ? 14 : 0);
         if (value < table[i+k][j+1]) {
           table[i+k][j+1] = value;
           path[i+k][j+1] = k;
         }
-        if (!s.sentenceEnd || j+1===n || gaps[i+k-1]>.075) continue;
+        if (i<pickupNotes || !s.sentenceEnd || j+1===n || gaps[i+k-1]>.075) continue;
         // Compare to a vowel held right through to the next phrase. The
         // written rests still have priority. Reward pickup into a strong beat.
         for (let skip=1; skip<=maxPause && i+k+skip<m; skip++) {
@@ -133,7 +161,7 @@ export function alignPerformance(template, fitted, sung) {
       }
       for (let k = 2; k <= Math.min(n-j,splits); k++) {
         const b = note.beats / k;
-        let value = prior + (k-1) * 1.85;
+        let value = prior + (k-1) * (anchor ? 19 : 1.85);
         for (let l = 0; l < k; l++) {
           value += cost(syllables[j+l], beat+l*b, b*beatSec, l+1===k ? gaps[i] : 0, meter);
         }

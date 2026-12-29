@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fillArrangement, keyWords, melodyCapacity } from '../src/arrange.js';
+import { analyzeLyrics } from '../src/lyrics.js';
+import { fillArrangement, fillRefrain, keyWords, melodyCapacity } from '../src/arrange.js';
 import { analyzeText } from '../src/syllables.js';
 import { delivery } from '../src/timing.js';
 
@@ -44,6 +45,29 @@ test('fill keeps breath marks on the last repetition only', () => {
   const out = fillArrangement(analyzeText('Hello, world'), 12);
   const hellos = out.filter((w) => w.word === 'Hello').slice(0, 3);
   assert.deepEqual(hellos.map((w) => w.breathMark), [false, false, true]);
+});
+
+test('a refrain can answer the verse with the closing clause and its original pronunciation', () => {
+  const words = analyzeLyrics('Oh no I just left my phone on the train and now a stranger is laughing at all my jokes');
+  const saved = structuredClone(words);
+  const out = fillRefrain(words,35);
+  assert.deepEqual(words,saved);
+  assert.deepEqual(out.slice(words.length),words.slice(10).map(w=>({...w,repeat:true})));
+  assert.ok(out[words.length-1].breathMark);
+  assert.ok(syl(out)<=35);
+  assert.equal(fillRefrain(words,12),words);
+});
+
+test('refrains prefer punctuation and group very short messages into breaths', () => {
+  const words = analyzeLyrics('I went to the beach in the rain and forgot to bring my coat. Bring it to me!');
+  const out = fillRefrain(words,35);
+  assert.equal(out[words.length].word,'Bring');
+  assert.equal(out.at(-1).word,'me');
+  for (const line of ['Yeah','Wake up','I miss you','Sing this with me']) {
+    const copy = fillRefrain(analyzeLyrics(line),35);
+    assert.equal(syl(copy),12);
+    assert.ok(copy.some(w=>w.breathMark));
+  }
 });
 
 test('long messages are left alone', () => {
