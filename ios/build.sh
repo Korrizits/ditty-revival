@@ -14,7 +14,7 @@ node stage.mjs
 if [[ $mode == prepare ]]; then exit 0; fi
 if [[ $mode == test ]]; then
     DITTY_TEST_REFERENCE=1 npm test --prefix engine
-    xcrun swiftc -swift-version 5 -O App/AudioKernels.swift App/InstrumentKernel.swift App/EffectsKernel.swift App/SingingEngine.swift Tests/SingingEngineTests.swift -o .build/SingingEngineTests
+    xcrun swiftc -swift-version 5 -O App/AudioKernels.swift App/InstrumentKernel.swift App/EffectsKernel.swift App/MixKernel.swift App/SingingEngine.swift Tests/SingingEngineTests.swift -o .build/SingingEngineTests
     .build/SingingEngineTests .build/resources .build
     exit 0
 fi

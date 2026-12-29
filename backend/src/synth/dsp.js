@@ -103,10 +103,40 @@ export function saw(phase, dt) {
   return v;
 }
 
-// Adds `src` into `dst` starting at sample `at`, scaled by `gain`.
-export function mixInto(dst, src, at, gain = 1) {
+// Adds `src` at sample `at` with optional destination-aligned gain automation.
+export function mixInto(dst, src, at, gain = 1, curve = null) {
   const start = Math.max(0, at);
-  for (let i = start; i < dst.length && i - at < src.length; i++) dst[i] += src[i - at] * gain;
+  const end = Math.min(dst.length, at + src.length);
+  if (end <= start) return;
+  if (curve && curve.length < end) throw RangeError('Short mix envelope');
+  if (globalThis.__dittySum && at === 0 && dst instanceof Float32Array && src instanceof Float32Array) {
+    if (!globalThis.__dittySum(dst,src,gain,curve)) throw Error('Invalid mixer input');
+    return;
+  }
+  if (curve) {
+    for (let i = start; i < end; i++) dst[i] += src[i - at] * gain * curve[i];
+  } else {
+    for (let i = start; i < end; i++) dst[i] += src[i - at] * gain;
+  }
+}
+
+// Mean square over full, non-overlapping blocks. Both the instrument
+// balance and the K-weighted loudness meter discard the final partial one.
+export function blockPower(samples, step) {
+  if (!Number.isInteger(step) || step <= 0) throw RangeError('Invalid meter window');
+  if (samples.length < step) return [];
+  if (globalThis.__dittyPower && (samples instanceof Float32Array || samples instanceof Float64Array)) {
+    const blocks = globalThis.__dittyPower(samples,step,samples instanceof Float64Array);
+    if (blocks?.length !== Math.floor(samples.length/step)) throw Error('Invalid meter output');
+    return Array.from(blocks);
+  }
+  const blocks = [];
+  for (let i = 0; i + step <= samples.length; i += step) {
+    let energy = 0;
+    for (let k = i; k < i + step; k++) energy += samples[k] * samples[k];
+    blocks.push(energy / step);
+  }
+  return blocks;
 }
 
 // Index PCM directly. In interpreted JavaScriptCore an iterator can

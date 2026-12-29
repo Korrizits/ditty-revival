@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { STYLES, backingTrack } from '../src/synth/backing.js';
-import { biquad, cascade, limit, rms } from '../src/synth/dsp.js';
+import { biquad, blockPower, cascade, limit, mixInto, rms, samplePeak } from '../src/synth/dsp.js';
 import { decodeWav } from '../src/audio.js';
 import { loadSongs } from '../src/songs.js';
 import { planRender } from '../src/timing.js';
@@ -14,6 +14,28 @@ const chords = [
   { chord: 'Am', startTime: 0, endTime: 2 },
   { chord: 'F', startTime: 2, endTime: 4 },
 ];
+
+test('mixing follows an output-aligned envelope, clipping only the elapsed or missing frames',()=>{
+  const input = Float32Array.of(44,1,-1,2,55).subarray(1,4);
+  const track = Float32Array.of(1,1,1,1);
+  mixInto(track,input,-1,.5,Float32Array.of(.5,1));
+  assert.deepEqual([...track],[.75,2,1,1]);
+  mixInto(track,input,2,.5,Float32Array.of(0,0,.25,.5));
+  assert.deepEqual([...track],[.75,2,1.125,.75]);
+  assert.throws(()=>mixInto(track,input,0,1,new Float32Array(2)),/envelope/);
+  assert.deepEqual([...input],[1,-1,2]);
+});
+
+test('block meters ignore incomplete windows and the peak includes the very last sample',()=>{
+  for (const Type of [Float32Array,Float64Array]) {
+    const samples = Type.of(100,1,2,0,4,-7,100).subarray(1,6);
+    assert.deepEqual(blockPower(samples,2),[2.5,8]);
+    assert.deepEqual(blockPower(samples,6),[]);
+    assert.throws(()=>blockPower(samples,0),/window/);
+    assert.equal(samplePeak(samples),7);
+    assert.equal(samplePeak(samples.subarray(0,0)),0);
+  }
+});
 
 test('block filtering gives the same samples and final state as the streaming filters', () => {
   const input = Float32Array.from({length:9110},(_,i) => Math.sin(i*.21)*.3);

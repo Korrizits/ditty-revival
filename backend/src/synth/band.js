@@ -1,4 +1,4 @@
-import { biquad, noise } from './dsp.js';
+import { biquad, blockPower, mixInto, noise } from './dsp.js';
 import { masterBacking } from './backing.js';
 import { chordToMidi, melodyOffsetBeats } from '../music.js';
 import { bassRoot, chordVoicing, fifthOf, guitarVoicing, placeIn } from './voicings.js';
@@ -219,10 +219,10 @@ export function bandTrack(chords, durationSec, sampleRate, { tempo, style = 'pop
     }
     const k = level / Math.max(1e-6, playingRms(buf, sampleRate));
     const pump = part !== 'drums' && part !== 'bells' ? duck : null;
-    for (let i = 0; i < total; i++) out[i] += buf[i] * k * (pump ? pump[i] : 1);
+    mixInto(out,buf,0,k,pump);
   }
   const room = reverb(out, sampleRate, S.reverb).subarray(0, total);
-  return masterBacking(Float32Array.from(room), durationSec, sampleRate);
+  return masterBacking(room, durationSec, sampleRate);
 }
 
 // --- the styles, one bar at a time ---
@@ -436,12 +436,7 @@ function kickDuck(drums, depth, total, sr) {
 // windows, so sparse parts (brass hits) aren't boosted like steady ones.
 function playingRms(buf, sr) {
   const w = Math.round(0.05 * sr);
-  const power = [];
-  for (let i = 0; i + w <= buf.length; i += w) {
-    let s = 0;
-    for (let j = i; j < i + w; j++) s += buf[j] * buf[j];
-    power.push(s / w);
-  }
+  const power = blockPower(buf,w);
   power.sort((a, b) => b - a);
   const top = power.slice(0, Math.max(1, Math.ceil(power.length / 3)));
   return Math.sqrt(top.reduce((s, p) => s + p, 0) / top.length);

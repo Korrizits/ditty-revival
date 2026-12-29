@@ -1,4 +1,4 @@
-import { filterSection, cascade, limit } from './synth/dsp.js';
+import { filterSection, cascade, limit, blockPower } from './synth/dsp.js';
 
 // ITU-R BS.1770 K weighting. Recalculate the two sections at the render
 // rate. The high-pass section has a fixed numerator at every rate.
@@ -25,16 +25,8 @@ const mean = a => a.reduce((sum, x) => sum + x, 0) / Math.max(1, a.length);
 // use overlapping 400 ms windows, ignoring silence and very quiet tails.
 export function measure(buf, sr) {
   const step = Math.round(sr / 10);
-  const blocks = [];
   const weighted = cascade(buf,weighting(sr), new Float64Array(buf.length));
-  for (let i = 0; i + step <= buf.length; i += step) {
-    let energy = 0;
-    for (let k = 0; k < step; k++) {
-      const value = weighted[i+k];
-      energy += value * value;
-    }
-    blocks.push(energy / step);
-  }
+  const blocks = blockPower(weighted,step);
   const windows = [];
   const floor = energyAt(-70);
   for (let i=3; i<blocks.length; i++) {
@@ -66,10 +58,14 @@ export function master(buf, sr) {
     const ratio = Math.max(.35, Math.min(2.85, energy / (power * weight)));
     return level * Math.pow(ratio, -.42);
   });
-  for (let i = 0; i < buf.length; i++) {
-    const t = Math.max(0, Math.min(amounts.length-1, i/step - .5));
-    const j = Math.floor(t);
-    buf[i] *= amounts[j] + (amounts[Math.ceil(t)]-amounts[j]) * (t-j);
+  if (globalThis.__dittyGain && buf instanceof Float32Array) {
+    if (!globalThis.__dittyGain(buf,Float64Array.from(amounts),step)) throw Error('Invalid gain envelope');
+  } else {
+    for (let i = 0; i < buf.length; i++) {
+      const t = Math.max(0, Math.min(amounts.length-1, i/step - .5));
+      const j = Math.floor(t);
+      buf[i] *= amounts[j] + (amounts[Math.ceil(t)]-amounts[j]) * (t-j);
+    }
   }
   limit(buf, sr, { ceiling: .71, lookaheadMs: 5, releaseMs: 80 });
   const need = Math.sqrt(target / measure(buf, sr).power);

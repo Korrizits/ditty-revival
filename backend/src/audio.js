@@ -3,14 +3,11 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { findFfmpeg } from './ffmpeg.js';
-import { samplePeak } from './synth/dsp.js';
+import { mixInto, samplePeak } from './synth/dsp.js';
 
 export function mix(tracks, length) {
   const out = new Float32Array(length);
-  for (const { samples, gain } of tracks) {
-    const end = Math.min(length, samples.length);
-    for (let i = 0; i < end; i++) out[i] += samples[i] * gain;
-  }
+  for (const { samples, gain } of tracks) mixInto(out,samples,0,gain);
   // Normalize to avoid clipping.
   const peak = samplePeak(out);
   if (peak > 0.95) for (let i = 0; i < out.length; i++) out[i] *= 0.95 / peak;

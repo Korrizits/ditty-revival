@@ -139,6 +139,10 @@ export function duckUnder(backing, vocal, sr) {
   const att = Math.exp(-1 / (0.02 * sr));
   const rel = Math.exp(-1 / (0.25 * sr));
   const th = samplePeak(vocal) * 0.05;
+  if (globalThis.__dittyDuck && backing.length && vocal.length) {
+    if (!globalThis.__dittyDuck(backing,vocal,th,att,rel,1-VOCAL_DUCK)) throw Error('Invalid ducking input');
+    return backing;
+  }
   let env = 0;
   for (let i = 0; i < backing.length; i++) {
     const on = Math.abs(vocal[i] ?? 0) > th ? 1 : 0;

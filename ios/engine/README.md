@@ -31,6 +31,8 @@ Call `DittyEngine.request(JSON.stringify({method, path, body}))` with a relative
 | `__dittyInstrument` | One part of a score with resolved SoundFont generators |
 | `__dittySection`, `__dittyRoom`, `__dittyLimit` | Stateful filtering, room reverb and lookahead limiting |
 | `__dittyHall` | Four diffusion stages and an eight-line feedback network for long vocal reverb |
+| `__dittySum`, `__dittyPower` | Accumulate tracks and measure 50 or 100 ms blocks |
+| `__dittyDuck`, `__dittyGain` | Lower the band under the vocal and follow the final gain curve |
 | `__dittyWAV` | Base64 transport of the finished recording |
 | `__dittyProgress(phase)` | Optional progress notification |
 | `__dittyCancelled()` | Optional cancellation flag checked between rendering stages |
