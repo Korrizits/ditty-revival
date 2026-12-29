@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ditty Revival · Singers</title>
+  <link rel="stylesheet" href="/setup.css">
+  <script type="module" src="/setup.js"></script>
+</head>
+<body>
+  <header>
+    <svg role="img" aria-label="Ditty"><use href="/icons.svg#ditty"/></svg>
+    <p>You text. It sings!</p>
+  </header>
+  <main>
+    <h1 id="title">Set up your singers</h1>
+    <p id="guide">Install once, then make songs and videos offline. Your text and recordings stay on this computer.</p>
+    <section aria-label="Singers">
+      <article id="nishiren">
+        <span class="dot">
+          <svg aria-hidden="true"><path d="M3 13v-2m4 6V7m5 13V4m5 11V9m4 4v-2"/></svg>
+        </span>
+        <div>
+          <h2>Nishiren DS v2.1</h2>
+          <p>Pop, R&amp;B, Soprano &amp; more</p>
+          <p class="meter">444 MB</p>
+        </div>
+        <button class="pick" data-id="nishiren" aria-label="Choose Nishiren DS v2.1 ZIP">Choose ZIP</button>
+        <span class="done" hidden>Ready</span>
+      </article>
+      <article id="aceloid">
+        <span class="dot">
+          <svg aria-hidden="true"><path d="M3 15V9m4 11V4m5 12V8m5 10V6m4 8v-4"/></svg>
+        </span>
+        <div>
+          <h2>Aceloid 01</h2>
+          <p>Tenor, Country, Rap &amp; more</p>
+          <p class="meter">182 MB</p>
+        </div>
+        <button class="pick" data-id="aceloid" aria-label="Choose Aceloid 01 ZIP and OpenVPI vocoder">Choose ZIP</button>
+        <span class="done" hidden>Ready</span>
+      </article>
+    </section>
+    <p class="legal">For noncommercial use. Keep the singer credits and follow the terms for
+      <a href="https://github.com/Gardanana/Nishiren-AI-Diffsinger/blob/main/terms-of-service.md" target="_blank" rel="noreferrer">Nishiren by Gardanana</a>,
+      <a href="https://utaudb.cc/vb.php?id=181" target="_blank" rel="noreferrer">Aceloid 01 by ArtSpace 02 /Aden 03</a> and
+      <a href="https://github.com/openvpi/vocoders/releases/tag/pc-nsf-hifigan-44.1k-hop512-128bin-2025.02" target="_blank" rel="noreferrer">OpenVPI’s vocoder</a>
+      (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA</a>).
+    </p>
+    <div class="action">
+      <p id="message" role="status"></p>
+      <progress aria-label="Singer installation" hidden></progress>
+      <button id="download" disabled>Checking singers…</button>
+      <button id="cancel" hidden>Cancel</button>
+      <button id="enter" hidden>Open Ditty</button>
+    </div>
+  </main>
+</body>
+</html>

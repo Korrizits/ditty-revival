@@ -1,0 +1,21 @@
+{
+  "name": "ditty-desktop-build",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "build:mac": "node build/package.mjs darwin-arm64",
+    "build:windows": "node build/package.mjs win32-x64",
+    "test": "node --test test/*.test.mjs",
+    "test:windows": "node test/windows.mjs",
+    "test:media": "node test/media.mjs",
+    "test:app": "node test/app.mjs"
+  },
+  "devDependencies": {
+    "@electron/fuses": "2.1.3",
+    "@electron/packager": "20.3.1"
+  }
+}
