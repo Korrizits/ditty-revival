@@ -1,8 +1,8 @@
 // Shared by Home and the offline build of its example video.
 export const example = {
-  id:'featured', songId:'textmeback', title:'Text Me Back', voice:'pop',
-  text:'You text. It sings! Put your paws up in the air!',
-  caption:'You text. It sings! #ditty #cat #music',
+  id:'featured', songId:'readreceipt', title:'Left on Read', voice:'pop',
+  text:'You left me on read so I taught my cat to sing about you',
+  caption:'My cat has something to say. #ditty #cat',
 };
 
 // Each gallery entry uses a different performance preset.
@@ -13,7 +13,10 @@ export const gallery = [
   {songId:'latenightglow', voice:'soul', text:'Please pick up the phone. I am at the door.', loop:'phone'},
   {songId:'jinglebells', voice:'indie', text:'Let it snow! I am going back to bed.'},
   {songId:'cielitolindo', voice:'spanish', text:'Te quiero mucho, mi corazón.', loop:'hearts'},
-  {songId:'danceofthesugarplum', voice:'bright', text:'Who left the cookies on the moon?', loop:'planet'},
+  {songId:'danceofthesugarplum', voice:'falsetto', text:'Who left the cookies on the moon?', loop:'planet'},
+  {songId:'lasttrainhome', voice:'tenor', text:"I missed the last train home, so I'll stay here with you.", loop:'hearts'},
+  {songId:'echoroom', voice:'bright', text:'You said the room was empty but the moment I said hello I heard my voice come back from the other end of the hall'},
+  {songId:'curtaincall', voice:'opera', text:'I came here to sing. Bring me the microphone!', loop:'auto'},
 ];
 
 export function localExample(index, songs, voices=[]) {

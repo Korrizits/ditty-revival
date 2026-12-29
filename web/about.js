@@ -1,7 +1,7 @@
 import { api, animate, playback } from './media.js';
 import { art } from './song-list.js';
 import { esc, icon } from './ui.js';
-import { gallery, localExample } from './example.js';
+import { example, gallery, localExample } from './example.js';
 
 const $ = s=>document.querySelector(s);
 const active = new Set();
@@ -14,7 +14,8 @@ const showError = error => {
 
 const track = (id,title,artist) => art({id})+'<div><strong>'+title+'</strong><small>'+artist+'</small></div>';
 const tracks=[
-  ['textmeback','Text Me Back','Ditty Revival'],['latenightglow','Late Night Glow','Ditty Revival'],
+  [example.songId,example.title,'Ditty Revival'],['lasttrainhome','Last Train Home','Ditty Revival'],
+  ['echoroom','Echo Room','Ditty Revival'],['curtaincall','Curtain Call','Ditty Revival'],
   ['happybirthday','Happy Birthday','Traditional'],['beethoven5th','Symphony No. 5','Beethoven'],
   ['twinkle','Twinkle Twinkle','Traditional'],['furelise','Für Elise','Beethoven'],
   ['jinglebells','Jingle Bells','James Lord Pierpont'],

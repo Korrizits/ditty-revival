@@ -101,7 +101,7 @@ async function catalog() {
     const imports = await library.songs().catch(()=>[]);
     songs = [...list.data,...imports.map(song => ({...song, voice:defaults.get(song.archive) ?? pop}))];
     failure = '';
-    if (!draft.song) draft.song = songById('textmeback') || songs[0];
+    if (!draft.song) draft.song = songById(example.songId) || songs[0];
   } catch (e) {
     failure = e.message;
   }
@@ -871,7 +871,7 @@ async function act(button) {
       search = value;
       return page === 'discover' ? render() : navigate('discover',true);
     case 'clearTag': search = ''; return render();
-    case 'new': return newDraft(draft.song || songById('textmeback'));
+    case 'new': return newDraft(draft.song || songById(example.songId));
     case 'editPost': return editPost(current());
     case 'resing':
     case 'remix':
@@ -915,7 +915,7 @@ async function act(button) {
       await library.removeSong(value);
       songs = songs.filter(s=>s.id!==value);
       if (draft.song?.id === value) {
-        draft.song = songById('textmeback') || songs[0];
+        draft.song = songById(example.songId) || songs[0];
         draft.movie = null;
       }
       api('/song/import/'+value,{method:'DELETE'}).catch(()=>{});

@@ -36,11 +36,12 @@ test('Pop uses the same singer and credit in the editor, Home, WAV and MP4', t=>
 
 test('fast syllables step but a sparse lyric still glides on the same song', t=>{
   if (process.env.SINGING_STYLE) return t.skip('Custom style configured');
-  const song = songs.get(example.songId);
+  const song = songs.get('textmeback');
+  const busy = 'You text. It sings! Put your paws up in the air!';
   const style = text=>planRender(song,text,'','auto',lead).score.style;
-  assert.equal(style(example.text),'hardtune');
+  assert.equal(style(busy),'hardtune');
   assert.equal(style('He not like the banana. Angry cat no banana.'),'natural');
-  assert.equal(planRender(song,example.text,'','natural',lead).score.style,'natural');
+  assert.equal(planRender(song,busy,'','natural',lead).score.style,'natural');
 });
 
 test('all song defaults and 19 editor roles work without installing a voice', t=>{

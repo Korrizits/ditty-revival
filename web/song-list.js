@@ -78,7 +78,10 @@ export function details(s, extra) {
 
 export const ARCHIVE = 'Ditty archive';
 const fold = text => text.normalize('NFKD').toLowerCase().replace(/[\p{Mark}’ʻ']/gu,'');
-const top = ['readreceipt','textmeback','latenightglow','happybirthday','beethoven5th','twinkle','furelise','jinglebells','bingo'];
+const top = [
+  'readreceipt','lasttrainhome','echoroom','curtaincall','curtaincallshort','textmeback','latenightglow',
+  'happybirthday','beethoven5th','twinkle','furelise','jinglebells','bingo',
+];
 const rank = s => top.includes(s.id)?top.indexOf(s.id):top.length;
 function tiles(songs, archive) {
   const categories = [...new Set(songs.map(s => s.category))].sort();

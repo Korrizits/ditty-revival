@@ -267,7 +267,7 @@ test('featured video, local comments, likes, reload, play and remix', async t =>
   await click('profileTab:LIKED');
   await click('watch:featured');
   await click('resing:featured');
-  assert.match(await page.inputValue('#message'),/Put your paws up/);
+  assert.match(await page.inputValue('#message'),/I taught my cat to sing/);
   await click('enhance');
   await page.waitForFunction(()=>document.querySelector('.stage img')?.naturalWidth>0);
   await click('back');
@@ -379,7 +379,7 @@ test('Android revival layout, song search, editor, vocals, GIF, save and private
   await page.waitForSelector('.first .start');
   await click('new');
   assert.equal(await page.locator('.compose header h1').innerText(),'');
-  assert.equal(await page.locator('.compose .titleCover').textContent(),'Text Me Back');
+  assert.equal(await page.locator('.compose .titleCover').textContent(),'Left on Read');
   assert.equal(await page.locator('.compose .titleCover').evaluate(el=>el.clientWidth),72);
   assert.equal(await action('singers').isVisible(),false);
   await page.focus('#message');
@@ -894,7 +894,7 @@ test('the product page plays one take at a time and opens a remix in the compose
   await click('help');
   await activate(page.locator('a[href="/about"]'));
   await page.waitForSelector('.take button:enabled');
-  await page.waitForFunction(()=>document.querySelectorAll('.take button:enabled').length===6);
+  await page.waitForFunction(()=>document.querySelectorAll('.take button:enabled').length===9);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),375);
   const originals=page.locator('#originals li a');
   assert.equal(await originals.count(),12);
