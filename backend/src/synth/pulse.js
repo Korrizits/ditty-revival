@@ -130,6 +130,13 @@ export function synthesize({frequency,amplitudes,air,bands,seed=1}) {
   if (air && (!bands?.length || air.length!==bands.length*count)) throw Error('Invalid noise frame size');
   if (air && bands.some((hz,i)=>!(hz>(bands[i-1] ?? 75) && hz<17500))) throw Error('Invalid noise bands');
   const out = new Float32Array(sampleAt(count));
+  if (globalThis.__dittyPulse && amplitudes && air) {
+    // Supply the same phase kernel and seed as the scalar implementation.
+    const ok = globalThis.__dittyPulse(frequency,amplitudes,phaseKernel(order),
+      air,Float64Array.from(bands),seed>>>0,out);
+    if (!ok) throw Error('Invalid singer spectrum');
+    return out;
+  }
   if (amplitudes) voiced(out,frequency,amplitudes,order);
   if (air) aperiodic(out,air,bands,seed);
   return out;

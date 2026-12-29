@@ -13,9 +13,9 @@ fi
 node stage.mjs
 if [[ $mode == prepare ]]; then exit 0; fi
 if [[ $mode == test ]]; then
-    npm test --prefix engine
-    xcrun swiftc -swift-version 5 -O App/SingingEngine.swift Tests/SingingEngineTests.swift -o .build/SingingEngineTests
-    .build/SingingEngineTests .build/resources
+    DITTY_TEST_REFERENCE=1 npm test --prefix engine
+    xcrun swiftc -swift-version 5 -O App/AudioKernels.swift App/InstrumentKernel.swift App/SingingEngine.swift Tests/SingingEngineTests.swift -o .build/SingingEngineTests
+    .build/SingingEngineTests .build/resources .build
     exit 0
 fi
 build=(xcodebuild -project Ditty.xcodeproj -scheme Ditty -derivedDataPath .build/DerivedData -jobs 1)

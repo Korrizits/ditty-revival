@@ -93,7 +93,11 @@ export function predictFrames(singer,frequency,segments,visit) {
   const {network,reference,index,phones} = singer;
   const n = phones.length;
   const x = new Float32Array(3*n+CONTROLS);
-  const buffers = network.map(row=>new Float32Array(row.outputs));
+  // A system matrix kernel can process every frame in one call per layer.
+  // Preserve the streaming path for browsers, workers and command-line use.
+  const dense = globalThis.__dittyDense;
+  const batch = dense && new Float32Array(frequency.length*x.length);
+  const buffers = dense ? null : network.map(row=>new Float32Array(row.outputs));
   let end = 0;
   for (const [i,segment] of segments.entries()) {
     const {start,stop,phone} = segment;
@@ -111,7 +115,24 @@ export function predictFrames(singer,frequency,segments,visit) {
       x[n+index.get(prev)] = 1.48*Math.exp(-(j+.5)/18)+.21;
       x[2*n+index.get(next)] = 1.48*Math.exp(-(length-j-.5)/18)+.21;
       controls(x,3*n,frequency[frame],reference,j,length,phone,prev,next);
-      visit(frame,forward(x,network,buffers),segment,(j+.5)/length);
+      if (batch) batch.set(x,frame*x.length);
+      else visit(frame,forward(x,network,buffers),segment,(j+.5)/length);
+    }
+  }
+  if (!batch || !frequency.length) return;
+  let input = batch;
+  for (let i=0; i<network.length; i++) {
+    const {matrix,bias,outputs} = network[i];
+    const out = new Float32Array(frequency.length*outputs);
+    if (!dense(input,matrix,bias,out,i<network.length-1)) throw Error('Invalid singer matrix');
+    input = out;
+  }
+  const width = network.at(-1).outputs;
+  for (const segment of segments) {
+    const {phone,start,stop} = segment;
+    if (phone==='sp' || phone==='gs') continue;
+    for (let frame=start; frame<stop; frame++) {
+      visit(frame,input.subarray(frame*width,(frame+1)*width),segment,(frame-start+.5)/(stop-start));
     }
   }
 }

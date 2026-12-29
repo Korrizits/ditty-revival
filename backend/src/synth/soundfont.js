@@ -211,6 +211,7 @@ export function voicesFor(sf, preset, key, vel) {
 // same class (in the same preset) starts.
 export function renderEvents(sf, events, totalSec, sampleRate) {
   const out = new Float32Array(Math.ceil(totalSec * sampleRate));
+  const batch = globalThis.__dittyInstrument && [];
   const notes = [...events].sort((a, b) => a.start - b.start).map((e) => ({ e, voices: voicesFor(sf, e.preset, e.key, e.vel) }));
   const classStarts = new Map();
   const classKey = (e, cls) => `${e.preset.bank}:${e.preset.program}:${cls}`;
@@ -231,8 +232,11 @@ export function renderEvents(sf, events, totalSec, sampleRate) {
         const next = classStarts.get(classKey(e, cls)).find((t) => t > e.start + 1e-6);
         if (next != null) cutAt = Math.round((next - e.start) * sampleRate);
       }
-      playVoice(sf, v, out, at, Math.round(e.dur * sampleRate), cutAt, sampleRate);
+      playVoice(sf, v, out, at, Math.round(e.dur * sampleRate), cutAt, sampleRate, batch);
     }
+  }
+  if (batch?.length && !globalThis.__dittyInstrument(sf.data, Float64Array.from(batch), out, out.length)) {
+    throw Error('Invalid instrument frames');
   }
   return out;
 }
@@ -243,7 +247,7 @@ const BLOCK = 16;
 // Mixes one sample voice into dst from sample `at`. The note is held for
 // `held` samples, then released; `cutAt` chokes it (exclusive class).
 // Envelopes, LFOs, pitch and filter update every BLOCK samples.
-function playVoice(sf, { sample: s, g, key: k }, dst, at, held, cutAt, sr) {
+function playVoice(sf, { sample: s, g, key: k }, dst, at, held, cutAt, sr, batch) {
   const data = sf.data;
   const gv = (op) => g[op] ?? 0;
   const start = s.start + gv(G.startOffset) + 32768 * gv(G.startCoarse);
@@ -311,6 +315,18 @@ function playVoice(sf, { sample: s, g, key: k }, dst, at, held, cutAt, sr) {
   const envPitch = gv(G.modEnvToPitch), modPitch = gv(G.modLfoToPitch), vibPitch = gv(G.vibLfoToPitch);
   const envFilter = gv(G.modEnvToFilterFc), modFilter = gv(G.modLfoToFilterFc);
   const modVolume = gv(G.modLfoToVolume);
+  if (batch) {
+    // One record per sample voice. Resolve all SF2 generators above so
+    // that the phone plays the identical preset and articulation.
+    batch.push(at,start,end,loopStart,loopEnd,mode,off,baseCents,baseStep,gain,
+      filtered ? g[G.filterFc] : -1,q,sr,BLOCK,
+      vol.delay,vol.attack,vol.hold,vol.decay,vol.sustainCb,vol.release,volOff,
+      mod.delay,mod.attack,mod.hold,mod.decay,mod.sustain,mod.release,modOff,
+      timecents(g[G.delayModLfo])*sr,8.176*timecents(gv(G.freqModLfo))/sr,
+      timecents(g[G.delayVibLfo])*sr,8.176*timecents(gv(G.freqVibLfo))/sr,
+      envPitch,modPitch,vibPitch,envFilter,modFilter,modVolume);
+    return;
+  }
   const fixedStep = baseStep * 2 ** (baseCents / 1200);
 
   let pos = start;

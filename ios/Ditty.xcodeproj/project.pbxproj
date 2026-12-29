@@ -6,6 +6,8 @@
 	objects = {
 		03A2B92463BAB9C76A78B057 = {isa = PBXBuildFile; fileRef = 4DB8EF6E8DB91ABC8AE35A58; };
 		0CFAA65D4E60F3514F786D72 = {isa = PBXBuildFile; fileRef = FB34C24929C728B5BBAC3453; };
+		177E146D1FD84897E70467A1 = {isa = PBXBuildFile; fileRef = 37CAB285E1C035E6E2DC0DE4; };
+		C698A610B255D04044888207 = {isa = PBXBuildFile; fileRef = 981479FD3D7D76308A003061; };
 		1757729338C6A2B825BF7E82 = {isa = PBXBuildFile; fileRef = 2ECCCFD3E29BA8EA220588E8; };
 		1E62B6CB55AA58DFA88B63B1 = {isa = PBXBuildFile; fileRef = CA9DA2682CBB22B815D0F237; };
 		24EF8D30D5C55DFFAEE56728 = {isa = PBXBuildFile; fileRef = 83E6FB0C305AB38A3C0014DA; };
@@ -25,6 +27,8 @@
 		165760439B3B996C43773A6E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/SmokeTests.swift"; sourceTree = "<group>"; };
 		1B6C94BE6395B2057E1E7AD2 = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = ".build/resources/phone.js"; sourceTree = "<group>"; };
 		2498F970CC1075447A609034 = {isa = PBXFileReference; lastKnownFileType = text; path = ".build/resources/song_catalog.csv"; sourceTree = "<group>"; };
+		37CAB285E1C035E6E2DC0DE4 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/AudioKernels.swift"; sourceTree = "<group>"; };
+		981479FD3D7D76308A003061 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/InstrumentKernel.swift"; sourceTree = "<group>"; };
 		2ECCCFD3E29BA8EA220588E8 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/SingingEngine.swift"; sourceTree = "<group>"; };
 		35B84F4787E8E9145BCE38D8 = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
 		3F9BEC064391F61436B1C47D = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Ditty.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -49,6 +53,8 @@
 				FB34C24929C728B5BBAC3453,
 				5E5CBB155536A268FA7AF7A5,
 				CA9DA2682CBB22B815D0F237,
+				37CAB285E1C035E6E2DC0DE4,
+				981479FD3D7D76308A003061,
 				2ECCCFD3E29BA8EA220588E8,
 				165760439B3B996C43773A6E,
 				BDB3799B73CF2448F1000F56,
@@ -87,6 +93,8 @@
 				0CFAA65D4E60F3514F786D72,
 				A0EA63FF11B9DC3BDAF2035E,
 				1E62B6CB55AA58DFA88B63B1,
+				177E146D1FD84897E70467A1,
+				C698A610B255D04044888207,
 				1757729338C6A2B825BF7E82,
 				E8E9C0A7925A7C900D131D4B,
 				66564C793B8C6F76BAEB4A73,

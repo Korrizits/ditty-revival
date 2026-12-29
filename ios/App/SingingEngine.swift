@@ -154,6 +154,7 @@ final class SingingEngine: @unchecked Sendable {
         js.setObject(progress, forKeyedSubscript: "__dittyProgress" as NSString)
         js.setObject(cancelled, forKeyedSubscript: "__dittyCancelled" as NSString)
         js.setObject(decode, forKeyedSubscript: "__dittyDecodeRecording" as NSString)
+        AudioKernels.install(in: js)
         let file = root.appendingPathComponent("engine.js")
         js.evaluateScript(try String(contentsOf: file, encoding: .utf8), withSourceURL: file)
         guard js.exception == nil else { throw failure }

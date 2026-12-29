@@ -11,8 +11,26 @@ import Foundation
         if !value { throw PhoneError(explanation) }
     }
 
+    static func compare(_ rendered: Data, _ voice: String, _ path: String) throws {
+        let file = URL(fileURLWithPath: path, isDirectory: true).appendingPathComponent("expected-\(voice).wav")
+        let expected = try Data(contentsOf: file)
+        try check(rendered.count == expected.count && rendered.count.isMultiple(of: 2), "WAV length differs")
+        // A different math library can move a sample across a rounding
+        // boundary. Measure all 16-bit words including the header and tags.
+        var peak = 0, squared = 0.0
+        for i in stride(from: 0, to: expected.count, by: 2) {
+            let a = Int(Int16(bitPattern: UInt16(rendered[i]) | UInt16(rendered[i+1]) << 8))
+            let b = Int(Int16(bitPattern: UInt16(expected[i]) | UInt16(expected[i+1]) << 8))
+            peak = max(peak, abs(a-b))
+            squared += Double((a-b)*(a-b))
+        }
+        let rms = sqrt(2 * squared / Double(expected.count))
+        print("\(voice) vs. portable engine, maximum difference \(peak), RMS \(rms) in 16-bit units.")
+        try check(peak <= 3 && rms < 0.1, "Native audio differs from the portable synthesizer")
+    }
+
     static func main() async throws {
-        guard CommandLine.arguments.count == 2 else { throw PhoneError("Pass the staged resource folder.") }
+        guard (2...3).contains(CommandLine.arguments.count) else { throw PhoneError("Pass the staged resource folder.") }
         let engine = SingingEngine(resources: URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true))
         func json<T: Decodable>(_ path: String) async throws -> T {
             let reply = try await engine.request(path)
@@ -37,6 +55,7 @@ import Foundation
             try check(render.headers?["X-Render-Id"] == plan.id, "Unexpected render ID")
             try check(wav.count > 1_000_000 && wav.starts(with: "RIFF".utf8), "Invalid WAV")
             try check(wav.prefix(512).range(of: Data("Ditty Revival Classic".utf8)) != nil, "Missing credit")
+            if CommandLine.arguments.count == 3 { try compare(wav, voice, CommandLine.arguments[2]) }
             let samples = wav.dropFirst(2048).prefix(360_000)
             try check(samples.contains { $0 != 0 }, "Empty mix")
             if let first {

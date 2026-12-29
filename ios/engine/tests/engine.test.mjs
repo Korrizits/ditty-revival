@@ -2,7 +2,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { constants, createContext, runInContext } from 'node:vm';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeMidi } from 'midi-file';
@@ -147,6 +147,11 @@ test('Pop and Tenor sing offline and retain the current recording for export',as
     const take = await request('/song/play.wav'+query);
     assert.equal(take.headers['X-Render-Id'],id);
     const wav = Buffer.from(take.base64,'base64');
+    // The native harness compares against these freshly rendered scalar
+    // references, never against a checked-in recording or an old build.
+    if (process.env.DITTY_TEST_REFERENCE==='1') {
+      writeFileSync(join(root,'ios/.build/expected-'+voice+'.wav'),wav);
+    }
     assert.equal(wav.toString('ascii',0,4),'RIFF');
     assert.equal(wav.readUInt32LE(24),44100);
     assert.equal(wav.readUInt32LE(4),wav.length-8);
