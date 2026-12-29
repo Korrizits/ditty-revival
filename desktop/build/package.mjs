@@ -39,7 +39,7 @@ try {
     dir:app, name:product, out:join(cache,'unpacked'), overwrite:true, platform, arch,
     appBundleId:'com.github.korrizits.dittyrevival', appVersion:version, appCategoryType:'public.app-category.music',
     appCopyright:'Ditty Revival contributors',
-    asar:true, asarIntegrityDigest:true, prune:false, extraResource:[runtime], icon:artwork,
+    asar:true, asarIntegrityDigest:true, prune:false, icon:artwork,
     electronVersion:electron, electronZipDir:downloads,
     extendInfo:{
       LSMinimumSystemVersion:'14.0',
@@ -49,6 +49,10 @@ try {
     win32metadata:{CompanyName:'Ditty Revival contributors','requested-execution-level':'asInvoker'},
   });
   const executable = join(packageDir,product+(windows ? '.exe' : '.app'));
+  // The runtime and the unpacked app share a staging volume. Move the large
+  // dependency tree into place before signing or enumerating the installer.
+  const resources = windows ? join(packageDir,'resources') : join(executable,'Contents','Resources');
+  await rename(runtime,join(resources,'runtime'));
   await flipFuses(executable,{
     version:FuseVersion.V1,
     [fuse.RunAsNode]:false, [fuse.EnableNodeOptionsEnvironmentVariable]:false,
@@ -62,8 +66,20 @@ try {
     execFileSync('codesign',['--verify','--deep','--strict',executable],{stdio:'inherit'});
     execFileSync('ditto',['-c','-k','--norsrc','--noextattr','--keepParent',executable,output]);
   }
-  await cp(output,dest+'.new');
-  await rename(dest+'.new',dest);
+  // Publish atomically. Only a build cache on another volume needs a copy.
+  try {
+    await rename(output,dest);
+  } catch (error) {
+    if (error.code !== 'EXDEV') throw error;
+    const partial = await mkdtemp(join(dist,'package-'));
+    try {
+      const local = join(partial,'artifact');
+      await cp(output,local);
+      await rename(local,dest);
+    } finally {
+      await rm(partial,{recursive:true,force:true});
+    }
+  }
   console.log('Built '+dest);
 } finally {
   await rm(stage,{recursive:true,force:true});
