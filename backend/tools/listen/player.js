@@ -21,11 +21,8 @@ const graphics={
 };
 const icon=id=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">'+graphics[id]+'</svg>';
 const labels={natural:'Natural',hardtune:'Hard tune',rap:'Rap'};
-const groupsByBank = [
-  ['Nishiren DS v2.1', records.filter(r=>r.bank==='nishiren')],
-  ['Aceloid 01', records.filter(r=>r.bank==='aceloid')],
-  ['Guest singers', records.filter(r=>!['nishiren','aceloid'].includes(r.bank))],
-].filter(([,singers])=>singers.length);
+const groupsByBank = [...new Set(records.map(r=>r.group))]
+  .map(group=>[group, records.filter(r=>r.group===group)]);
 const section = groupsByBank.flatMap(([,singers])=>singers);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let current=section[0], prior, mode='mix', at=0, start=0;

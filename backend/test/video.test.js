@@ -155,11 +155,11 @@ test('video adjustments crop the original frame, trim the loop, and validate coo
   }
 });
 
-test('the Home example credits the new lead and links the voice terms in the exported file', { skip: !ffmpeg }, async () => {
+test('the Home example credits the built-in singer in the exported file', { skip: !ffmpeg }, async () => {
   const { example } = await import('../../web/example.js');
   const info = probe(await readFile(new URL('../../web/featured.mp4', import.meta.url)));
   assert.equal(info.format.tags.title, example.title);
   assert.equal(example.voice,'pop');
-  assert.match(info.format.tags.artist, /Nishiren DS v2\.1.*Gardanana/);
-  assert.match(info.format.tags.comment, /Nishiren-AI-Diffsinger\/blob\/main\/terms-of-service/);
+  assert.equal(info.format.tags.artist,'Ditty Revival Classic');
+  assert.equal(info.format.tags.comment,'voice: Ditty Revival Classic');
 });

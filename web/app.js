@@ -6,7 +6,7 @@ import { editFrame } from './frame.js';
 import * as library from './library.js';
 import { matchSubject, searchSubjects } from '/video/loops.js';
 import { canSing } from '/text.js';
-import { api, animate, backgroundClip, camera, desktop, download, mediaType, movie, native, phone, playback, renderStatus, songApi, share, supported, thumbnail } from './media.js';
+import { api, animate, backgroundClip, camera, download, mediaType, movie, native, phone, playback, renderStatus, songApi, share, supported, thumbnail } from './media.js';
 import { openImporter } from './importer.js';
 import { example, localExample } from './example.js';
 
@@ -266,36 +266,11 @@ function profilePage() {
     (list.length?'<section class="scroll gallery">'+list.map(cover).join('')+'</section>'
      :empty(profile === 'LIKED'?'heart':profile === 'PRIVATE'?'lock-keyhole':'film',profile === 'LIKED'?'no likes yet':profile === 'PRIVATE'?'no private dittys yet':'no posts yet'));
 }
-function missingVoice(name, command) {
-  if (native) return '<p>Open '+(desktop?'File → Manage Singers':'Manage Singers')+' to install '+name+'.</p>';
-  return '<p>Run <code>npm run setup:'+command+'</code> and restart Ditty to install '+name+'.</p>';
-}
-async function manageSingers() {
-  if (desktop) return globalThis.dittyDesktop?.manageSingers();
-  if (phone && await phone.manageSingers()) await refreshSingers();
-}
-async function refreshSingers() {
-  const active = draft;
-  const previous = singer(draft.voice);
-  await catalog();
-  if (failure) return notify(failure);
-  if (draft.song) draft.song = songById(draft.song.id) ?? draft.song;
-  // Keep the same performance if installing another bank changes the
-  // song's automatic casting while this draft is open.
-  if (active===draft && editor.includes(page) && draft.voice==='auto' && previous &&
-      singer('auto')?.id!==previous.id && singer(previous.id)) draft.voice = previous.id;
-  if (draft.voice !== 'auto' && !singer(draft.voice)) draft.voice = 'auto';
-  const details = $('#voiceDetails');
-  if (details) details.innerHTML = credits();
-  if (dialog.open && dialog.querySelector('[data-do^="singer:"]')) chooseSinger();
-}
 function credits() {
   const banks = new Set(studio.voices?.map(v => v.bank));
-  if (!banks.size && !native) return '<p>'+esc(studio.credit || studio.voice || '')+'</p>';
-  const extra = [...banks].some(bank => bank !== 'aceloid' && bank !== 'nishiren');
-  return (banks.has('nishiren') ? '<h3>Lead vocals</h3><p><a href="https://github.com/Gardanana/Nishiren-AI-Diffsinger" target="_blank" rel="noreferrer">Nishiren DS v2.1 (Nishiren Gard) by Gardanana</a>. Credit the voice when sharing. See the <a href="https://github.com/Gardanana/Nishiren-AI-Diffsinger/blob/main/terms-of-service.md" target="_blank" rel="noreferrer">voice terms</a> for content restrictions and commercial approval.</p>' : '<h3>Lead vocals</h3>'+missingVoice('Nishiren DS v2.1','lead')) +
-    (banks.has('aceloid') ? '<h3>Lower vocals</h3><p><a href="https://utaudb.cc/vb.php?id=181" target="_blank" rel="noreferrer">Aceloid 01 by ArtSpace 02 /Aden 03</a>. Keep this credit. See the bank’s readme for content restrictions. No political content or artwork of other characters. Violent, religious or commercial uses require permission.</p>'+
-      '<p><a href="https://github.com/openvpi/vocoders/releases/tag/pc-nsf-hifigan-44.1k-hop512-128bin-2025.02" target="_blank" rel="noreferrer">PC-NSF-HiFiGAN by OpenVPI</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a>.</p>' : '<h3>Lower vocals</h3>'+missingVoice('Aceloid 01','tenor')) +
+  if (!banks.size) return '<p>'+esc(studio.credit || studio.voice || '')+'</p>';
+  const extra = [...banks].some(bank => bank !== 'classic');
+  return '<h3>Ditty Revival Classic</h3><p>The high and lower singers are built in. Each one can sing your message with a different delivery.</p>' +
     (extra ? '<h3>Guest voices</h3>' : '') +
     (banks.has('canary') ? '<p><a href="https://jaevocalproject.weebly.com/canary.html" target="_blank" rel="noreferrer">Canary Arpasing by JAE VOCAL PROJECT and Mina Moonrise</a>. No redistribution, voice changers or AI training.</p>' : '') +
     (banks.has('jlyn') ? '<p><a href="https://vlbonnieutauvoice.carrd.co/" target="_blank" rel="noreferrer">J-LYN by vlbonnie</a>. Credit J-LYN, check the terms for commercial use and keep the recordings out of AI systems.</p>' : '') +
@@ -345,8 +320,7 @@ function settings() {
     (native ? '' : '<label>Server key (optional)<input id="key" type="password" autocomplete="off" placeholder="For protected servers" value="'+esc(sessionStorage.getItem('key')||'')+'"></label>')+
     '<button id="featured" role="switch" class="row toggle" data-do="featured" aria-checked="'+showFeatured+'">Show featured ditty on Home<i></i></button>'+
     '<h3>Ditty Revival</h3><p>'+esc(failure || songs.length+' songs · '+(studio.video?'MP4 ready':'FFmpeg missing'))+'</p>'+
-    (native ? '<button class="textLink" data-do="manageSingers">Manage Singers</button>' : '')+
-    (native ? '<div id="voiceDetails">'+credits()+'</div>' : credits())+'<h3>About</h3>'+
+    credits()+'<h3>About</h3>'+
     '<p>Posts, likes and comments stay '+storage+'. '+(native?'Save your favorites before deleting the app.':'Download your favorites before clearing site data.')+'</p>'+
     '<p>Independent fan revival. Unaffiliated with Zya.</p><a class="textLink" href="/about">About Ditty</a><button class="textLink" data-do="intro">Replay intro</button></section>'+next('saveSettings','SAVE');
 }
@@ -376,10 +350,6 @@ function chooser() {
 
 async function newDraft(song, source, text='') {
   if (!song) return notify(failure || 'No songs loaded yet.');
-  if (phone && !studio.voices?.length) {
-    await manageSingers();
-    song = songById(song.id) ?? song;
-  }
   const voice = source?.voice && singer(source.voice) ? source.voice : 'auto';
   const take = { id:crypto.randomUUID(), song, text, voice, style:source?.style || 'auto', caption:'', private:false };
   // Sing again restores reusable artwork. Use song begins with a blank canvas.
@@ -441,12 +411,12 @@ function soundRow({id,name,hint}, field) {
 function chooseSinger() {
   const match = singer('auto');
   const row = item => soundRow(item,'voice');
-  const groups = [...new Set(studio.voices.map(v => v.bank))].map(bank => {
-    const voices = studio.voices.filter(v => v.bank === bank);
-    return '<h3>'+esc(voices[0].credit.replace(/^voice: /,''))+'</h3>'+voices.map(row).join('');
+  const groups = [...new Set(studio.voices.map(v => v.group))].map(group => {
+    const voices = studio.voices.filter(v => v.group === group);
+    return '<h3>'+esc(group)+'</h3>'+voices.map(row).join('');
   });
   const automatic = match ? row({ id:'auto', name:'Match the song', hint:match.name+' · '+draft.song.title }) : '';
-  soundPicker('Choose a singer',automatic+groups.join(''),'Check Settings for voice credits and terms.');
+  soundPicker('Choose a singer',automatic+groups.join(''),'Play a sample with your own words before you choose.');
 }
 function trySound(button, changes) {
   dialog.querySelector('[role="alert"]').textContent = '';
@@ -869,7 +839,6 @@ async function act(button) {
     case 'close': return close();
     case 'intro': return navigate('intro');
     case 'settings': return navigate('settings');
-    case 'manageSingers': return manageSingers();
     case 'keepPrivate':
     case 'featured':
       button.setAttribute('aria-checked', String(button.getAttribute('aria-checked') !== 'true'));
@@ -1030,7 +999,6 @@ document.addEventListener('click', e => {
 });
 
 async function start() {
-  if (desktop) globalThis.dittyDesktop?.onSingersChanged(()=>refreshSingers().catch(report));
   const loading = catalog();
   const local = Promise.all([library.all(),library.getPhoto()]).then(([items,portrait]) => {
     photo = portrait;

@@ -992,7 +992,7 @@ test('Enhance saves the same credited WAV that drives the preview',async t=>{
   for await(const chunk of await saved.createReadStream()) copy.push(chunk);
   const audio=Buffer.concat(copy);
   assert.equal(audio.toString('ascii',0,4),'RIFF');
-  assert.ok(audio.includes('Nishiren DS v2.1') && audio.includes('terms-of-service.md'));
+  assert.ok(audio.includes('voice: Ditty Revival Classic'));
   assert(audio.equals(wav),'audio file should be the original browser preview');
   await saved.delete();
 });

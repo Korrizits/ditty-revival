@@ -27,7 +27,7 @@ export async function recordTakes() {
   const choices = voiceList();
   const takes = [];
   const accompaniment = new Map();
-  if (!choices.length) throw Error('Install the standard singers and disable external voice overrides.');
+  if (!choices.length) throw Error('Disable external voice overrides to record the built-in singers.');
   for (const choice of choices) {
     console.log('Recording %d of %d · %s', takes.length+1, choices.length, choice.name);
     const voice = voices.find(v => v.id===choice.id);

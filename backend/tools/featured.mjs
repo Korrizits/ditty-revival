@@ -15,8 +15,8 @@ delete process.env.WATERMARK;
 const web = join(import.meta.dirname, '../../web');
 const song = loadSongs(join(import.meta.dirname, '../songs')).get(example.songId);
 const voice = roleFor(song, example.voice);
-if (voice?.bank !== 'nishiren' || song.Song.title !== example.title) {
-  throw Error('Install the Home example singer with npm run setup:lead and check the selected song.');
+if (voice?.bank !== 'classic' || song.Song.title !== example.title) {
+  throw Error('Check the selected song and built-in voice for the Home example.');
 }
 const plan = planRender(song, example.text, '', 'auto', voice);
 const background = { data:await readFile(join(web, 'cat.jpg')), ext:'jpg' };
