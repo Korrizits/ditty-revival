@@ -15,6 +15,36 @@ function score(words=['hello','my','friend']) {
 }
 const rms = x=>Math.sqrt(x.reduce((a,v)=>a+v*v,0)/x.length);
 
+test('consonants adapt to the space between vowels while preserving the next attack',()=>{
+  // The scheduler counts hops of 512 samples. 19 hops are about 220 ms.
+  function between(length,phones,style='natural',initial='aa') {
+    const groups = [
+      {at:0,length,phones:[initial,...phones]},
+      {at:length,length:20,phones:['ih']},
+    ];
+    const segments = articulate({start:0,groups},style);
+    const next = segments.at(-1).start;
+    assert.equal(next,Math.round(length*512*FRAME_RATE/44100));
+    for (let i=1; i<segments.length; i++) {
+      assert.equal(segments[i-1].stop,segments[i].start);
+      assert.ok(segments[i-1].start<segments[i-1].stop);
+    }
+    return {vowel:segments[0].stop,tail:next-segments[0].stop,next};
+  }
+  for (const c of ['m','n','w','l']) {
+    assert.ok(between(19,[c]).tail<between(37,[c]).tail);
+    assert.ok(between(37,[c]).tail<between(72,[c]).tail);
+    for (const style of ['natural','rap']) {
+      assert.equal(between(72,[c],style,'SP').tail,between(19,[c],style,'SP').tail);
+    }
+  }
+  const pair = between(19,['n','t']);
+  assert.ok(pair.vowel>=.48*pair.next);
+  const cluster = between(19,['k','s','t']);
+  assert.ok(cluster.vowel>=.4*cluster.next);
+  assert.ok(cluster.tail>pair.tail);
+});
+
 test('a long Classic attack rises into tune and shorter attacks scale down',()=>{
   const pitch = duration=>pitchContour([{midi:71,startSec:0,endSec:duration}],'natural',0,'classic');
   const held = pitch(.8);

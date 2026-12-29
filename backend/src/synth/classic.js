@@ -23,11 +23,19 @@ const frames = hop=>Math.round(hop*HOP*FRAME_RATE/SAMPLE_RATE);
 // Typical consonant lengths in milliseconds. For a cluster, reserve a
 // vowel core first and compress the consonants together. A new syllable
 // always starts at its own score boundary, regardless of earlier rounding.
+// Values at fast and relaxed speeds. A single value stays fixed.
 const durations = {
-  b:61,ch:79,d:55,dh:47,f:69,g:54,hh:56,jh:70,k:66,l:74,m:79,n:68,ng:68,
-  p:64,r:69,s:82,sh:80,t:61,th:65,v:62,w:73,y:61,z:76,zh:74,gs:38,
-  dx:36,rr:92,ny:86,x:79,yy:61,dd:47,tt:61,vw:61,
+  b:[61,64], ch:[79,80], d:[55,67], dh:[47,63], f:[69,73], g:[54,55],
+  hh:[56,63], jh:[70,80], k:[66,73], l:[74,96], m:[79,104], n:[68,98],
+  ng:[68,99], p:[64,71], r:[69,91], s:[82,80], sh:[80,83], t:[61,75],
+  th:[65,68], v:[62,86], w:[73,95], y:[61,91], z:[76,96], zh:[74,83],
+  gs:[38], dx:[36], rr:[92], ny:[86], x:[79], yy:[61], dd:[47], tt:[61], vw:[61],
 };
+const stretch = new Set(['m','n','ng','l','r','y','w']);
+// Maximum share of the interval available for zero, one, two, three
+// or more consonants between successive vowel onsets.
+const shares = [0,.397,.507,.58,.67];
+const ramp = fraction=>Math.min(1,Math.max(0,fraction));
 
 // Retain the Spanish articulation through scheduling. The timbre model
 // shares sounds across languages, with distinct timing for a tap, a
@@ -43,9 +51,23 @@ export function articulate(phrase,style) {
     const stop = frames(group.at-phrase.start+group.length);
     const count = stop-start;
     const silent = phones[0]==='SP';
-    const tail = phones.slice(1).map(p=>speed*(durations[p] ?? 60)*FRAME_RATE/1000);
+    // An unpitched pickup keeps its normal length even after a long
+    // rest. On slower lines the singer can sustain a nasal or glide.
+    const span = silent || style==='rap' ? 0 : count*1000/FRAME_RATE;
+    const space = ramp((span-187)/182);
+    const extra = 22*ramp((span-416)/330);
+    const tail = phones.slice(1).map(p=>{
+      const [quick,slow=quick] = durations[p] ?? [60];
+      const ms = quick+(slow-quick)*space+(stretch.has(p) ? extra : 0);
+      return speed*ms*FRAME_RATE/1000;
+    });
     const demand = tail.reduce((a,b)=>a+b,0);
-    const available = Math.max(tail.length,Math.floor(count*(silent ? .88 : tail.length>1 ? .68 : .48)));
+    const share = silent ? .88 : shares[Math.min(4,tail.length)];
+    // Even a four-consonant handoff such as “sing spring” must let a
+    // held vowel ring. Once the cluster has 330 ms, give the next
+    // frames to the vowel until it has at least 320 ms of its own.
+    const limit = silent ? count : Math.max(.33*FRAME_RATE,count-.32*FRAME_RATE);
+    const available = Math.max(tail.length,Math.floor(Math.min(count*share,limit)));
     const ratio = Math.min(1,available/Math.max(1,demand));
     // Work back from the exact onset of the next vowel.
     const points = [stop];
