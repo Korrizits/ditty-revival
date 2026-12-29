@@ -6,6 +6,7 @@ import { InferenceSession, Tensor, listSupportedBackends } from 'onnxruntime-nod
 import { midiToHz } from './dsp.js';
 import { neuralBank } from './lead.js';
 import { HOP, RATE, leadPhrases, phoneLengths } from './lead-timing.js';
+import { shapeDelivery } from './lead-delivery.js';
 import { resample } from './resample.js';
 
 // Each worker processes one request at a time. Only that worker loads the
@@ -120,31 +121,6 @@ async function expression(bank,{midi,frames,groups},phones,ph_dur,voice) {
     }
   }
   return bank.predictBreath ? {breathiness,voicing,tension} : {tension};
-}
-
-// Keep the released consonant and the next pickup audible. Only attenuate
-// the silence token in between, where the vocoder often adds an inhale.
-function shapeDelivery(audio,phrase,lengths,style) {
-  let token = 0;
-  for (const group of phrase.groups) {
-    const start = (group.at-phrase.start)*HOP;
-    const samples = lengths[token]*HOP;
-    token += group.phones.length;
-    if (group.phones[0]==='SP') {
-      const fade = Math.min(samples/2,Math.round(.056*RATE));
-      const floor = style==='natural' ? .5 : .045;
-      for (let i=0;i<samples;i++) {
-        const edge = Math.min(1,i/fade,(samples-1-i)/fade);
-        audio[start+i] *= 1-(1-floor)*edge*edge*(3-2*edge);
-      }
-      continue;
-    }
-    const accent = (style==='hardtune' ? .12 : .04) + (group.emphasized ? .26 : 0);
-    for (let i=0;i<samples;i++) {
-      const attack = Math.min(1,i/(RATE*.012))*Math.max(0,1-i/(RATE*.115));
-      audio[start+i] *= 1+accent*attack;
-    }
-  }
 }
 
 async function phraseAudio(phrase,voice,style,progress) {
