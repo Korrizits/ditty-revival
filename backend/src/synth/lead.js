@@ -1,7 +1,8 @@
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
+import { singersDir } from './paths.js';
 
-const root = join(import.meta.dirname,'../../singers/diffsinger/voices');
+const root = join(singersDir,'diffsinger','voices');
 
 // Each bank has its own dictionaries, mode vectors and predictor inputs.
 // Read the released files directly, without converting or training voices.

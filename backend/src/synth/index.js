@@ -36,7 +36,7 @@ export async function sing(score, sampleRate, progress) {
 
 function singExternal(cmd, score, sampleRate) {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, { shell: true, stdio: ['pipe', 'pipe', 'inherit'] });
+    const child = spawn(cmd, { shell: true, windowsHide:true, stdio: ['pipe', 'pipe', 'inherit'] });
     const chunks = [];
     child.stdout.on('data', (c) => chunks.push(c));
     child.on('error', reject);

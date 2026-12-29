@@ -84,6 +84,8 @@ Set environment variables before starting Node. There is no separate configurati
 | `FFMPEG_PATH` | Path to the FFmpeg executable if it's outside PATH. |
 | `WATERMARK` | `ditty.it`. A separate performer credit stays visible. |
 | `SINGING_STYLE` | Optional override for Auto. |
+| `DITTY_SINGERS_DIR` | Absolute path for installed singers. Use the same path for setup and rendering. Defaults to `backend/singers`. |
+| `DITTY_INSTALL_PROGRESS` | Set to `1` for throttled `DITTY_PROGRESS <bank> <received bytes> <total bytes>` lines from the installer. A zero exit status confirms verification and installation. |
 | `DITTY_VOICE_DEVICE` | The neural vocoder defaults to `webgpu` on Apple silicon and `cpu` elsewhere. WebGPU requires a compatible runtime and device. A failure retries on CPU. |
 | `UTAU_VOICE` | Path to a compatible [ARPAsing bank](singers/utau/README.md). Replaces the picker. |
 | `SOUNDFONT` | Alternative GM SoundFont. [GeneralUser GS](instruments/README.md) is included. |

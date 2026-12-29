@@ -20,7 +20,7 @@ export function findFfmpeg() {
       }
     }
   }
-  cached = candidates.filter(Boolean).find((c) => spawnSync(c, ['-version'], { stdio: 'ignore' }).status === 0) ?? null;
+  cached = candidates.filter(Boolean).find((c) => spawnSync(c, ['-version'], { windowsHide:true, stdio: 'ignore' }).status === 0) ?? null;
   return cached;
 }
 

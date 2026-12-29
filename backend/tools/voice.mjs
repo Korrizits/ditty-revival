@@ -2,13 +2,13 @@
 // extracting the files used by the local synthesizer.
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';
-import { mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { execFileSync } from 'node:child_process';
 import { LEAD_FOLDER, LEAD_TERMS, leadInstalled, tenor } from '../src/synth/lead.js';
+import { singersDir } from '../src/synth/paths.js';
 
-const root = join(import.meta.dirname, '..', 'singers');
 const tar = process.platform === 'linux' ? 'bsdtar' : 'tar';
 const voices = {
   nishiren: {
@@ -59,29 +59,47 @@ async function mediaFireDownload(source) {
   return fetch(await mediaFireLink(source));
 }
 
-async function extractBank(voice,archive,temp) {
+// The final download byte still has to pass validation and extraction.
+// Desktop waits for successful process exit before enabling the singer.
+function progressFor(id) {
+  if (process.env.DITTY_INSTALL_PROGRESS!=='1') return ()=>{};
+  let next = 0;
+  return (bytes,size)=>{
+    const now = Date.now();
+    if (now < next && bytes < size) return;
+    next = now + 150;
+    console.log('DITTY_PROGRESS',id,bytes,size);
+  };
+}
+
+async function extractBank(voice,archive,temp,progress) {
   const response = archive ? null : await (voice.download || fetch)(voice.ref);
   if (response && !response.ok) throw Error('Voice download failed: HTTP '+response.status);
+  const size = archive ? (await stat(archive)).size : Number(response.headers.get('content-length'));
+  const estimate = size || voice.mb * 1_000_000;
+  progress(0,estimate);
   const hash = createHash('sha256');
+  let total = 0;
   await pipeline(archive ? createReadStream(archive) : response.body, async function* (bytes) {
-    let total = 0;
     for await (const chunk of bytes) {
       total += chunk.length;
       if (total > voice.mb * 1_100_000) throw Error('Voice download exceeds the expected size.');
       hash.update(chunk);
+      if (total < estimate) progress(total,estimate);
       yield chunk;
     }
   }, createWriteStream(join(temp,'recordings')));
   if (hash.digest('hex') !== voice.hash) throw Error('Voice download changed. Verify the source before updating it.');
+  progress(total,total);
   if (voice.engine==='diffsinger' && process.platform==='linux') {
-    execFileSync('unzip',['-q','recordings',...voice.files],{cwd:temp});
+    execFileSync('unzip',['-q','recordings',...voice.files],{cwd:temp,windowsHide:true});
   } else {
-    execFileSync(tar,['xf','recordings',...voice.files],{cwd:temp});
+    execFileSync(tar,['xf','recordings',...voice.files],{cwd:temp,windowsHide:true});
   }
 }
 
 async function install(voice, archive) {
-  const dest = join(root,voice.engine || 'utau','voices',voice.id);
+  const dest = join(singersDir,voice.engine || 'utau','voices',voice.id);
   const check = join(voice.folder,voice.marker || 'prefix.map');
   const ready = folder => voice.ready ? voice.ready(join(folder,voice.folder)) : existsSync(join(folder,check));
   if (ready(dest)) {
@@ -91,11 +109,12 @@ async function install(voice, archive) {
   console.log('Installing '+voice.name+' ('+voice.mb+' MB). See '+(voice.terms || 'backend/singers/utau/README.md')+' for terms.');
   await mkdir(dest,{recursive:true});
   const temp = await mkdtemp(join(dest,'.setup-'));
+  const progress = progressFor(voice.id);
   try {
     if (voice.id==='aceloid') {
       const { installAceloid } = await import('./aceloid.mjs');
-      await installAceloid(join(temp,voice.folder),archive,vocoder,mediaFireLink);
-    } else await extractBank(voice,archive,temp);
+      await installAceloid(join(temp,voice.folder),archive,vocoder,mediaFireLink,progress);
+    } else await extractBank(voice,archive,temp,progress);
     if (!ready(temp)) throw Error('The extracted singer is incomplete.');
     const final = join(dest,voice.folder);
     // A partial install must not block a retry. Preserve any existing

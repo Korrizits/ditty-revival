@@ -9,6 +9,7 @@ import { midiToHz } from './dsp.js';
 import { joinVowel, pitchMarks, psolaAlong, sustainMap, trackPitch } from './psola.js';
 import { IMPORT_GAP_SEC, PITCH_STYLES, buildUnits, clipRap, pitchContour, rapContour, rearticulate, splitPhrases } from './phrasing.js';
 import { spanishIndex } from './ser0.js';
+import { singersDir } from './paths.js';
 
 // UTAU-voicebank singer for English ARPAsing banks: real recorded singing.
 // Optional guest banks have
@@ -25,9 +26,9 @@ import { spanishIndex } from './ser0.js';
 // recording is pitched onto the melody's pitch line.
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const CANARY_BANK = join(root, 'singers', 'utau', 'voices', 'canary', 'Canary Arpasing 1.0');
-export const SER0_BANK = join(root, 'singers', 'utau', 'voices', 'ser0', 'Ser0');
-export const JLYN_BANK = join(root, 'singers', 'utau', 'voices', 'jlyn', 'J-LYN');
+export const CANARY_BANK = join(singersDir, 'utau', 'voices', 'canary', 'Canary Arpasing 1.0');
+export const SER0_BANK = join(singersDir, 'utau', 'voices', 'ser0', 'Ser0');
+export const JLYN_BANK = join(singersDir, 'utau', 'voices', 'jlyn', 'J-LYN');
 const dirs = { canary:CANARY_BANK, ser0:SER0_BANK, jlyn:JLYN_BANK };
 const bankDir = (role) => process.env.UTAU_VOICE ?? dirs[role?.bank];
 

@@ -134,7 +134,7 @@ export async function transcode(wav, format) {
 
 export function runFfmpeg(cmd, args, options = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'], ...options });
+    const child = spawn(cmd, args, { windowsHide:true, stdio: ['ignore', 'ignore', 'pipe'], ...options });
     let stderr = '';
     child.stderr.on('data', (c) => (stderr += c));
     child.on('error', (err) => {

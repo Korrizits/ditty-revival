@@ -24,7 +24,7 @@ export async function decodeRecording(file, start, seconds, rate, signal) {
       '-nostdin','-loglevel','error','-protocol_whitelist','file','-threads','2',
       '-ss', start.toFixed(6), '-f',format,'-i','input','-map','0:a:0','-vn','-sn','-dn',
       '-t',seconds.toFixed(6),'-ar',String(rate),'-ac','1','-f','f32le','audio.raw',
-    ], {cwd:dir,timeout:20000,signal});
+    ], {cwd:dir,timeout:20000,signal,windowsHide:true});
     const bytes = await readFile(join(dir,'audio.raw'));
     const audio = new Float32Array(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length));
     if (audio.length < rate/4 || !audio.every(Number.isFinite)) throw Error('Invalid recording.');

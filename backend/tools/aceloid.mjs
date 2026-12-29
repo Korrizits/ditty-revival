@@ -30,7 +30,7 @@ async function remote(url,start,end,total) {
   return result.body;
 }
 
-async function verifiedZip(size,parts,file,url) {
+async function verifiedZip(size,parts,file,url,advance) {
   const bytes = Buffer.alloc(size);
   for (const [start,end,hash] of parts) {
     const stream = file ? createReadStream(file,{start,end:end-1}) : await remote(url,start,end,size);
@@ -39,6 +39,7 @@ async function verifiedZip(size,parts,file,url) {
       if (pos+chunk.length>end) throw Error('Unexpected model download size.');
       bytes.set(chunk,pos);
       pos+=chunk.length;
+      advance(chunk.length);
     }
     if (pos!==end || createHash('sha256').update(bytes.subarray(start,end)).digest('hex')!==hash) {
       throw Error('Downloaded model is incomplete or changed. Check the original release.');
@@ -59,13 +60,18 @@ async function extract(zip,folder,names) {
   }
 }
 
-export async function installAceloid(folder,archive,vocoder,resolveLink) {
+export async function installAceloid(folder,archive,vocoder,resolveLink,progress=()=>{}) {
+  // The skipped portions of the remote ZIP never cross the network.
+  const total = blocks.reduce((n,[start,end])=>n+end-start, dependency[1]);
+  let received = 0;
+  const advance = amount => progress(received+=amount,total);
+  advance(0);
   const url = archive ? null : await resolveLink(acePage);
-  await extract(await verifiedZip(voiceSize,blocks,archive,url),folder,[
+  await extract(await verifiedZip(voiceSize,blocks,archive,url,advance),folder,[
     ...tenor.required.filter(file=>file!==tenor.models.vocoder),
     'character.txt','readme.txt','dsconfig.yaml','dsdur/dsconfig.yaml','dsvariance/dsconfig.yaml',
   ]);
-  await extract(await verifiedZip(dependency[1],[dependency],vocoder,vocoderUrl),join(folder,'openvpi'),[
+  await extract(await verifiedZip(dependency[1],[dependency],vocoder,vocoderUrl,advance),join(folder,'openvpi'),[
     'NOTICE.txt','NOTICE.zh-CN.txt','STATEMENTS.txt','vocoder.yaml',tenor.models.vocoder.split('/').at(-1),
   ]);
 }
