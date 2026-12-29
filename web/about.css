@@ -50,7 +50,7 @@ h2{font:clamp(28px,4vw,46px)/1.17 montserrat,Arial;letter-spacing:-1.9px}
 .glass .tabs{font-size:1.5cqw;display:flex;justify-content:space-evenly;align-items:center;height:7%;flex:none}
 .glass .tabs b{color:var(--pink);border-bottom:.31cqw solid;height:100%;display:grid;place-items:center}
 .track{display:flex;align-items:center;gap:1.05cqw;padding:.9cqw .6cqw;border:1px solid #ededed;text-align:left}
-.track .art{display:block;width:7.4cqw;height:7.4cqw;background-size:414% 414%;flex:none}
+.track .art{display:block;width:7.4cqw;height:7.4cqw;flex:none}
 .track strong{font-size:1.9cqw}
 .track small{display:block;color:#888;font-size:1.4cqw;margin-top:.3cqw}
 .front .track{background:#fafafa;padding-top:1.5cqw}

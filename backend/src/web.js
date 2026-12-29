@@ -12,7 +12,7 @@ for (const name of ['fonts.css','about.css','about.js','palms.jpg']) files.set('
 types['.webp'] = 'image/webp';
 types['.png'] = 'image/png';
 for (const size of [192,512]) files.set('/app-'+size+'.png',join(root,'app-'+size+'.png'));
-for (let index=1;index<=4;index++) files.set('/covers/'+index+'.webp',join(root,'covers',index+'.webp'));
+for (let index=1;index<=5;index++) files.set('/covers/'+index+'.webp',join(root,'covers',index+'.webp'));
 files.set('/text.js', join(import.meta.dirname,'text.js'));
 for (const name of ['index.html','app.js','example.js','ui.js','classic.js','looks.js','song-list.js','media.js','frame.js','library.js','importer.js','style.css','classic.css','icons.svg','pattern.svg','icon.svg','cat.jpg','featured.mp4','ditty.webmanifest']) {
   files.set('/'+name, join(root, name));

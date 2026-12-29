@@ -10,7 +10,8 @@ function tint(s) {
   const [a,b] = s.id==='latenightglow'?['#3b2095','#df4092']:colors[s.mood] || colors.happy;
   return 'style="--a:'+a+';--b:'+b+'"';
 }
-// Four rows of four record sleeves per file. Alternate cuts share a cover.
+// Square grids of record sleeves. Alternate cuts share a cover. A small
+// inset keeps the next sleeve out of view even at fractional zoom.
 const sleeves = new Map();
 const sheets = [
   [
@@ -37,11 +38,17 @@ const sheets = [
     'lacucaracha','brazilanthem','prnationalanthem','alohaoe',
     'archiveRecord','MIDI accompaniment','Vocals only','Recorded backing',
   ],
+  ['readreceipt','lasttrainhome','echoroom','curtaincall'],
 ];
-sheets.forEach((ids,page) => ids.forEach((id,i) => {
-  const pos = j => ((1.75+100*j)/303.5*100).toFixed(2)+'%';
-  sleeves.set(id,'background-image:url(/covers/'+(page+1)+'.webp);background-position:'+pos(i%4)+' '+pos(Math.floor(i/4)));
-}));
+sheets.forEach((ids,page) => {
+  const side = Math.sqrt(ids.length);
+  const size = 103.5*side+'%';
+  const pos = j => ((1.75+100*j)/(100*side-96.5)*100).toFixed(2)+'%';
+  const image = 'background-image:url(/covers/'+(page+1)+'.webp);background-size:'+size+' '+size;
+  ids.forEach((id,i) => {
+    sleeves.set(id,image+';background-position:'+pos(i%side)+' '+pos(Math.floor(i/side)));
+  });
+});
 const cuts = {
   beethoven5thaca:'beethoven5th',amazinggraceaca:'amazinggrace',
   bingomicro:'bingo',bingoshort:'bingo',lacucarachabeat:'lacucaracha',lacucarachalow:'lacucaracha',
@@ -70,7 +77,7 @@ export function details(s, extra) {
 
 export const ARCHIVE = 'Ditty archive';
 const fold = text => text.normalize('NFKD').toLowerCase().replace(/[\p{Mark}’ʻ']/gu,'');
-const top = ['textmeback','latenightglow','happybirthday','beethoven5th','twinkle','furelise','jinglebells','bingo'];
+const top = ['readreceipt','textmeback','latenightglow','happybirthday','beethoven5th','twinkle','furelise','jinglebells','bingo'];
 const rank = s => top.includes(s.id)?top.indexOf(s.id):top.length;
 function tiles(songs, archive) {
   const categories = [...new Set(songs.map(s => s.category))].sort();

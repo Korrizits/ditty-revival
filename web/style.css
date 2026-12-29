@@ -135,7 +135,7 @@ button.row:hover{background:#fafafa}
 .song.selected,.song.selected:hover{background:#fe466326}
 .art{flex:none;display:grid;place-items:center;width:64px;height:64px;text-align:center;color:white;border-radius:4px;padding:4px;font:15px/.98 bebas;overflow-wrap:anywhere}
 .art span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.art.sleeve{background-size:414% 414%;background-repeat:no-repeat;background-color:#29253b}
+.art.sleeve{background-repeat:no-repeat;background-color:#29253b}
 .art.titleCover{background:linear-gradient(135deg,var(--a),var(--b));padding:6px;text-transform:uppercase;line-height:.955}
 .details{display:block;min-width:0;flex:1}
 .details>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
