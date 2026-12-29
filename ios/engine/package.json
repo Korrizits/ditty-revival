@@ -1,0 +1,20 @@
+{
+  "name": "ditty-ios-engine",
+  "version": "0.1.0",
+  "description": "Build the shared Ditty engine for JavaScriptCore on iPhone",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "devDependencies": {
+    "@noble/hashes": "2.5.1",
+    "buffer": "6.0.3",
+    "esbuild": "0.28.2",
+    "fft.js": "4.0.4",
+    "midi-file": "1.2.4"
+  }
+}
