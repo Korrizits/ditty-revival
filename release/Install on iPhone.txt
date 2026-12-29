@@ -1,0 +1,39 @@
+Ditty Revival for iPhone
+
+This folder is ready to open in Xcode. Keep its contents together, including
+the hidden .build folder. The app supports iPhones running iOS 17 or later.
+
+Install from a Mac
+
+1. Open Ditty.xcodeproj in a version of Xcode compatible with your iPhone.
+   In Xcode Settings, sign in with your Apple Account.
+2. Connect and unlock your iPhone. Trust your Mac if prompted. Select the
+   iPhone as the run destination in Xcode.
+3. Select the blue Ditty project, then the Ditty target. Under Signing &
+   Capabilities, select your team and keep automatic signing enabled.
+   If the bundle identifier is taken, enter a unique one you control.
+   Keep that identifier on later installs so your projects stay together.
+4. Press Run (Command-R). Follow Apple’s pairing and Developer Mode prompts.
+   Apple limits Personal Team profiles to seven days. To renew one, use
+   the same account and bundle identifier and run the project again.
+
+Your first song
+
+Open Manage Singers and review the voice terms. Install Nishiren DS v2.1 for
+higher parts, Aceloid 01 for lower parts, or both for all 19 presets. You can
+also select the original singer archives from Files. After setup you can make
+songs with the phone offline. There is no server to start. Keep the app open
+during renders.
+
+The revival is independent of Zya. The original commercial recordings and
+voice models are not included. Keep the credited voices and use restrictions
+in mind when you share your work.
+
+Apple’s setup guide
+https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices
+
+Personal Team limits
+https://developer.apple.com/support/compare-memberships/
+
+Voice credits and terms
+https://github.com/Korrizits/ditty-revival/blob/main/backend/singers/diffsinger/README.md

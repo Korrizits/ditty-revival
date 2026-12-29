@@ -42,10 +42,11 @@ Run the preparation step again after changing the web editor or JavaScript engin
 | --- | --- |
 | `bash ios/build.sh ipa` | Verified unsigned ARM64 package in `dist/Ditty-iOS-unsigned.ipa` |
 | `bash ios/build.sh simulator` | Debug simulator app in `ios/.build/DerivedData/Build/Products/Debug-iphonesimulator` |
-| `bash ios/build.sh test` | Shared engine tests, model manifest and corrupt archive checks |
+| `bash ios/build.sh test` | Shared engine tests, interrupted transfers, model manifest and corrupt archive checks |
+| `python3 release/iphone-xcode.py` | Ready-to-sign project ZIP with the editor, engine, runtime and notices. |
 | `node ios/verify.mjs path/to/unsigned.ipa` | Inspect an unsigned package for architecture, runtime dependencies, resources and accidental model files |
 
-The editor reads bundled resources from a private WebKit scheme. A serial JavaScriptCore queue runs the shared renderer and [native ONNX Runtime](Inference/README.md). AVFoundation decodes local recordings and encodes videos with the same timed lyric scene used by the editor. Core model files download from pinned byte ranges, skip the bundled audio previews and undergo SHA-256 checks before installation.
+The editor reads bundled resources from a private WebKit scheme. A serial JavaScriptCore queue runs the shared renderer and [native ONNX Runtime](Inference/README.md). AVFoundation decodes local recordings and encodes videos with the same timed lyric scene used by the editor. Core model files download from pinned byte ranges, skip bundled audio previews and undergo SHA-256 checks before installation. During an install, the app retries temporary network failures up to three times from the first missing byte. Cancelling clears the partial download.
 
 ## Testing
 
