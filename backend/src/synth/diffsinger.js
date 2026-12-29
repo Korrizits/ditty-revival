@@ -6,7 +6,7 @@ import { InferenceSession, Tensor, listSupportedBackends } from 'onnxruntime-nod
 import { midiToHz } from './dsp.js';
 import { neuralBank } from './lead.js';
 import { HOP, RATE, leadPhrases, phoneLengths } from './lead-timing.js';
-import { shapeDelivery } from './lead-delivery.js';
+import { performanceControls, shapeAspiration, shapeDelivery } from './lead-delivery.js';
 import { resample } from './resample.js';
 
 // Each worker processes one request at a time. Only that worker loads the
@@ -76,15 +76,27 @@ function tokenize(bank,stage,phones,voice) {
 
 // DiffSinger uses a separate voice-mode vector for each predictor.
 // Duration uses one per phone, variance and acoustic use one per frame.
-function speaker(bank,stage,layer,count) {
+function modeVector(bank,stage,layer) {
   const key = join(bank.path,bank.embedding(stage,layer));
   if (!speakers.has(key)) {
     const file = readFileSync(key);
     speakers.set(key,new Float32Array(file.buffer,file.byteOffset,file.length/4));
   }
-  const vector = speakers.get(key);
+  return speakers.get(key);
+}
+
+function speaker(bank,stage,layer,count,controls) {
+  const vector = modeVector(bank,stage,layer);
+  const second = controls?.layer && modeVector(bank,stage,controls.layer);
   const data = new Float32Array(count*vector.length);
-  for (let i=0;i<count;i++) data.set(vector,i*vector.length);
+  for (let i=0;i<count;i++) {
+    const amount = second && controls.mix[i];
+    const at = i*vector.length;
+    if (!amount) data.set(vector,at);
+    else for (let j=0;j<vector.length;j++) {
+      data[at+j] = vector[j]+amount*(second[j]-vector[j]);
+    }
+  }
   return new Tensor('float32',data,[1,count,vector.length]);
 }
 
@@ -101,7 +113,7 @@ async function predictLengths(bank,groups,phones,voice) {
   return phoneLengths(groups,ph_dur_pred.data);
 }
 
-async function expression(bank,{midi,frames,groups},phones,ph_dur,voice) {
+async function expression(bank,{midi,frames},phones,ph_dur,voice,controls) {
   const {encoder_out} = await run(bank,'lyrics',{...tokenize(bank,'dsvariance',phones,voice),ph_dur});
   const channels = bank.predictBreath ? 3 : 1;
   const {breathiness_pred:breathiness, voicing_pred:voicing, tension_pred:tension} =
@@ -109,16 +121,11 @@ async function expression(bank,{midi,frames,groups},phones,ph_dur,voice) {
       encoder_out,ph_dur,pitch:curve(midi),tension:flat(frames),
       ...(bank.predictBreath && {breathiness:flat(frames),voicing:flat(frames)}),
       retake:new Tensor('bool',new Uint8Array(frames*channels).fill(1),[1,frames,channels]),
-      spk_embed:speaker(bank,'dsvariance',voice.layer,frames),steps:scalar(bank.steps),
+      spk_embed:speaker(bank,'dsvariance',voice.layer,frames,controls),steps:scalar(bank.steps),
     });
-  let at = 0;
-  for (const group of groups) {
-    const stress = group.emphasized ? 1.3 : 0;
-    const end = at+group.length;
-    for (; at<end; at++) {
-      tension.data[at] = Math.min(10,Math.max(-10,tension.data[at]+stress+(voice.tension ?? 0)));
-      if (breathiness) breathiness.data[at] = Math.min(0,Math.max(-96,breathiness.data[at]+(voice.air ?? 0)));
-    }
+  for (let i=0;i<frames;i++) {
+    tension.data[i] = Math.min(10,Math.max(-10,tension.data[i]+controls.pressure[i]));
+    if (breathiness) breathiness.data[i] = Math.min(0,Math.max(-96,breathiness.data[i]+controls.air[i]));
   }
   return bank.predictBreath ? {breathiness,voicing,tension} : {tension};
 }
@@ -131,15 +138,19 @@ async function phraseAudio(phrase,voice,style,progress) {
   const lengths = await predictLengths(bank,groups,phones,voice);
   const durations = integers(lengths);
   progress('expression');
-  const dynamics = await expression(bank,phrase,phones,durations,voice);
+  const controls = performanceControls(phrase,lengths,voice,style);
+  const dynamics = await expression(bank,phrase,phones,durations,voice,controls);
+  if (bank.predictBreath && voice.language!=='es') {
+    shapeAspiration(groups,lengths,dynamics.voicing.data,dynamics.breathiness.data);
+  }
   // The variance predictor reads MIDI, but acoustic and vocoder both
   // require the same frame-by-frame fundamental frequency in Hz.
   const f0 = curve(midi.map(midiToHz));
   progress('singing');
   const {mel} = await run(bank,'acoustic',{
     ...tokenize(bank,'dsmain',phones,voice), durations, f0, ...dynamics,
-    gender:flat(frames,voice.color ?? 0), velocity:flat(frames,voice.velocity ?? 1),
-    spk_embed:speaker(bank,'dsmain',voice.layer,frames),steps:scalar(bank.steps),
+    gender:curve(controls.color), velocity:curve(controls.velocity),
+    spk_embed:speaker(bank,'dsmain',voice.layer,frames,controls),steps:scalar(bank.steps),
   });
   progress('vocal');
   const {waveform} = await run(bank,'vocoder',{mel,f0});
@@ -157,9 +168,9 @@ async function phraseAudio(phrase,voice,style,progress) {
 // cache alone, so deleting one also removes its rendered audio.
 async function take(phrase,voice,score,progress) {
   if (score.exact) return phraseAudio(phrase,voice,score.style,progress);
-  const {bank,language,layer,tension,air,velocity,color} = voice;
+  const {id,bank,language,layer,tension,air,velocity,color} = voice;
   const groups = phrase.groups.map(g=>[g.phones,g.length,g.midi,g.emphasized]);
-  const key = createHash('sha256').update(JSON.stringify([bank,language,layer,tension,air,velocity,color,score.style,groups]))
+  const key = createHash('sha256').update(JSON.stringify([id,bank,language,layer,tension,air,velocity,color,score.style,groups]))
     .update(phrase.midi).digest('hex');
   let audio = takes.get(key);
   if (audio) takes.delete(key);

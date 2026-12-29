@@ -40,7 +40,7 @@ export const lead = bank({
   phones:stage=>stage+'/phonemes.json',
   languages:stage=>stage+'/languages.json',
   embedding:(stage,layer)=>stage+'/embeds/'+layer+'.emb',
-  spanish:'es', relativeDuration:true, predictBreath:true, steps:6,
+  spanish:'es', relativeDuration:true, predictBreath:true, steps:10,
 });
 export const leadInstalled = lead.installed;
 
