@@ -1,0 +1,7 @@
+.build/
+*.xcuserstate
+xcuserdata/
+project.xcworkspace/
+DerivedData/
+*.ipa
+*.xcarchive/
