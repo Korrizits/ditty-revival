@@ -57,7 +57,7 @@ const TONES = {
   ],
 };
 
-export function vocalChain(x, sr, { reverbMix = 0.07, tone = 'tts', voice, breath = tone === 'tts' ? Number(process.env.VOICE_BREATH ?? 0.015) : 0 } = {}) {
+export function vocalChain(x, sr, { reverbMix = 0.07, tone = 'tts', voice, tempo, breath = tone === 'tts' ? Number(process.env.VOICE_BREATH ?? 0.015) : 0 } = {}) {
   if (breath > 0) x = addBreath(x, sr, breath);
   if (tone === 'singer' && voice?.shift > -6) tone = 'pop';
   if (tone === 'neural' && ['pop','spanish'].includes(voice?.id)) tone = 'lead';
@@ -79,7 +79,25 @@ export function vocalChain(x, sr, { reverbMix = 0.07, tone = 'tts', voice, breat
   if (tone==='classic') compress(y,sr,{thresholdDb:-14,ratio:2,attackMs:5,releaseMs:55});
   else compress(y, sr, { thresholdDb: -20, ratio: 4, attackMs: 3, releaseMs: 60 });
   if (voice?.expression === 'metal') metallic(y, sr);
+  if (voice?.echo) beatEcho(y,sr,tempo,voice.echo,voice.send);
   return reverbMix > 0 ? reverb(y, sr, reverbMix) : y;
+}
+
+// The repeats in the lower voices lose bass and treble on every pass.
+// Filter only the return. Filtering the dry path as well hides the first
+// consonant and makes the echo sound louder than the word that caused it.
+export function beatEcho(samples,sr,tempo,beats,send=.31) {
+  const delay = Math.round(sr*60*beats/tempo);
+  if (!(delay>0 && delay<samples.length && send>0 && send<=1)) return;
+  const room = new Float32Array(delay);
+  const cutBass = biquad('highpass',390,.7,sr);
+  const cutTreble = biquad('lowpass',1780,.73,sr);
+  for (let i=0, at=0; i<samples.length; i++) {
+    const echo = room[at];
+    room[at] = cutTreble(cutBass(samples[i]*send + echo*.42));
+    samples[i] += echo;
+    if (++at===delay) at = 0;
+  }
 }
 
 // Resonant short delays on the vocal body only. Leave the sibilants and

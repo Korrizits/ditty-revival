@@ -45,7 +45,8 @@ export async function renderVocal(plan, progress = ()=>{}) {
   progress('preparing');
   const raw = await sing(plan.score, SAMPLE_RATE, progress);
   if (engine==='classic') {
-    return vocalChain(raw,SAMPLE_RATE,{tone:'classic',voice:plan.score.voice,reverbMix:.045});
+    const {voice,tempo} = plan.score;
+    return vocalChain(raw,SAMPLE_RATE,{tone:'classic',voice,tempo,reverbMix:voice?.room ?? .045});
   }
   return vocalChain(raw, SAMPLE_RATE, {
     tone: engine==='diffsinger' ? 'neural' : engine==='utau' ? 'singer' : 'tts', voice: plan.score.voice,

@@ -49,3 +49,9 @@ The two supplied 2018 meme compilations ran about 11 and 13 minutes. Both used s
 Two takes with the same initial sound reached 0.98 waveform correlation over 530 ms and then diverged. This is evidence for highly repeatable attacks. A single accompaniment also constrains the pitch and timing of every message in this set. The 425 Hz figure describes this passage only. It should never be used to retune every voice or transpose every song.
 
 The earlier [listening notes](../REFERENCE_ANALYSIS.md#2-audio-evidence) describe lower examples. A meaningful listening test uses fresh words, checks the sound of each vowel and consonant, and measures pitch motion separately from the key of the arrangement.
+
+## Separating the echo
+
+The lower recordings include at least two different effects. Some have a diffuse room tail. In others, whole syllables repeat at regular intervals. To locate the latter, measure peaks in the real cepstrum of the isolated voice and check the delayed signal against the original across frequency bands. Six excerpts had strong peaks near 126, 197, 400, 400, 606 and 667 ms. The repeated 400 ms interval occurred on two separate messages.
+
+In those six examples the return near 950 Hz was roughly 22–30% of the direct amplitude. Above 5 kHz the estimate was usually below 2%. The effect in the app uses a high-pass at 390 Hz, a low-pass at 1,780 Hz and a separate feedback path. It leaves the first attack alone. For a new arrangement the repeat follows a fraction or a multiple of the beat. These settings approximate the measurements and do not identify the original effect or its controls.
