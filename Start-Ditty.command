@@ -26,7 +26,7 @@ if ! command -v "${FFMPEG_PATH:-ffmpeg}" >/dev/null; then
   print -u2 'Video export needs FFmpeg. You can still preview songs and save WAV files.'
 fi
 if [[ ! -d node_modules ]]; then
-  print 'Installing Ditty and its noncommercial singers. The first download is about 806 MB.'
+  print 'Installing Ditty and its noncommercial singers. The singers need about 626 MB of downloads.'
   npm run setup
 fi
 print 'Keep this Terminal window open while using Ditty. Press Control-C to stop.'

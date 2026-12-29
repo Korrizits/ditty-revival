@@ -1,4 +1,4 @@
-// Install directly from each creator. Verify the entire release before
+// Install directly from each creator. Verify every requested block before
 // extracting the files used by the local synthesizer.
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';
@@ -12,12 +12,8 @@ import { singersDir } from '../src/synth/paths.js';
 const tar = process.platform === 'linux' ? 'bsdtar' : 'tar';
 const voices = {
   nishiren: {
-    id:'nishiren', name:'Nishiren DS v2.1 by Gardanana', mb:624, folder:LEAD_FOLDER,
-    ref:'https://github.com/Gardanana/Nishiren-AI-Diffsinger/releases/download/v2.1/Nishiren.Diffsinger.v2.1.zip',
-    hash:'138baf89820fc9084fc8b2313cb80b3f6ab0974009e2b3638646d7036f73a5c7',
+    id:'nishiren', name:'Nishiren DS v2.1 by Gardanana', mb:444, folder:LEAD_FOLDER,
     engine:'diffsinger', terms:LEAD_TERMS, ready:leadInstalled,
-    files:['character.txt','README.txt','dsconfig.yaml','dsdur/*','dsvariance/*','dsmain/*','dsvocoder/*']
-      .map(file=>LEAD_FOLDER+'/'+file),
   },
   aceloid: {
     id:tenor.id, name:'Aceloid 01 by ArtSpace 02 /Aden 03 + OpenVPI', mb:182, folder:tenor.folder,
@@ -91,11 +87,7 @@ async function extractBank(voice,archive,temp,progress) {
   }, createWriteStream(join(temp,'recordings')));
   if (hash.digest('hex') !== voice.hash) throw Error('Voice download changed. Verify the source before updating it.');
   progress(total,total);
-  if (voice.engine==='diffsinger' && process.platform==='linux') {
-    execFileSync('unzip',['-q','recordings',...voice.files],{cwd:temp,windowsHide:true});
-  } else {
-    execFileSync(tar,['xf','recordings',...voice.files],{cwd:temp,windowsHide:true});
-  }
+  execFileSync(tar,['xf','recordings',...voice.files],{cwd:temp,windowsHide:true});
 }
 
 async function install(voice, archive) {
@@ -111,9 +103,9 @@ async function install(voice, archive) {
   const temp = await mkdtemp(join(dest,'.setup-'));
   const progress = progressFor(voice.id);
   try {
-    if (voice.id==='aceloid') {
-      const { installAceloid } = await import('./aceloid.mjs');
-      await installAceloid(join(temp,voice.folder),archive,vocoder,mediaFireLink,progress);
+    if (voice.engine==='diffsinger') {
+      const { installModels } = await import('./models.mjs');
+      await installModels(voice.id,join(temp,voice.folder),archive,vocoder,mediaFireLink,progress);
     } else await extractBank(voice,archive,temp,progress);
     if (!ready(temp)) throw Error('The extracted singer is incomplete.');
     const final = join(dest,voice.folder);

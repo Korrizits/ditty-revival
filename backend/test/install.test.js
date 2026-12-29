@@ -1,10 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
 import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import AdmZip from 'adm-zip';
 import { lead, tenor } from '../src/synth/lead.js';
+import { verifiedZip } from '../tools/models.mjs';
 
 function sandbox(t) {
   const dir = mkdtempSync(join(tmpdir(),'Ditty Voices '));
@@ -58,10 +62,40 @@ test('installer progress is opt-in and never accepts a corrupt or partial bank',
     const line = result.stdout.split(/\r?\n/).find(s=>s.startsWith('DITTY_PROGRESS '));
     assert.ok(line?.startsWith('DITTY_PROGRESS '+bank.id+' 0 '));
     const total = Number(line.split(' ')[3]);
-    if (bank === lead) assert.equal(total,24000);
-    else assert.ok(total>180_000_000 && total<183_000_000);
+    assert.equal(total,bank===lead ? 443853547 : 181974022);
     assert.match(result.stderr,/changed/);
     assert.deepEqual(readdirSync(dirname(dest)),[bank.folder]);
     assert.deepEqual(readdirSync(dest),['readme.txt']);
   }
+});
+
+test('resume a truncated model block without requesting excluded ZIP members', async t=>{
+  const source = new AdmZip();
+  source.addFile('extra',Buffer.from('skip this'));
+  source.addFile('model',Buffer.from('singer'));
+  const data = source.toBuffer();
+  const start = data.indexOf(Buffer.from('PK\x03\x04'),4);
+  assert.ok(start>0);
+  const size = data.length;
+  const sha = createHash('sha256').update(data.subarray(start)).digest('hex');
+  const requests = [];
+  let incorrectHeader = false;
+  const server = createServer((req,res)=>{
+    requests.push(req.headers.range);
+    const offset = Number(req.headers.range?.match(/^bytes=(\d+)-/)?.[1] ?? 0);
+    res.writeHead(206,{'Content-Range':'bytes '+(incorrectHeader?0:offset)+'-'+(size-1)+'/'+size});
+    res.end(data.subarray(offset,requests.length===1 ? offset+8 : size));
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>server.close());
+  const manifest = {size,url:'http://127.0.0.1:'+server.address().port,blocks:[[start,size,sha]]};
+  let progress = 0;
+  const zip = await verifiedZip(manifest,null,n=>progress+=n);
+  assert.equal(zip.readAsText('model'),'singer');
+  assert.deepEqual(requests,[start,start+8].map(n=>'bytes='+n+'-'+(size-1)));
+  assert.equal(progress,size-start);
+  await assert.rejects(verifiedZip({...manifest,blocks:[[start,size,'bad']]}),/incomplete or changed/);
+  incorrectHeader = true;
+  await assert.rejects(verifiedZip(manifest),/unavailable or changed/);
+  assert.equal(requests.length,4);
 });

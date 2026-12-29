@@ -14,11 +14,11 @@ This independent revival of Zya’s Ditty runs on your computer. A local Node se
 
 ## Run it
 
-Use Node.js 20.11 or newer with npm, and FFmpeg with libx264 and AAC. The video tests also use FFprobe. Install `unzip` on Linux.
+Use Node.js 20.11 or newer with npm, and FFmpeg with libx264 and AAC. The video tests also use FFprobe.
 
 Two neural singers perform the 19 built-in presets. **Nishiren DS v2.1 (Nishiren Gard) by Gardanana** sings the higher parts. **Aceloid 01 by ArtSpace 02 /Aden 03** sings the lower parts with OpenVPI’s PC-NSF-HiFiGAN vocoder. The Home video uses Nishiren. This setup is for noncommercial use. Read the [voice terms and credits](backend/singers/diffsinger/README.md) before installing. Content restrictions apply.
 
-Setup downloads about 806 MB of models and related files from their creators. No singer software is required outside the Node app. After setup you can work offline. First renders may take tens of seconds, depending on your computer.
+Setup downloads about 626 MB of models and related files from their creators. No singer software is required outside the Node app. After setup you can work offline. First renders may take tens of seconds, depending on your computer.
 
 **On macOS**, double-click [Start-Ditty.command](Start-Ditty.command) in Finder. On the first launch it installs missing dependencies and the two standard singers. It opens Ditty in your default browser and reuses a running copy. Keep the Terminal window open while you work. Press Control-C there to stop the server.
 

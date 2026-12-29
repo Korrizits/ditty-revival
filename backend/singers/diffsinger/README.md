@@ -12,7 +12,7 @@ Check the full terms before use. The renderer uses the creators’ unchanged mod
 
 ## Install
 
-From the repository root, run `npm run setup`. If npm packages are already installed, `npm run setup:singers` installs just the voices. The lead requires a 624 MB release. Aceloid’s model files and vocoder add about 182 MB. Allow 1.2 GB for setup in addition to npm packages. After extraction, the two singers occupy around 684 MiB combined. Use `unzip` on Linux. Setup skips complete installations and preserves incomplete folders when replacing them.
+From the repository root, run `npm run setup`. If npm packages are already installed, `npm run setup:singers` installs just the voices. The lead needs 444 MB of downloads. Aceloid’s model files and vocoder add about 182 MB. Allow at least 1 GB for setup in addition to npm packages. After extraction, the two singers occupy around 670 MiB combined. Setup skips complete installations and preserves incomplete folders when replacing them.
 
 For offline installation after installing dependencies, use the original archives. For the vocoder, use the OpenUTAU dependency ending in `.oudep`. The ordinary ZIP release contains a different model format.
 
@@ -22,7 +22,7 @@ npm run setup:tenor -- --file "/path/to/Aceloid_01_Act_4_Diffsinger_1.3.zip" --v
 npm start
 ```
 
-The [installer](../../tools/voice.mjs) verifies the lead archive’s SHA-256 digest before extraction. The [Aceloid installer](../../tools/aceloid.mjs) verifies each required block of the singer archive and the complete vocoder dependency. It requests only the blocks containing the model files, configuration, terms and directory index. The creator’s bundled audio preview is excluded. If a download host no longer supports byte ranges or the files change, the installer stops. A local archive is checked against the same digests.
+The [installer](../../tools/models.mjs) requests only the blocks containing the models, configuration, terms and ZIP index. It skips the bundled audio previews. The [Nishiren](nishiren.json), [Aceloid](aceloid.json) and [vocoder](vocoder.json) manifests specify the original URLs, byte ranges and expected SHA-256 digests. Setup checks each block before extracting any files from the archive. It can resume an interrupted transfer and stops if a host ignores the requested ranges or a digest changes. Local archives use the same checks.
 
 ## Presets
 
