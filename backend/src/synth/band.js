@@ -127,6 +127,7 @@ const TOMS = [50, 48, 47, 45]; // high to low
 // final card. Leave the lead to the singer for the whole sung section.
 const SOLO = {
   pop:2, chill:11, country:25, anthem:60, jig:21, waltz:46,
+  nighttrain:4,
   dance:80, bounce:5, breakbeat:5, swing:66, march:56, organ:19, chamber:40,
   ranchera:56, habanera:23, island:12, lullaby:8, ballad:0, sabbath:71, klezmer:71, tango:23,
 };

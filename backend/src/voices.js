@@ -12,6 +12,7 @@ const cast = {
   mopera1:'opera', mdracul1:'spooky', darkforce1:'metal', mrap1:'rap', mrap2:'lowrap',
 };
 const overrides = {
+  lasttrainhome:'tenor',
   latenightglow:'soul', oldmacdonald:'country', hallofmountainking:'spooky',
 };
 
@@ -30,8 +31,8 @@ const roles = [
   classic('light', { id:'falsetto', name:'Falsetto', hint:'A light voice with quick syllables', shift:-2, expression:'light', room:.048 }),
   classic('light', { id:'whisper', name:'Whisper', hint:'A soft, airy delivery', shift:-3, expression:'light', air:4, tension:-1.2 }),
   classic('soul', { id:'aria', name:'Soprano', hint:'Clear high notes with a full vibrato', shift:3, style:'natural', expression:'soprano', tension:.7, room:.17 }),
-  classic('tenor', { id:'tenor', name:'Tenor', hint:'A close, clear lead with a soft echo', shift:-10, echo:1 }),
-  classic('tenor', { id:'tenores', name:'Tenor ES', hint:'Spanish stress in a lower pop register', language:'es', shift:-10, echo:1 }),
+  classic('tenor', { id:'tenor', name:'Tenor', hint:'A close, clear lead with a soft echo', shift:-10, echo:1, send:.164, room:.072 }),
+  classic('tenor', { id:'tenores', name:'Tenor ES', hint:'Spanish stress in a lower pop register', language:'es', shift:-10, echo:1, send:.164, room:.072 }),
   classic('belt', { id:'baritone', name:'R&B Belt', hint:'A strong male lead with long slides', shift:-4, style:'natural', expression:'soul', room:.15 }),
   classic('brass', { id:'country', name:'Country', hint:'A bright twang and quick bends', shift:-9, color:1.2, style:'natural', expression:'twang' }),
   classic('opera', { id:'opera', name:'Opera', hint:'Long notes and wide vibrato', shift:-7, style:'natural', expression:'opera', room:.145 }),

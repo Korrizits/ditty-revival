@@ -13,6 +13,10 @@ const TONES = {
     biquad('peaking', 970, .81, sr, -3.22),
     biquad('peaking', 3680, 1.21, sr, -1.3),
     biquad('highshelf', 6590, .7, sr, -3.5),
+  ] : voice?.layer==='tenor' ? [
+    biquad('peaking', 1135, .86, sr, -1.64),
+    biquad('peaking', 2630, 1.61, sr, 1.13),
+    biquad('highshelf', 6970, .75, sr, -1.7),
   ] : [
     biquad('peaking', 1300, .95, sr, .75),
     biquad('highshelf', 7600, .75, sr, -1.1),

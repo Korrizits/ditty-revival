@@ -20,6 +20,14 @@ export const ARRANGEMENTS = {
     },
     reverb:.018, sidechain:.025, bar:bounce,
   },
+  nighttrain: {
+    parts: {
+      drums:kit(0,.168), bass:part(34,.102,0,.008),
+      guitar:part(25,.055,160,.009), keys:part(4,.044,200,.004),
+      pad:part(89,.038,230,.049),
+    },
+    reverb:.087, sidechain:.24, bar:nightTrain,
+  },
   breakbeat: {
     parts: {
       drums:kit(25,.165), bass:part(39,.096), keys:part(5,.065,175),
@@ -206,6 +214,62 @@ function bounce(c) {
     comp('keys',.77,.65,76,52,4);
     comp('keys',2.5,.33,61,57,3);
   }
+}
+
+// The guitar keeps the pulse. The bass anticipates the next downbeat,
+// leaving room for the vocal where the chords change in the last bar.
+function nightTrain(c) {
+  const {strike,drum,bass,strum,comp,chord} = players(c);
+  const answer = !(c.b%2);
+  const pick = (n,which,len,velocity) => {
+    const shape = guitarVoicing(chord(n));
+    strike('guitar',shape.at(which),n,len,velocity);
+  };
+  if (c.pickup) {
+    strum(.026,.86,65);
+    strum(1,1.5,69);
+    drum(36,1.02,91,.34);
+    pick(.76,-2,.7,69);
+    pick(1,-1,.72,82);
+    pick(1.54,-3,.58,68);
+    drum(42,2.53,51,.1);
+    drum(39,3.019,82,.21);
+    comp('keys',2,1.85,66,56,4);
+    pick(2.54,-2,.45,76);
+    pick(3.29,-1,.39,67);
+    pick(3.54,-2,.44,62);
+    return;
+  }
+  for (const n of answer ? [0,2.03,2.76] : [0,1.535,2.55]) drum(36,n,n===0 ? 114 : 95,.41);
+  for (const n of [1.022,3.023]) {
+    drum(38,n,108,.23);
+    drum(39,n+.021,94,.16);
+  }
+  for (let i=0;i<8;i++) {
+    drum(42,i*.5+(i%2 ? .04 : 0),i%2 ? 62 : 45,.105);
+  }
+  if (c.fill) {
+    drum(45,3.52,74,.17);
+    drum(41,3.79,96,.3);
+  } else if (answer) drum(46,3.5,50,.26);
+  bass(0,1.4,104);
+  bass(1.55,.36,82,7);
+  bass(2,answer ? .69 : .46,91);
+  if (answer) bass(2.77,.84,86,12);
+  else bass(2.54,1.13,98,7);
+  strike('bass',bassRoot(chord(4.001)),3.83,.14,72);
+  comp('keys',0,1.18,79,53,4);
+  comp('keys',1.55,.41,55,57,3);
+  comp('keys',2.27,1.55,68,53,4);
+  for (const n of [0,2]) comp('pad',n,2,64,61,3);
+  strum(.012,.87,78);
+  pick(.546,-2,.64,73);
+  pick(1.27,-1,.74,78);
+  pick(1.55,-3,.42,74);
+  strum(2.017,.88,76);
+  strum(2.54,.24,58,false);
+  pick(3.04,-2,.56,65);
+  pick(3.54,answer ? -3 : -1,.45,82);
 }
 
 function breakbeat(c) {

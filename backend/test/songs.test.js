@@ -124,6 +124,26 @@ test('Left on Read holds the pickup and fits short, ordinary and crowded message
   }
 });
 
+test('Last Train Home starts with a triplet and resolves in the Tenor register',()=>{
+  const song = songs.get('lasttrainhome');
+  const {score,totalSec} = planRender(song,"I missed the last train home, so I'll stay here with you.");
+  assert.equal(score.voice.id,'tenor');
+  assert.equal(score.style,'natural');
+  const attack = score.notes.filter(note=>!note.hold);
+  const beat = 60/score.tempo;
+  assert.ok(Math.abs(attack[3].startSec-attack[0].startSec-beat)<.001);
+  assert.equal(attack[3].lyric,'last');
+  assert.equal(attack[3].beats,1);
+  assert.equal(score.notes.at(-1).midi,55);
+  assert.ok(score.notes.at(-1).durationSec>.9);
+  for (const count of [1,2,4,9,20,21,32,73,90]) {
+    const take = planRender(song,'la '.repeat(count).trim());
+    assert.equal(take.totalSec,totalSec);
+    assert.ok(toTiming(take).words.length>=count);
+    assert.ok(take.score.notes.every(note=>note.durationSec>.09));
+  }
+});
+
 test('alternate cuts and unaccompanied versions have their own arrangements', () => {
   for (const id of ['bingo','rigoletto','vivaldispring']) {
     const [normal,short,micro] = ['','short','micro'].map(suffix =>

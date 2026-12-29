@@ -1,0 +1,50 @@
+{
+  "_id": "lasttrainhome",
+  "type": "song",
+  "Song": {
+    "title": "Last Train Home",
+    "artist": "Ditty Revival (original)",
+    "color": "blue",
+    "mood": "romantic",
+    "giphySearch": "train",
+    "section": [{
+      "name": "Hook",
+      "harmony": [{
+        "key": "F",
+        "mode": "major",
+        "chord": [
+          { "chord": "Fmaj7", "duration": "4" },
+          { "chord": "Dm7", "duration": "4" },
+          { "chord": "Gm7", "duration": "3" },
+          { "chord": "C7", "duration": "1" },
+          { "chord": "Bbmaj7", "duration": "2" },
+          { "chord": "C7", "duration": "2" },
+          { "chord": "F", "duration": "4" }
+        ]
+      }],
+      "orchestration": [{
+        "track": [
+          { "type": "ZyaClip", "gain": "0.495", "pattern": "lasttrainhome" },
+          { "type": "SynthVocal", "gain": "0.9", "pattern": "LastTrainHome/80", "maxSyllables": 80 }
+        ]
+      }]
+    }]
+  },
+  "backing": { "style": "nighttrain" },
+  "melody": {
+    "tempo": 101,
+    "meter": "4/4",
+    "transpose": 0,
+    "pickup": 3,
+    "gate": 0.951,
+    "refrain": 20,
+    "notes": [
+      [69, 0.33], [67, 0.34], [65, 0.33], [72, 1], [67, 0.5], [69, 0.5],
+      [67, 0.5], [69, 0.5], [72, 1.5], [null, 0.5], [67, 0.5], [69, 0.5],
+      [65, 1.5], [64, 0.5], [62, 1], [null, 0.5], [69, 0.5],
+      [70, 0.5], [69, 0.5], [67, 1.25], [69, 0.75], [64, 0.5], [67, 0.5],
+      [65, 0.5], [67, 0.5], [69, 1], [67, 0.5], [64, 0.5], [65, 1.75],
+      [null, 0.25]
+    ]
+  }
+}
