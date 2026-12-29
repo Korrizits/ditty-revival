@@ -68,6 +68,21 @@ test('the singer and planner agree on custom word stresses and syllables', () =>
   }
 });
 
+test('weekday endings sing the full vowel on every day and retain one caption', () => {
+  const days = 'Monday Tuesday Wednesday Thursday Friday Saturday Sunday'.split(' ');
+  for (const suffix of ['', 's', "'s"]) {
+    const line = days.map(day=>day+suffix);
+    const words = analyzeLyrics(line.join(' '));
+    assert.deepEqual(words.map(w=>w.word),line);
+    for (const token of words) {
+      const syllables = splitSyllables(wordToPhonemes(dict,token.reading));
+      assert.equal(syllables.at(-1).vowel,'ey',token.word);
+      assert.deepEqual(syllables.at(-1).coda,suffix ? ['z'] : []);
+      assert.equal(token.stress.at(-1),'2');
+    }
+  }
+});
+
 test('the same written word has different sung vowels and stresses in context', () => {
   const pair = (text,word) => analyzeLyrics(text).filter(w=>w.word.toLowerCase()===word).map(w=>
     splitSyllables(wordToPhonemes(dict,w.reading)).map(s=>s.vowel).join('/'));

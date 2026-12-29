@@ -61,8 +61,25 @@ export function loadCmudict(path = bundled) {
 // Shared by the timing planner and the phoneme dictionary. Keep stress
 // marks on the vowels so that both agree on the syllables of a new word.
 export const customWords = new Map();
+function addWord(word, sounds) {
+  customWords.set(word,{phones:sounds.replace(/\d/g,'').split(' '),stress:sounds.match(/\d/g)});
+}
+
+// Several first-choice CMUdict readings reduce the final /ey/ to /iy/.
+// Keep the full vowel when it lands on a held note, plurals included.
+for (const [day, stem] of Object.entries({
+  monday:'m ah1 n', tuesday:'t uw1 z', wednesday:'w eh1 n z',
+  thursday:'th er1 z', friday:'f r ay1', saturday:'s ae1 t er0', sunday:'s ah1 n',
+})) {
+  addWord(day,stem+' d ey2');
+  addWord(day+'s',stem+' d ey2 z');
+  addWord(day+"'s",stem+' d ey2 z');
+}
+
 for (const [word, sounds] of Object.entries({
   memes:'m iy1 m z', bae:'b ey1', roblox:'r ow1 b l aa2 k s',
+  fortnite:'f ao1 r t n ay2 t', "fortnite's":'f ao1 r t n ay2 t s',
+  vbuck:'v iy1 b ah2 k', vbucks:'v iy1 b ah2 k s', youtube:'y uw1 t uw2 b',
   uwu:'uw1 w uw2', skibidi:'s k ih1 b ih0 d iy0',
   youtuber:'y uw1 t uw2 b er0', youtubers:'y uw1 t uw2 b er0 z',
   gif:'g ih1 f', gifs:'g ih1 f s', lolz:'l ao1 l z',
@@ -76,9 +93,7 @@ for (const [word, sounds] of Object.entries({
   irl:'ay2 aa2 r eh1 l', pov:'p iy2 ow2 v iy1', diy:'d iy2 ay2 w ay1',
   asmr:'ey2 eh2 s eh2 m aa1 r', xoxo:'eh2 k s ow2 eh2 k s ow1',
   afk:'ey2 eh2 f k ey1', aka:'ey2 k ey2 ey1',
-})) {
-  customWords.set(word,{phones:sounds.replace(/\d/g,'').split(' '),stress:sounds.match(/\d/g)});
-}
+})) addWord(word,sounds);
 
 export function wordToPhonemes(dict, word) {
   const full = word.toLowerCase();
