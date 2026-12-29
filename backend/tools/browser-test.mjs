@@ -4,10 +4,15 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { existsSync, realpathSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium, firefox, webkit } from 'playwright';
 import { createApp } from '../src/server.js';
 import { midi } from '../test/fixtures/scale.js';
+import { SAMPLE_RATE } from '../src/render.js';
+import { playerPage } from './listen/page.mjs';
 
 const engine = process.env.BROWSER || 'chromium';
 const browserType = { chromium, firefox, webkit }[engine];
@@ -165,6 +170,53 @@ test('a listening link sets the singer and delivery without exposing or clearing
   assert.match(await page.textContent('#notice'), /unavailable/);
   assert.equal((await voice()).trim(),'Español');
   assert.equal(await page.inputValue('#message'),'Mi canción');
+});
+
+test('standalone singer comparisons work offline and open the same preset in the studio', async t => {
+  const folder = await mkdtemp(join(tmpdir(),'ditty-listen-'));
+  const file = join(folder,'Listen to Ditty.html');
+  t.after(()=>rm(folder,{recursive:true,force:true}));
+  // Exercise the real Web Audio clock without making test sounds. Use a
+  // small selection, as in a setup that omits the optional guest singers.
+  const len = 7.5;
+  const silence = Buffer.alloc(len*SAMPLE_RATE*2).toString('base64');
+  const {voices} = await (await fetch(url+'/studio')).json();
+  const takes = [];
+  for(const id of ['pop','tenor']){
+    const voice = voices.find(v=>v.id===id);
+    const plan = await (await fetch(url+'/song/timing?song=textmeback&style=hardtune&text=Time+to+sing&voice='+id)).json();
+    takes.push({...voice,plan,len,offset:.51,mix:silence,isolated:silence});
+  }
+  await writeFile(file, playerPage(takes,server.address().port));
+  const {page} = await open(t);
+  const network = [];
+  const collect = r=>{if(r.url().startsWith('http')) network.push(r.url());};
+  page.on('request', collect);
+  await page.goto(pathToFileURL(file).href);
+  await page.waitForSelector('.role');
+  assert.equal(await page.locator('.role').count(),2);
+  assert.equal(await page.getAttribute('#mainPlay','aria-label'),'Play');
+  await activate(page.locator('#mainPlay'));
+  await page.waitForFunction(()=>+document.querySelector('input').value>.4);
+  const pos = Number(await page.inputValue('input'));
+  await activate(page.locator('#solo'));
+  assert.equal(await page.getAttribute('#solo','aria-pressed'),'true');
+  await activate(page.locator('[data-id="tenor"]'));
+  assert.equal(await page.innerText('#who'),'Tenor');
+  assert.ok(Number(await page.inputValue('input'))>=pos-.02);
+  await activate(page.locator('#again'));
+  assert.equal(await page.innerText('#who'),'Pop');
+  assert.equal(await page.getAttribute('#mainPlay','aria-label'),'Pause');
+  await activate(page.locator('#mainPlay'));
+  assert.equal(await page.innerText('#err'),'');
+  assert.deepEqual(network,[]);
+  page.off('request',collect);
+  const href = await page.getAttribute('#compose','href');
+  assert.equal(href,'http://localhost:'+server.address().port+'/#singer/pop/hardtune');
+  await page.goto(href.replace('localhost','127.0.0.1'));
+  await page.waitForSelector('#message');
+  assert.equal((await page.innerText('[data-do="singers"]')).trim(),'Pop');
+  assert.equal((await page.innerText('[data-do="voice"]')).trim(),'Hard tune');
 });
 
 test('a profile photo can be cropped, saved, restored, cancelled and removed', async t => {
