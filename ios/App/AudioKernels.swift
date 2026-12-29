@@ -7,6 +7,7 @@ import JavaScriptCore
 // engine. Only synchronous blocks of numeric work cross this private bridge.
 enum AudioKernels {
     static func install(in js: JSContext) {
+        installEffects(in: js)
         installInstrument(in: js)
         let dense: @convention(block) (JSValue, JSValue, JSValue, JSValue, Bool) -> Bool = {
             input, weights, bias, output, activate in

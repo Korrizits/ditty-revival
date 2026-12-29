@@ -53,6 +53,15 @@ export function filterSection(b0, b1, b2, a0, a1, a2) {
   // Bulk processing keeps the filter state local to the loop. The
   // transfer function and histories are identical to single-sample use.
   step.process = (buffer, count = buffer.length) => {
+    if (globalThis.__dittySection && count &&
+        (buffer instanceof Float32Array || buffer instanceof Float64Array)) {
+      const state = Float64Array.of(b0,b1,b2,a0,a1,a2,x1,x2,y1,y2);
+      if (!globalThis.__dittySection(buffer,count,buffer instanceof Float64Array,state)) {
+        throw Error('Invalid filter buffer');
+      }
+      x1 = state[6]; x2 = state[7]; y1 = state[8]; y2 = state[9];
+      return buffer;
+    }
     let u1=x1, u2=x2, v1=y1, v2=y2;
     for (let i=0; i<count; i++) {
       const value=buffer[i];
@@ -115,6 +124,11 @@ export function rms(buf, from = 0, to = buf.length) {
 export function limit(buf, sampleRate, { ceiling = 0.84, lookaheadMs = 5, releaseMs = 120 } = {}) {
   const n = buf.length;
   const look = Math.max(1, Math.round((lookaheadMs / 1000) * sampleRate));
+  const rel = 1 - Math.exp(-1 / ((releaseMs / 1000) * sampleRate));
+  if (globalThis.__dittyLimit && n && buf instanceof Float32Array) {
+    if (!globalThis.__dittyLimit(buf,look,ceiling,rel)) throw Error('Invalid limiter buffer');
+    return buf;
+  }
   const need = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const a = Math.abs(buf[i]);
@@ -124,7 +138,6 @@ export function limit(buf, sampleRate, { ceiling = 0.84, lookaheadMs = 5, releas
   // Moving average over +-look (prefix sums).
   const prefix = new Float64Array(n + 1);
   for (let i = 0; i < n; i++) prefix[i + 1] = prefix[i] + gmin[i];
-  const rel = 1 - Math.exp(-1 / ((releaseMs / 1000) * sampleRate));
   let g = 1;
   for (let i = 0; i < n; i++) {
     const a = Math.max(0, i - look);

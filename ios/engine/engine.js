@@ -104,7 +104,7 @@ function wavResponse(id) {
   renders.set(id,take);
   return {
     status:200, headers:{'Content-Type':'audio/wav','X-Render-Id':id},
-    base64:take.wav.toString('base64'),
+    base64:globalThis.__dittyWAV?.(take.wav) ?? take.wav.toString('base64'),
   };
 }
 

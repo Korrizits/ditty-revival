@@ -127,6 +127,12 @@ export function reverb(x, sr, mix) {
   const combs = [1116, 1188, 1277, 1356].map((d) => ({ buf: new Float32Array(Math.round(d * scale * 0.6)), i: 0, lp: 0 }));
   const alls = [556, 341].map((d) => ({ buf: new Float32Array(Math.round(d * scale)), i: 0 }));
   const out = new Float32Array(x.length + Math.round(0.3 * sr));
+  if (globalThis.__dittyRoom) {
+    out.set(x);
+    const delays = Float64Array.from([...combs,...alls],line=>line.buf.length);
+    if (!globalThis.__dittyRoom(out,mix,delays)) throw Error('Invalid room delay');
+    return out;
+  }
   for (let n = 0; n < out.length; n++) {
     const input = n < x.length ? x[n] : 0;
     let wet = 0;

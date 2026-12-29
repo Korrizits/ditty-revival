@@ -29,6 +29,8 @@ Call `DittyEngine.request(JSON.stringify({method, path, body}))` with a relative
 | `__dittyDense` | One dense layer of the acoustic model, in frame order |
 | `__dittyPulse` | Pitch-continuous harmonics and seeded inverse FFT noise |
 | `__dittyInstrument` | One part of a score with resolved SoundFont generators |
+| `__dittySection`, `__dittyRoom`, `__dittyLimit` | Stateful filtering, room reverb and lookahead limiting |
+| `__dittyWAV` | Base64 transport of the finished recording |
 | `__dittyProgress(phase)` | Optional progress notification |
 | `__dittyCancelled()` | Optional cancellation flag checked between rendering stages |
 | `__dittyLog(message)` | Optional local diagnostic callback |
