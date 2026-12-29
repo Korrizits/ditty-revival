@@ -43,8 +43,9 @@ import WebKit
                     _ = try await web.evaluateJavaScript("document.querySelector('[data-do=new]').click()")
                 }
                 if flags.contains("-testSingers") {
-                    for singer in ["pop","tenor"] {
-                        results.append(try await javascript(web, voiceCheck, arguments: ["singer": singer]))
+                    let cast = try await javascript(web, listSingers)
+                    for singer in cast.split(separator: ",") {
+                        results.append(try await javascript(web, voiceCheck, arguments: ["singer": String(singer)]))
                         write("RUNNING\n" + results.joined(separator: "\n"))
                     }
                     engine.reset()
@@ -93,7 +94,10 @@ import WebKit
           check(res.ok,path);
           return res.json();
         }));
-        check(studio.video && list.data.some(s=>s.id==='textmeback') && archive.data.length,'Incomplete catalog');
+        check(studio.video && list.data.length>=75 && archive.data.length===271,'Incomplete catalog');
+        for (const [id,voice] of Object.entries({
+          readreceipt:'pop',lasttrainhome:'tenor',echoroom:'bright',curtaincall:'opera',curtaincallshort:'aria'
+        })) check(list.data.some(s=>s.id===id && s.voice===voice),'Default singer for '+id);
         check((await (await api('/featured.mp4')).blob()).size>100000,'Missing featured video');
         await document.fonts.ready;
         check([...document.fonts].some(f=>f.status==='loaded'),'Missing fonts');
@@ -163,21 +167,48 @@ import WebKit
         return 'Chunked stereo recording, '+song.detail.count+' detected notes and '+video.size+' GIF preview bytes';
         """#
 
+    private static let listSingers = #"""
+        const res = await window.dittyPhone.fetch('/studio');
+        const {voices} = await res.json();
+        const ids = voices.map(voice=>voice.id);
+        if (new Set(ids).size!==19 || ids.length!==19) throw Error('Unexpected voice list');
+        return ids.join(',');
+        """#
+
     private static let voiceCheck = #"""
         const api = window.dittyPhone.fetch;
-        const params = new URLSearchParams({song:'textmeback',text:'Text me back. Where are you?',voice:singer,style:'hardtune'});
+        const songs = {pop:'readreceipt',tenor:'lasttrainhome',bright:'echoroom',opera:'curtaincall',aria:'curtaincallshort'};
+        const song = songs[singer] ?? 'readreceipt';
+        const text = singer==='spanish' || singer==='tenores'
+          ? 'Ven tú y dime por qué no me llamaste anoche'
+          : 'Hey you why did you leave me on read I thought I was your best friend';
+        const params = new URLSearchParams({song,text,voice:songs[singer] ? 'auto' : singer,style:'auto'});
         const call = async (route,options) => {
           const result = await api('/song/'+route+'?'+params,options);
           if (!result.ok) throw Error(route+' '+(await result.text()));
           return result;
         };
         const timing = await (await call('timing')).json();
-        if (timing.voice!==singer || !timing.id) throw Error('Singer mismatch');
+        if (timing.voice!==singer || !timing.id || !timing.words.length) throw Error('Timing mismatch for '+singer);
         const take = new Uint8Array(await (await call('play.wav')).arrayBuffer());
-        const repeat = new Uint8Array(await (await call('play.wav')).arrayBuffer());
+        const repeat = new Uint8Array(await (await call('play/'+timing.id+'.wav')).arrayBuffer());
         if (take.length<100000 || String.fromCharCode(...take.slice(0,4))!=='RIFF' ||
             take.length!==repeat.length || take.some((x,i)=>x!==repeat[i])) throw Error('Invalid or changed take');
-        if (singer!=='pop') return singer+' · '+take.length+' WAV bytes, repeat verified';
+        const view = new DataView(take.buffer);
+        let pos = 12;
+        while (pos+8<=take.length && view.getUint32(pos)!==0x64617461) {
+          const size = view.getUint32(pos+4,true);
+          pos += 8+size+(size%2);
+        }
+        const bytes = view.getUint32(pos+4,true);
+        if (pos+8+bytes>take.length || Math.abs(bytes/(2*44100)-timing.duration)>.001) {
+          throw Error('WAV length for '+singer);
+        }
+        let sum = 0;
+        for (let i=pos+8; i<pos+8+bytes; i+=2) sum+=view.getInt16(i,true)**2;
+        if (Math.sqrt(sum/(bytes/2))<64) throw Error('Silent recording for '+singer);
+        const summary = singer+' · '+song+' · '+take.length+' WAV bytes, repeat verified';
+        if (singer!=='pop') return summary;
         const file = await (await call('video.mp4')).blob();
         if (file.size<100000 || file.type!=='video/mp4') throw Error('Video was not exported');
         const video = document.createElement('video');
@@ -191,9 +222,10 @@ import WebKit
             video.src = url;
             video.load();
           });
-          if (video.videoWidth!==480 || video.videoHeight!==480 || video.duration<10) throw Error('MP4 dimensions');
+          if (video.videoWidth!==480 || video.videoHeight!==480 || !Number.isFinite(video.duration) ||
+              Math.abs(video.duration-timing.duration)>.08) throw Error('MP4 dimensions or duration');
         } finally { URL.revokeObjectURL(url); }
-        return singer+' · '+take.length+' WAV bytes, repeat verified, '+file.size+' MP4 bytes';
+        return summary+', '+file.size+' MP4 bytes';
         """#
 }
 #endif
