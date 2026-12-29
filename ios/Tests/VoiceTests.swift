@@ -32,6 +32,7 @@ import Foundation
             precondition(!store.ready(packs[0]))
         }
         print("Verified rejection of incomplete voice releases")
+        try await verifyResume(in: temp)
         if args.contains("--probe") {
             for pack in packs {
                 for release in pack.releases {
@@ -58,5 +59,41 @@ import Foundation
                 print("Installed \(pack.name) and all notices.")
             }
         }
+    }
+
+    static func verifyResume(in folder: URL) async throws {
+        let file = folder.appendingPathComponent("interrupted")
+        try Data(count: 64).write(to: file)
+        let output = try FileHandle(forWritingTo: file)
+        defer { try? output.close() }
+        let block = VoiceRelease.Block(start: 8, end: 40, digest: "test")
+        var starts = [Int]()
+        try await block.receive(into: output) { part in
+            starts.append(part.start)
+            precondition(part.end == 40)
+            if starts.count == 1 {
+                try output.write(contentsOf: Data(repeating: 1, count: 11))
+                throw URLError(.networkConnectionLost)
+            }
+            try output.write(contentsOf: Data(repeating: 2, count: part.count))
+        }
+        let bytes = try Data(contentsOf: file)
+        precondition(starts == [8, 19] && bytes.count == 64)
+        precondition(bytes == Data(count: 8) + Data(repeating: 1, count: 11)
+                     + Data(repeating: 2, count: 21) + Data(count: 24))
+        for code in [URLError.Code.cancelled, .badServerResponse] {
+            var calls = 0
+            do {
+                try await block.receive(into: output) { _ in calls += 1; throw URLError(code) }
+                fatalError("Ignored a failed request")
+            } catch let error as URLError {
+                precondition(error.code == code && calls == 1)
+            }
+        }
+        do {
+            try await block.receive(into: output) { _ in }
+            fatalError("Accepted a short response")
+        } catch is PhoneError {}
+        print("Verified interrupted transfers resume at the first missing byte and never retry cancellation")
     }
 }

@@ -110,12 +110,44 @@ extension VoiceRelease {
         try handle.truncate(atOffset: UInt64(size))
         var count = 0
         for block in blocks {
-            try Task.checkCancellation()
-            try handle.seek(toOffset: UInt64(block.start))
             let offset = count
-            let transfer = VoiceTransfer(part: block, size: size, output: handle) { progress(offset + $0) }
-            try await transfer.download(source)
+            try await block.receive(into: handle) { part in
+                let received = offset + part.start - block.start
+                let transfer = VoiceTransfer(part: part, size: size, output: handle) { progress(received + $0) }
+                try await transfer.download(source)
+            }
             count += block.count
+        }
+    }
+}
+
+extension VoiceRelease.Block {
+    // One range can span hundreds of MB. If the connection drops, request
+    // only the unwritten tail. The installer still verifies the digest of
+    // the whole original range before extracting any model.
+    func receive(into file: FileHandle, request: (Self) async throws -> Void) async throws {
+        try Task.checkCancellation()
+        try file.seek(toOffset: UInt64(start))
+        var cursor = start
+        var retries = 0
+        while cursor < end {
+            let remainder = Self(start: cursor, end: end, digest: digest)
+            do {
+                try await request(remainder)
+                guard try file.offset() == end else { throw VoiceRelease.changed }
+                return
+            } catch let error as URLError {
+                try Task.checkCancellation()
+                guard retries < 3, [.timedOut, .networkConnectionLost, .notConnectedToInternet,
+                                    .cannotConnectToHost, .dnsLookupFailed].contains(error.code)
+                else { throw error }
+                let written = try file.offset()
+                guard written >= cursor && written <= end else { throw VoiceRelease.changed }
+                cursor = Int(written)
+                if cursor == end { return }
+                try await Task.sleep(for: .seconds(1 << retries))
+                retries += 1
+            }
         }
     }
 }
