@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import ensemble from '../assets/classic/ensemble.json' with { type:'json' };
 import { compileSingers } from '../src/synth/acoustic.js';
 import { spectrum } from '../src/synth/spectrum.js';
+import { releaseStops } from '../src/synth/stops.js';
+import { sampleAt } from '../src/synth/pulse.js';
 import { articulate, pitchFrames, singClassic } from '../src/synth/classic.js';
 import { leadPhrases } from '../src/synth/lead-timing.js';
 
@@ -71,7 +73,7 @@ test('an airy vowel preserves its pitch, and /h/ and /s/ have their own noise le
     assert.ok(ratio(soft)>ratio(sound(layer,'iy')));
     assert.ok(ratio(soft)<.15);
     const hiss=sound(layer,'s'),breath=sound(layer,'hh');
-    assert.ok(hiss.noisePower(65,101,5500)>2*breath.noisePower(65,101,5500));
+    assert.ok(hiss.noisePower(65,101,5500)>2*breath.noisePower(65,101,5500),layer);
   }
 });
 
@@ -83,6 +85,31 @@ test('registers use different spectra on the same fundamental and the same phone
     const cosine=dot/Math.sqrt(energy(a)*energy(b));
     assert.ok(cosine<.99,ph+' '+cosine);
   }
+});
+
+test('short voiced stop attacks end at the vowel boundary and repeat deterministically',()=>{
+  function render(phone,frames,next='aa') {
+    const samples = new Float32Array(sampleAt(frames+10));
+    const segments = [{start:5,stop:5+frames,phone},{start:5+frames,stop:10+frames,phone:next}];
+    releaseStops(samples,segments,895);
+    return samples;
+  }
+  for (const phone of ['b','d','g']) {
+    for (const frames of [1,4,12,18]) {
+      const take = render(phone,frames);
+      assert.ok(take.every(Number.isFinite));
+      assert.equal(energy(take.subarray(0,sampleAt(5))),0);
+      assert.equal(energy(take.subarray(sampleAt(5+frames))),0);
+      assert.ok(energy(take)>0);
+      assert.deepEqual(take,render(phone,frames));
+      assert.ok(energy(render(phone,frames,'sp'))<energy(take)*.4);
+    }
+  }
+  assert.notDeepEqual(render('b',12),render('g',12));
+  const twice = render('b',12,'b');
+  assert.equal(energy(twice.subarray(0,sampleAt(17))),0);
+  assert.ok(energy(twice.subarray(sampleAt(17)))>0);
+  assert.equal(energy(render('m',12)),0);
 });
 
 test('a held final nasal and a tightly packed pickup share a fixed time budget',()=>{

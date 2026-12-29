@@ -6,6 +6,7 @@ import { modulatePitch } from './modulation.js';
 import { FRAME_RATE, SAMPLE_RATE, synthesize } from './pulse.js';
 import { resample } from './resample.js';
 import { spectrum } from './spectrum.js';
+import { releaseStops } from './stops.js';
 
 const singers = compileSingers(ensemble);
 const frames = hop=>Math.round(hop*HOP*FRAME_RATE/SAMPLE_RATE);
@@ -87,6 +88,7 @@ export function singClassic(score,sampleRate=SAMPLE_RATE,progress=()=>{}) {
     const frames = spectrum(singer,frequency,segments,voice,phrase.start+17879);
     progress('singing');
     const pcm = synthesize(frames);
+    releaseStops(pcm,segments,phrase.start+950);
     const start = phrase.start*HOP;
     const from = Math.max(0,-start), to = Math.min(pcm.length,out.length-start);
     for (let j=from; j<to; j++) {
