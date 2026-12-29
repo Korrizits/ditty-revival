@@ -127,7 +127,7 @@ const TOMS = [50, 48, 47, 45]; // high to low
 // final card. Leave the lead to the singer for the whole sung section.
 const SOLO = {
   pop:2, chill:11, country:25, anthem:60, jig:21, waltz:46,
-  dance:80, breakbeat:5, swing:66, march:56, organ:19, chamber:40,
+  dance:80, bounce:5, breakbeat:5, swing:66, march:56, organ:19, chamber:40,
   ranchera:56, habanera:23, island:12, lullaby:8, ballad:0, sabbath:71, klezmer:71, tango:23,
 };
 
@@ -189,6 +189,7 @@ export function bandTrack(chords, durationSec, sampleRate, { tempo, style = 'pop
   };
   for (let b = 0; barZero + b * barLen < durationSec; b++) {
     c.b = b;
+    c.pickup = b<vocalBar && !!line?.pickup;
     c.t0 = barZero + b * barLen;
     c.beat = (n) => c.t0 + n * spb;
     // The bar before each new 4-bar phrase (and the count-in) ends in a fill.

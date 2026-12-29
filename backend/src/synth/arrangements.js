@@ -13,6 +13,13 @@ export const ARRANGEMENTS = {
     },
     reverb:.08, sidechain:.41, crash:92, bar:dance,
   },
+  bounce: {
+    parts: {
+      drums:kit(26,.22), bass:part(38,.119), keys:part(5,.013,210),
+      chime:part(12,.010,450),
+    },
+    reverb:.018, sidechain:.025, bar:bounce,
+  },
   breakbeat: {
     parts: {
       drums:kit(25,.165), bass:part(39,.096), keys:part(5,.065,175),
@@ -161,6 +168,44 @@ function dance(c) {
     comp('keys',n,.29,n%1===.5?80:62,56,4);
   }
   c.sustain('pad',57,4,64);
+}
+
+// Hold the band back for the sung pickup. Every other bar answers with a
+// pair of short, high chimes. Let the last beat breathe on the way out.
+function bounce(c) {
+  if (c.pickup) return;
+  const {drum,bass,keys,comp,strike} = players(c);
+  const answer = c.b%2===0;
+  const kicks = answer ? [0,1.75,2.5] : [0,1.25,2.75];
+  for (const n of kicks) {
+    drum(36,n,n===0 ? 125 : 114,.48);
+    drum(35,n,n===0 ? 123 : 115,.29);
+  }
+  drum(39,1.02,110,.28);
+  drum(38,1.006,121,.25);
+  drum(39,3.018,109,.27);
+  drum(38,3.01,120,.24);
+  drum(37,3.029,84,.18);
+  for (let e=0;e<8;e++) {
+    if (!e || e===6 || (answer && e===3)) continue;
+    drum(42,e*.5+(e%2 ? .033 : 0),e%2 ? 46 : 58,.082);
+  }
+  if (c.fill) {
+    for (let i=0;i<3;i++) drum(42,3.5+i/6,45+i*8,.072);
+  } else if (!answer) drum(46,2.51,54,.18);
+  bass(0,.29,113);
+  if (answer) {
+    bass(1.75,.22,101);
+    bass(2.5,.3,112);
+    comp('keys',1.23,.4,69,57,3);
+    strike('chime',keys(2.75,73,3)[2],2.75,.21,91);
+    strike('chime',keys(3.5,73,3)[1],3.5,.38,82);
+  } else {
+    bass(1.25,.28,96,7);
+    bass(2.75,.255,111);
+    comp('keys',.77,.65,76,52,4);
+    comp('keys',2.5,.33,61,57,3);
+  }
 }
 
 function breakbeat(c) {

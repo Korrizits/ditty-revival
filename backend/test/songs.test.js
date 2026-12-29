@@ -101,6 +101,29 @@ test('the songbook loads every score and honors the archived tempos', () => {
   }
 });
 
+test('Left on Read holds the pickup and fits short, ordinary and crowded messages', () => {
+  const song = songs.get('readreceipt');
+  const take = planRender(song,'Hey you why did you leave me on read I thought I was your best friend');
+  const {score} = take;
+  const attacks = score.notes.filter(n=>!n.hold);
+  const quick = attacks.filter((n,i)=>(attacks[i+1]?.startSec ?? score.durationSec)-n.startSec<.27);
+  assert.equal(score.style,'natural');
+  assert.equal(attacks[0].beats,1.5);
+  assert.equal(attacks[1].beats,2);
+  assert.equal(attacks[2].startSec,score.downbeatSec);
+  assert.ok(quick.length>attacks.length/2);
+  assert.ok(attacks.at(-1).durationSec>1);
+  assert.equal(planRender(song,'Hi','','hardtune').score.style,'hardtune');
+  for (const count of [1,2,3,4,5,9,15,22,28,35,37,46,60,75,90]) {
+    const plan = planRender(song,'la '.repeat(count).trim());
+    const timing = toTiming(plan);
+    assert.ok(timing.words.length>=count);
+    assert.ok(timing.duration>15 && timing.duration<18);
+    assert.equal(plan.score.durationSec,score.durationSec);
+    assert.ok(plan.score.notes.every(note=>note.durationSec>.09));
+  }
+});
+
 test('alternate cuts and unaccompanied versions have their own arrangements', () => {
   for (const id of ['bingo','rigoletto','vivaldispring']) {
     const [normal,short,micro] = ['','short','micro'].map(suffix =>

@@ -122,6 +122,17 @@ test('every band style is steady and limited, and the same seed gives the same t
   }
 });
 
+test('a sung pickup on Left on Read stays clear until the first downbeat', { skip }, () => {
+  const song = loadSongs(join(import.meta.dirname,'..','songs')).get('readreceipt');
+  const {tempo} = song.melody, spb = 60/tempo;
+  const options = {tempo,style:song.backing.style,line:song.melody,downbeat:4*spb,seed:40};
+  const track = bandTrack(fourBars(4,spb),12*spb,SR,options);
+  // Leave room for the few milliseconds of player timing drift.
+  const edge = Math.round((options.downbeat-.025)*SR);
+  assert.equal(rms(track,0,edge),0);
+  assert.ok(rms(track,edge,edge+SR/3)>.06);
+});
+
 test('Christmas songs add sleigh bells on top', { skip }, () => {
   const spb = 0.5;
   const opts = { tempo: 120, style: 'pop', downbeat: 4 * spb, seed: 3 };
