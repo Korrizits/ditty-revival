@@ -30,6 +30,7 @@ Call `DittyEngine.request(JSON.stringify({method, path, body}))` with a relative
 | `__dittyPulse` | Pitch-continuous harmonics and seeded inverse FFT noise |
 | `__dittyInstrument` | One part of a score with resolved SoundFont generators |
 | `__dittySection`, `__dittyRoom`, `__dittyLimit` | Stateful filtering, room reverb and lookahead limiting |
+| `__dittyHall` | Four diffusion stages and an eight-line feedback network for long vocal reverb |
 | `__dittyWAV` | Base64 transport of the finished recording |
 | `__dittyProgress(phase)` | Optional progress notification |
 | `__dittyCancelled()` | Optional cancellation flag checked between rendering stages |

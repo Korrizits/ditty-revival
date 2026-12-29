@@ -23,14 +23,30 @@ export function hall(samples,sr,send,length=samples.length) {
   // the WAV on the same clock, including for a short guest recording.
   const out = new Float32Array(length);
   const fade = Math.round(.125*sr);
+  const diffusion = .64;
+  if (globalThis.__dittyHall && length) {
+    // Process the complete tail, including zero input beyond the dry
+    // recording. JavaScriptCore can pass the same buffer back in place.
+    const wet = new Float64Array(length);
+    wet.set(samples.subarray(0,length));
+    high.process(low.process(wet));
+    const sizes = Float64Array.from([...scatter,...delays],line=>line.length);
+    if (!globalThis.__dittyHall(wet,sizes,Float64Array.from(gains),Float64Array.from(levels),
+                                Float64Array.from(signs),damping,diffusion)) {
+      throw Error('Invalid hall delays');
+    }
+    out.set(samples.subarray(0,length));
+    for (let i=0; i<length; i++) out[i] += send*wet[i]*Math.min(1,(length-1-i)/fade);
+    return out;
+  }
   for (let i=0; i<length; i++) {
     const dry = i<samples.length ? samples[i] : 0;
     let input = high(low(dry));
     for (let k=0; k<4; k++) {
       const line = scatter[k];
       const at = offset[k];
-      const y = line[at]-.64*input;
-      line[at] = input+.64*y;
+      const y = line[at]-diffusion*input;
+      line[at] = input+diffusion*y;
       input = y;
       offset[k] = at+1===line.length ? 0 : at+1;
     }

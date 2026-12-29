@@ -31,6 +31,19 @@ extension AudioKernels {
                 return true
             } ?? false
         }
+        let hall: @convention(block) (JSValue, JSValue, JSValue, JSValue, JSValue, Double, Double) -> Bool = {
+            samples, sizes, gain, input, polarity, damping, diffusion in
+            guard let lengths = doubles(sizes), lengths.count == 12,
+                  lengths.allSatisfy({ $0 >= 1 && $0 <= 16384 && $0.rounded() == $0 }),
+                  let feedback = doubles(gain), feedback.count == 8,
+                  let level = doubles(input), level.count == 8,
+                  let signs = doubles(polarity), signs.count == 8,
+                  (0...1).contains(damping), (0...1).contains(diffusion) else { return false }
+            return buffer(samples, kJSTypedArrayTypeFloat64Array) { (x: UnsafeMutableBufferPointer<Double>) in
+                hallReturn(x, lengths.map(Int.init), feedback, level, signs, damping, diffusion)
+                return true
+            } ?? false
+        }
         let limiter: @convention(block) (JSValue, Int32, Double, Double) -> Bool = { samples, look, ceiling, release in
             guard (1...44100).contains(look), ceiling > 0, (0...1).contains(release) else { return false }
             return buffer(samples, kJSTypedArrayTypeFloat32Array) { (out: UnsafeMutableBufferPointer<Float>) in
@@ -46,6 +59,7 @@ extension AudioKernels {
         }
         js.setObject(section, forKeyedSubscript: "__dittySection" as NSString)
         js.setObject(room, forKeyedSubscript: "__dittyRoom" as NSString)
+        js.setObject(hall, forKeyedSubscript: "__dittyHall" as NSString)
         js.setObject(limiter, forKeyedSubscript: "__dittyLimit" as NSString)
         js.setObject(base64, forKeyedSubscript: "__dittyWAV" as NSString)
     }
@@ -65,6 +79,50 @@ extension AudioKernels {
         }
         (p[6],p[7],p[8],p[9]) = (x1,x2,y1,y2)
         return true
+    }
+
+    // Match hall.js, including Float rounding in each delay line. Process
+    // the four independent allpasses in sequence on the prefiltered signal.
+    private static func hallReturn(_ samples: UnsafeMutableBufferPointer<Double>, _ lengths: [Int],
+                                   _ gains: [Double], _ levels: [Double], _ signs: [Double],
+                                   _ damping: Double, _ diffusion: Double) {
+        for length in lengths.prefix(4) {
+            var line = [Float](repeating: 0, count: length)
+            var at = 0
+            for i in samples.indices {
+                let y = Double(line[at]) - diffusion * samples[i]
+                line[at] = Float(samples[i] + diffusion * y)
+                samples[i] = y
+                at += 1
+                if at == length { at = 0 }
+            }
+        }
+
+        // Pack the eight feedback lines together. Read the entire vector
+        // before writing any of its reflected values back into the lines.
+        var start = [Int](), end = [Int]()
+        for length in lengths.suffix(8) {
+            start.append(end.last ?? 0)
+            end.append((end.last ?? 0) + length)
+        }
+        var delays = [Float](repeating: 0, count: end[7])
+        var cursor = start
+        var echo = [Double](repeating: 0, count: 8)
+        for i in samples.indices {
+            var sum = 0.0, wet = 0.0
+            for k in 0..<8 {
+                let x = Double(delays[cursor[k]])
+                echo[k] = x + (echo[k] - x) * damping
+                sum += echo[k]
+                wet += x * signs[k]
+            }
+            for k in 0..<8 {
+                delays[cursor[k]] = Float(samples[i] * levels[k] + gains[k] * (sum * 0.25 - echo[k]))
+                cursor[k] += 1
+                if cursor[k] == end[k] { cursor[k] = start[k] }
+            }
+            samples[i] = wet
+        }
     }
 
     // Process the four damped combs one at a time before the two allpasses.
