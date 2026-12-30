@@ -21,7 +21,9 @@ async function projectFiles(project, studio) {
 async function packages(project, stage, runtime, platform, arch) {
   const deps = join(stage,'dependencies');
   for (const name of ['package.json','package-lock.json']) await copy(join(project,name),join(deps,name));
-  execFileSync('npm',['ci','--ignore-scripts','--omit=dev','--no-fund','--no-audit','--no-bin-links',
+  const win = process.platform==='win32';
+  if (win && !process.env.npm_execpath) throw Error('Use npm run build:windows.');
+  execFileSync(win ? process.execPath : 'npm',[...(win ? [process.env.npm_execpath] : []),'ci','--ignore-scripts','--omit=dev','--no-fund','--no-audit','--no-bin-links',
     '--os='+platform,'--cpu='+arch],{cwd:deps,stdio:'inherit'});
   const os = platform+'-'+arch+(platform==='win32' ? '-msvc' : '');
   const names = ['@napi-rs/canvas','@napi-rs/canvas-'+os,'fft.js','midi-file'];

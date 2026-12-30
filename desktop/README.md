@@ -18,7 +18,13 @@ The studio can sing, import local songs, add a GIF or video, save drafts and exp
 
 ### Updates and your library
 
-Replace the .app on Mac or run the newer installer on Windows. Uninstall through Windows Settings or move the Mac app to the Trash. These operations preserve the app profile, including posts and locally imported songs.
+For 0.4.0 and earlier, replace the Mac app or run the new Windows installer once. Starting in 0.4.1 the packaged app checks the latest stable Korrizits/ditty-revival GitHub release ten seconds after opening and every six hours while running. **Help → Check for Updates** checks immediately. Turn off **Help → Automatically Update on Quit** to disable background checks, downloads and pending installation. A manual check can still download and schedule an update.
+
+When a newer matching package is ready, save your work and choose **Install and Restart** or **Install on Quit**. Closing the prompt schedules installation on quit. The app checks the exact package name, HTTPS source, size and GitHub SHA-256 digest. It checks the file again before installation. The release account and GitHub are trusted to supply the software and digest. These checks do not establish an independent developer signature. Windows builds remain unsigned. Mac builds use ad hoc signing. The Mac updater also checks the bundle ID, version and code signature before swapping apps.
+
+Offline launch and rendering continue if a check fails. Checks send no projects, media or library data. Downloads can exceed 200 MB. If setup fails, use the manual check to retry or download the matching package from the [release page](https://github.com/Korrizits/ditty-revival/releases/latest). The Mac app must be named Ditty Revival.app in a writable folder.
+
+Uninstall through Windows Settings or move the Mac app to the Trash. These operations preserve the app profile, including posts and locally imported songs.
 
 | Platform | Default profile |
 | --- | --- |
@@ -29,7 +35,9 @@ The app can still read separately installed [guests](../backend/singers/utau/REA
 
 ## Build
 
-Use a Git checkout on Apple silicon. The builds use Node 22.14 or later, npm, Xcode command line tools and pkg-config. Windows also requires LLVM-MinGW, NASM and makensis on PATH. The cross-build was tested with LLVM-MinGW 20261215 UCRT, NASM 3.02 and NSIS 3.13.
+On Windows x64 install Node 24, 7-Zip and NSIS 3 with 7z and makensis on PATH. Run npm ci --ignore-scripts at the repository root, then npm --prefix desktop ci --ignore-scripts and npm --prefix desktop run build:windows. The native builder verifies the pinned 0.4.0 installer and extracts only FFmpeg and its matching source and licenses. Run desktop/test/update-windows.ps1 to compile the installer and test its process wait in a disposable directory.
+
+For Mac or a Windows cross-build, use a Git checkout on Apple silicon. The builds use Node 22.14 or later, npm, Xcode command line tools and pkg-config. Cross-compiling for Windows also requires LLVM-MinGW, NASM and makensis on PATH. The cross-build was tested with LLVM-MinGW 20261215 UCRT, NASM 3.02 and NSIS 3.13.
 
 ```sh
 npm --prefix desktop ci --ignore-scripts

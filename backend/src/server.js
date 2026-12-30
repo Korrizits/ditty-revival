@@ -1,4 +1,6 @@
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
+import { webUpdates } from './web-updates.js';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -24,7 +26,7 @@ const MEDIA_TYPES = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm'
 //   GET song/play/{id}.{mp4|aac|wav}
 // plus the lyric video the original rendered on the phone:
 //   GET|POST song/video.mp4?text=&cleantext=&song=   (POST body: background video/GIF)
-export function createApp({ songsDir, apiKey, log = false } = {}) {
+export function createApp({ songsDir, apiKey, log = false, checkUpdate } = {}) {
   const dir = songsDir ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'songs');
   const songs = loadSongs(dir);
   const archive = archiveRows(songs);
@@ -91,7 +93,12 @@ export function createApp({ songsDir, apiKey, log = false } = {}) {
         });
       }
 
+      if (path === '/web-update' && checkUpdate) {
+        if (req.headers['sec-fetch-site']==='cross-site') return sendJson(res,403,{error:'Use the local app.'});
+        return sendJson(res,200,{version:await checkUpdate()});
+      }
       if (path === '/studio') return sendJson(res, 200, {
+        webUpdates:checkUpdate ? true : undefined,
         voice: singerName(), credit: singerCredit(), voices: voiceList(), video: Boolean(findFfmpeg()),
       });
       if (path === '/song/list') {
@@ -229,7 +236,9 @@ function sendJson(res, status, obj) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT ?? 8080);
-  const app = createApp({ apiKey: process.env.API_KEY, log: process.env.LOG_REQUESTS !== '0' });
+  const checkUpdate = process.env.DITTY_WEB_UPDATES==='0' ? undefined :
+    webUpdates(JSON.parse(readFileSync(new URL('../../package.json',import.meta.url),'utf8')).version);
+  const app = createApp({ apiKey: process.env.API_KEY, log: process.env.LOG_REQUESTS !== '0', checkUpdate });
   app.once('error', error => {
     console.error(error.code === 'EADDRINUSE'
       ? `Port ${port} is in use. Close the other server or set PORT to a different number.`

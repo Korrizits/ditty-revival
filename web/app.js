@@ -44,6 +44,7 @@ let songs = [], posts = [], studio = {}, failure = '', draft = {}, live = new Ab
 let archive = [], playable = false;
 let page = '', selectedId, profile = 'POSTS', category = '', tab = 'HOTTEST', search = '', tool = 'LIBRARY';
 let noticeTimer, dialogLife, introTimer, preview, stageLife;
+let webVersion, updateTimer;
 let username = localStorage.getItem('username') || 'you';
 let photo, photoEdit, portraitUrl;
 let classic = localStorage.getItem('layout') !== 'android';
@@ -89,11 +90,54 @@ function close() {
 }
 dialog.addEventListener('cancel', e => { e.preventDefault(); close(); });
 
+function showWebUpdate() {
+  $('#webUpdate')?.remove();
+  if (!webVersion || !['home','settings'].includes(page)) return;
+  const home = page==='home';
+  if (home && localStorage.getItem('dismissedWebUpdate')===webVersion) return;
+  const box = document.createElement('aside');
+  box.id = 'webUpdate';
+  box.setAttribute('aria-label','Web update available');
+  const link = document.createElement('a');
+  link.href = 'https://github.com/Korrizits/ditty-revival/releases/download/v'+webVersion+'/Ditty-Revival-'+webVersion+'-Web.zip';
+  link.rel = 'noopener noreferrer';
+  link.target = '_blank';
+  link.textContent = 'Download Ditty Revival '+webVersion+' (ZIP)';
+  box.append(link);
+  if (home) {
+    const dismiss = document.createElement('button');
+    dismiss.textContent = 'Later';
+    dismiss.onclick = () => {
+      localStorage.setItem('dismissedWebUpdate',webVersion);
+      box.remove();
+    };
+    box.append(dismiss);
+    app.querySelector('header').after(box);
+  } else {
+    const note = document.createElement('p');
+    note.textContent = 'Unzip in a new folder and restart the server at the same address to keep your library.';
+    box.append(note);
+    $('.preferences').prepend(box);
+  }
+}
+
+async function checkWebUpdate() {
+  if (native || !['http:','https:'].includes(location.protocol) || !studio.webUpdates) return;
+  clearTimeout(updateTimer);
+  updateTimer = setTimeout(checkWebUpdate,3600000);
+  try {
+    const {version} = await (await api('/web-update')).json();
+    webVersion = /^\d+\.\d+\.\d+$/.test(version) ? version : null;
+    showWebUpdate();
+  } catch { /* Updates are optional while offline. */ }
+}
+
 async function catalog() {
   try {
     const [list, status, original] = await Promise.all(['/song/list','/studio','/song/archive'].map(async url => (await api(url)).json()));
     archive = original.data;
     studio = status;
+    checkWebUpdate();
     // An optional singer may have been installed or removed since a local
     // import was saved. Match the current server's Auto choice on reload.
     const defaults = new Map(archive.map(item => [item.id, item.voice]));
@@ -175,6 +219,7 @@ function render(state = history.state) {
   document.body.classList.toggle('classic',classic);
   app.className = page;
   app.innerHTML = views[page]() + (sections.includes(page) ? nav() : '');
+  showWebUpdate();
   if ($('#audio')) preview = playback($('#audio'), live.signal, paintPlayButton, report);
   document.title = (page === 'home' ? '' : ($('h1')?.textContent || 'Ditty Revival')+' · ')+'ditty.it';
   if (page === 'intro') introTimer = setTimeout(finishIntro, 4400);
@@ -280,6 +325,7 @@ function credits() {
 }
 
 function bindSettings() {
+  window.dittyPhone?.bindUpdates?.(document.querySelector('.preferences'));
   const featured = $('#featured');
   $('#layout').onchange = event=>{
     // Respect a user's saved choice or a toggle made in this same dialog.

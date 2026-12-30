@@ -85,6 +85,23 @@ async function open(t, base = url, width = 390, height = 844, intro = false) {
   return { page, action, click };
 }
 
+test('standalone web update can be deferred on Home and found again in Settings',async t=>{
+  const local = createApp({checkUpdate:async ()=>'0.10.0'});
+  t.after(()=>local.close());
+  const {page,click} = await open(t,await listen(local));
+  const link = page.locator('#webUpdate a');
+  const download = 'https://github.com/Korrizits/ditty-revival/releases/download/v0.10.0/Ditty-Revival-0.10.0-Web.zip';
+  assert.equal(await link.getAttribute('href'),download);
+  assert.equal(await link.getAttribute('rel'),'noopener noreferrer');
+  await activate(page.locator('#webUpdate button'));
+  await click('profile');
+  await click('home');
+  assert.equal(await link.count(),0);
+  await click('profile');
+  await click('settings');
+  assert.equal(await link.getAttribute('href'),download);
+});
+
 async function waitAudio(page, seconds = 10) {
   await page.waitForFunction(min => {
     const a = document.querySelector('#audio');

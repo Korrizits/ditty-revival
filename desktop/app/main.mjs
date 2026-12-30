@@ -1,4 +1,5 @@
 import { app, dialog, Menu, protocol, session, shell } from 'electron';
+import { desktopUpdates } from './update-menu.mjs';
 import { join } from 'node:path';
 import { launchEngine, locateRuntime } from './runtime.mjs';
 import { makeWindow, protectSession } from './windows.mjs';
@@ -33,7 +34,7 @@ function openStudio() {
   studio.loadURL('ditty://studio/').catch(fail);
 }
 
-function menu(runtime) {
+function menu(runtime,updates) {
   const mac = process.platform === 'darwin';
   const template = [
     ...(mac ? [{role:'appMenu'}] : []),
@@ -47,6 +48,7 @@ function menu(runtime) {
     ]},
     ...(mac ? [{role:'windowMenu'}] : []),
     {label:'Help',submenu:[
+      ...(updates?.items ?? []),
       {label:'About the Voices',click:() => shell.openPath(join(runtime.root,'Notices','Singers.txt'))},
       {label:'Third-Party Software',click:() => shell.openPath(join(runtime.root,'Notices','Software.txt'))},
       {label:'FFmpeg Source',click:() => shell.openPath(join(runtime.root,'media','Source'))},
@@ -61,9 +63,11 @@ async function start() {
   engine = await launchEngine(runtime,fail);
   protectSession(session.defaultSession);
   protocol.handle('ditty', request => engine.request(request));
-  menu(runtime);
+  const updates = app.isPackaged && desktopUpdates({app,dialog,shell});
+  menu(runtime,updates);
   await engine.check();
   openStudio();
+  if (updates) await updates.start(engine);
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();

@@ -18,6 +18,8 @@ export async function icon(project, stage, windows) {
     execFileSync('iconutil',['-c','icns',folder,'-o',file]);
     return file;
   }
+  const canvas = process.platform==='win32' ? await import('@napi-rs/canvas') : null;
+  const image = canvas && await canvas.loadImage(source);
   const sizes = [16,24,32,48,64,128,256];
   const data = [];
   const header = Buffer.alloc(6+16*sizes.length);
@@ -26,8 +28,15 @@ export async function icon(project, stage, windows) {
   let offset = header.length;
   for (const [i,size] of sizes.entries()) {
     const path = join(folder,size+'.png');
-    resize(size,path);
-    const bytes = await readFile(path);
+    let bytes;
+    if (canvas) {
+      const frame = canvas.createCanvas(size,size);
+      frame.getContext('2d').drawImage(image,0,0,size,size);
+      bytes = frame.toBuffer('image/png');
+    } else {
+      resize(size,path);
+      bytes = await readFile(path);
+    }
     const start = 6+i*16;
     header[start] = header[start+1] = size%256;
     header.writeUInt16LE(1,start+4);

@@ -15,6 +15,11 @@ after(() => server.close());
 
 const headers = { 'x-api-key': 'test-key' };
 
+test('embedded servers never enable the standalone web update endpoint',async () => {
+  assert.equal((await (await fetch(base+'/studio',{headers})).json()).webUpdates,undefined);
+  assert.equal((await fetch(base+'/web-update',{headers})).status,404);
+});
+
 test('the app, launcher icons and shortcuts work before the API key is entered', async () => {
   const response = await fetch(base + '/ditty.webmanifest');
   assert.equal(response.headers.get('content-type'), 'application/manifest+json');

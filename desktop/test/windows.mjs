@@ -41,7 +41,10 @@ const paths = listing.split('----------').at(-1).split(/\r?\n/)
   .filter(line=>line.startsWith('Path = ')).map(line=>line.slice(7).replaceAll('\\','/'));
 const uninstaller = 'Uninstall Ditty Revival.exe';
 assert.ok(paths.includes(uninstaller),'Missing uninstaller.');
-const payload = paths.filter(path => path !== uninstaller && !path.startsWith('$PLUGINSDIR/'));
+// Windows 7-Zip exposes a virtual disassembly of the NSIS script as a
+// separate stream. Compare only the files actually installed on disk.
+const script = '[NSIS].nsi';
+const payload = paths.filter(path => path !== script && path !== uninstaller && !path.startsWith('$PLUGINSDIR/'));
 const members = new Set(payload);
 const disk = await readdir(folder,{recursive:true,withFileTypes:true});
 const staged = new Set(disk.filter(item=>item.isFile())
@@ -63,7 +66,7 @@ for (const file of payload) {
   for await (const chunk of createReadStream(join(folder,file))) expected.update(chunk);
 }
 assert.ok(longest<165,'Stay within typical Win32 path limits.');
-const child = spawn(seven,['x','-so','-mmt=1',installer,'-x!$PLUGINSDIR/*','-x!'+uninstaller],
+const child = spawn(seven,['x','-so','-mmt=1',installer,'-x!$PLUGINSDIR/*','-x!'+script,'-x!'+uninstaller],
   {stdio:['ignore','pipe','inherit']});
 const status = new Promise((done,reject) => { child.once('error',reject); child.once('close',done); });
 const extracted = createHash('sha256');
