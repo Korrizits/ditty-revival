@@ -63,7 +63,7 @@ Keep development on main. The experiment branch predates the Windows fixes. Veri
 ## What to verify next
 
 1. Verify a newly packaged Windows build with both pitch modes and a round trip between separate libraries. Check the system file dialogs and actual recording hardware.
-2. Compare the revised singer against fresh examples. The original experiment improved 17 of 21 whole phrases, with four unchanged. The revision kept those gains. Of 25 short consonant excerpts, 21 improved over 0.4.0, one tied and three regressed on the band-energy measure. These are calibration samples. Verify new phrases by ear before release.
+2. Compare the revised singer against fresh examples. The original experiment improved 17 of 21 whole phrases, with four unchanged. The revision kept those gains. After adjusting /v/ friction to the length of the preceding vowel, 24 of 25 short excerpts improved over 0.4.0 and one tied on the band-energy measure. Against the preceding development checkpoint, 15 improved, seven tied and three regressed. These are calibration samples. Verify new phrases by ear before release.
 3. Keep the released Opera and Indie tone controls. Broad changes gave inconsistent results in separate passages. Confirm that the JavaScript and iPhone renderers still agree before packaging another release. In the 0.4.0 simulator check, all 19 matched test renders agreed with the web app byte for byte. Physical camera, microphone and update behavior need a device check.
 4. Test .ditty file selection and sharing on physical iOS and macOS. New UI imports prefer source pitch. Existing imports retain singer fitting. Check the largest supported files and recordings with separate backing.
 
