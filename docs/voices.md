@@ -55,3 +55,9 @@ The earlier [listening notes](../REFERENCE_ANALYSIS.md#2-audio-evidence) describ
 The lower recordings include at least two different effects. Some have a diffuse room tail. In others, whole syllables repeat at regular intervals. To locate the latter, measure peaks in the real cepstrum of the isolated voice and check the delayed signal against the original across frequency bands. Six excerpts had strong peaks near 126, 197, 400, 400, 606 and 667 ms. The repeated 400 ms interval occurred on two separate messages.
 
 In those six examples the return near 950 Hz was roughly 22–30% of the direct amplitude. Above 5 kHz the estimate was usually below 2%. The effect in the app uses a high-pass at 390 Hz, a low-pass at 1,780 Hz and a separate feedback path. It leaves the first attack alone. For a new arrangement the repeat follows a fraction or a multiple of the beat. These settings approximate the measurements and do not identify the original effect or its controls.
+
+## English Tenor vowel colour
+
+For the sustained vowel in words such as ?my? and ?sky?, the English Tenor changes the balance of its harmonics during the glide. The profile interpolates between three points in time and five octave bands from 400 Hz to 6.4 kHz. Each gain stays within 1.45 dB. The adjustment fades over six frames at each edge and skips vowels shorter than 160 ms. Pitch, timing and breath stay unchanged. Other presets that use the same acoustic layer keep their own delivery.
+
+The fit reduced spectral error on five tuning phrases with the articulation scheduler enabled. The three smallest changes were under 0.006 dB. These measurements describe the tuning set and do not establish a perceptible improvement on new text.

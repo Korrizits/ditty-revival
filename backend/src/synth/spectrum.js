@@ -171,6 +171,36 @@ function colourNoise(db,hz,phone,lower,u,brightness,opening) {
   return db;
 }
 
+// Tenor /ay/ changes colour as the vowel closes. Rows are the opening,
+// middle and close, in dB at octave intervals from 400 Hz to 6.4 kHz.
+const tenorAy = [
+  [-.629,-1.408,.802,1.45,-.272],
+  [-.238,1.45,1.45,.516,-1.45],
+  [1.45,1.45,.99,-1.116,-1.45],
+];
+
+function shapeTenorAy(amplitudes,frequency,order,segments) {
+  for (const {phone,start,stop} of segments) {
+    if (phone!=='ay' || stop-start<32) continue;
+    for (let i=start+1; i<stop-1; i++) {
+      // Fade inside the vowel so adjoining consonants retain their attack.
+      const fade = Math.min(1,(i-start)/6,(stop-1-i)/6);
+      const time = 2*(i-start+.5)/(stop-start);
+      const row = Math.floor(time);
+      const a = tenorAy[row], b = tenorAy[row+1];
+      for (let h=0; h<order; h++) {
+        const index = i*order+h;
+        if (!amplitudes[index]) continue;
+        const octave = limited(Math.log2(Math.max(1,frequency[i]*(h+1))/400),0,4);
+        const j = Math.min(3,Math.floor(octave));
+        const from = a[j]+(octave-j)*(a[j+1]-a[j]);
+        const to = b[j]+(octave-j)*(b[j+1]-b[j]);
+        amplitudes[index] *= linear(fade*(from+(time-row)*(to-from)));
+      }
+    }
+  }
+}
+
 // Smooth amplitudes across phone boundaries. Use the same kernel on the
 // way in and out, even when a phrase starts on the first sample of a clip.
 function smooth(values,width,weights) {
@@ -532,10 +562,12 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
   joinVowels(tonal,order,segments);
   carryTone(tonal,order,segments);
   aspirate(tonal,air,singer,power,frequency,segments);
+  const amplitudes = smooth(tonal,order,[1,4,11,4,1]);
+  if (singer.id==='tenor' && voice.id==='tenor') shapeTenorAy(amplitudes,frequency,order,segments);
   return {
     frequency, bands, seed,
     ...pulseShape(singer,count,segments,seed),
-    amplitudes:smooth(tonal,order,[1,4,11,4,1]),
+    amplitudes,
     air:smooth(air,bands.length,[1,7,1]),
   };
 }

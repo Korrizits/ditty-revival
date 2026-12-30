@@ -222,3 +222,33 @@ test('rap clips a long vowel, preserves the pickup and leaves the next note in p
   assert.equal(area(rap,.6,.82),0);
   assert.ok(area(rap,1.26,1.39)>0);
 });
+
+test('Tenor colours sustained /ay/ without moving its edges or changing breath and short notes',()=>{
+  const singer=singers.tenor;
+  const frequency=new Float32Array(150).fill(220);
+  const segments=[
+    {phone:'ay',start:0,stop:80},
+    {phone:'ay',start:80,stop:105},
+    {phone:'aa',start:105,stop:150},
+  ];
+  const take=id=>spectrum(singer,frequency,segments,{id,layer:'tenor'});
+  const original=take('tenores');
+  const fitted=take('tenor');
+  assert.deepEqual(fitted.air,original.air);
+  assert.deepEqual(fitted.frequency,new Float32Array(150).fill(220));
+  const {order}=singer;
+  assert.deepEqual(fitted.amplitudes.slice(0,order),original.amplitudes.slice(0,order));
+  assert.deepEqual(fitted.amplitudes.slice(79*order),original.amplitudes.slice(79*order));
+  let changed=0;
+  for(let i=order;i<79*order;i++){
+    const a=original.amplitudes[i], b=fitted.amplitudes[i];
+    if(a===0) assert.equal(b,0);
+    else {
+      const db=Math.abs(20*Math.log10(b/a));
+      assert.ok(db<=1.501);
+      if(db>.1) changed++;
+    }
+  }
+  assert.ok(changed>100,'sustained vowel should have a changing harmonic envelope');
+  for(const id of ['spooky','bass']) assert.deepEqual(take(id).amplitudes,original.amplitudes);
+});
