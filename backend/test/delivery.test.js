@@ -41,6 +41,21 @@ function sound(layer,phone='aa',overrides={},emphasized=false,frequency=294) {
   };
 }
 
+test('Indie softens vowel harmonics five through eight and fades the correction by 400 Hz',()=>{
+  // Relative to the fundamental in the steady portion of /aa/, in dB.
+  for (const [hz,expected] of [
+    [330,[-.55,-12.58,-13.80,-2.43]],
+    [380,[-10.47,-15.80,-6.67,-22.16]],
+    [420,[-15,-11.51,-24.20,-15.44]],
+  ]) {
+    const frame = sound('indie','aa',{},false,hz).tone(80,81);
+    expected.forEach((db,i)=>{
+      const actual = 20*Math.log10(frame[i+4]/frame[0]);
+      assert.ok(Math.abs(actual-db)<.05, `${hz} Hz, harmonic ${i+5} measured ${actual} dB`);
+    });
+  }
+});
+
 test('all ten voices keep the rest silent and articulate the initial /st/ and final /p/',()=>{
   for (const layer in singers) {
     const take=sound(layer);
