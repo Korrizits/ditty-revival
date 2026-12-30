@@ -263,3 +263,21 @@ test('Opera and Indie retain the body of /s/ with less high hiss',()=>{
     }
   }
 });
+
+test('brief /z/ softens upper hiss and returns to the sustained balance by 70 ms',()=>{
+  const voice=singers.opera;
+  function balance(length) {
+    const {air,bands}=spectrum(voice,new Float32Array(60).fill(voice.reference),[
+      {phone:'iy',start:0,stop:20},
+      {phone:'z',start:20,stop:20+length},
+      {phone:'g',start:20+length,stop:60},
+    ]);
+    const offset=(20+length/2)*bands.length;
+    const level=include=>Math.sqrt(bands.reduce((sum,hz,j)=>
+      sum+(include(hz) ? air[offset+j]**2 : 0),0));
+    return 20*Math.log10(level(hz=>hz>=5000)/level(hz=>hz<=2000));
+  }
+  assert.ok(Math.abs(balance(10)+5.67)<.4);
+  assert.ok(Math.abs(balance(12)+3.30)<.4);
+  assert.ok(Math.abs(balance(14)+1.08)<.4);
+});
