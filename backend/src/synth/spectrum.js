@@ -601,6 +601,14 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
     const level = breath/Math.sqrt(Math.max(1e-12,weight));
     const noiseShelf = noiseShelves[phone];
     for (let j=0; j<bands.length; j++) air[band+j] *= level * (noiseShelf?.[j] ?? 1);
+    // Brief /z/ has less high hiss relative to its lower noise bands.
+    // Fade the tilt from 50 to 70 ms without changing the voiced harmonics.
+    if (phone==='z' && stop-start<14) {
+      const tiltDb = 2*limited((14-(stop-start))/4,0,1);
+      for (let j=0; j<bands.length; j++) {
+        air[band+j] *= linear(tiltDb*(1-2*limited((bands[j]-2000)/3000,0,1)));
+      }
+    }
   });
   joinVowels(tonal,order,segments);
   carryTone(tonal,order,segments);
