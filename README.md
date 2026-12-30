@@ -26,6 +26,8 @@ This independent revival of Zya’s Ditty has two layouts. **Ditty 2.9** opens w
 
 The [iPhone app](ios/) uses JavaScriptCore, Accelerate and AVFoundation. The [desktop builds](desktop/) communicate with the bundled renderer through a private socket or named pipe. All editions share the [Classic singing engine](backend/assets/classic/README.md). You can [verify the downloads](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.0/SHA256SUMS.txt) with SHA-256.
 
+Moving to Windows? See the [Windows handoff](docs/windows-handoff.md) for the installer checksum, development setup and outstanding platform checks.
+
 ## Run in a browser
 
 The web app serves the editor from your computer and keeps projects in your browser profile. Use Node.js 20.11 or newer with npm. For video export and recording imports, install FFmpeg with libx264 and AAC. The video tests also use FFprobe.
