@@ -42,10 +42,10 @@ const ramp = fraction=>Math.min(1,Math.max(0,fraction));
 // trill, and both halves of a palatal nasal.
 const shared = {dx:'r',rr:'r',ny:'n',x:'hh',yy:'y',dd:'dh',tt:'t',vw:'b',SP:'sp'};
 
-export function articulate(phrase,style) {
+export function articulate(phrase,style,language='en') {
   const segments = [];
   const speed = style==='rap' ? .85 : 1;
-  for (const group of phrase.groups) {
+  for (const [index,group] of phrase.groups.entries()) {
     const {phones} = group;
     const start = frames(group.at-phrase.start);
     const stop = frames(group.at-phrase.start+group.length);
@@ -56,10 +56,14 @@ export function articulate(phrase,style) {
     const span = silent || style==='rap' ? 0 : count*1000/FRAME_RATE;
     const space = ramp((span-187)/182);
     const extra = 22*ramp((span-416)/330);
+    // Start lip closure earlier between vowels, keeping the release on beat.
+    const next = phrase.groups[index+1];
+    const linkedP = language==='en' && style==='natural' && !silent &&
+      phones.length===2 && phones[1]==='p' && next && next.phones[0]!=='SP';
     const tail = phones.slice(1).map(p=>{
       const [quick,slow=quick] = durations[p] ?? [60];
       const ms = quick+(slow-quick)*space+(stretch.has(p) ? extra : 0);
-      return speed*ms*FRAME_RATE/1000;
+      return speed*(ms+(linkedP ? 10 : 0))*FRAME_RATE/1000;
     });
     const demand = tail.reduce((a,b)=>a+b,0);
     const share = silent ? .88 : shares[Math.min(4,tail.length)];
@@ -112,7 +116,7 @@ export function singClassic(score,sampleRate=SAMPLE_RATE,progress=()=>{}) {
   const out = new Float32Array(Math.ceil((score.durationSec+1.5)*SAMPLE_RATE));
   progress('timing');
   for (const phrase of leadPhrases(score)) {
-    const segments = articulate(phrase,score.style);
+    const segments = articulate(phrase,score.style,voice.language);
     const frequency = pitchFrames(phrase);
     modulatePitch(frequency,segments,voice,score.style,phrase.start+950);
     progress('expression');

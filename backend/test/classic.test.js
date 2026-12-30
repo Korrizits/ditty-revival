@@ -109,3 +109,18 @@ test('Spanish phones use the compact inventory and silent input needs no bank',(
     assert.equal(recordingTags('Hello',s.voice).artist,'Ditty Revival Classic');
   }
 });
+
+test('a single English /p/ between sung vowels gets a longer closure',()=>{
+  const closure=(next,style='natural',first='ah',language='en')=>{
+    const groups=[{at:0,length:40,phones:[first,'p']}];
+    if (next) groups.push({at:40,length:20,phones:[next]});
+    const [,p] = articulate({start:0,groups},style,language);
+    return p.stop-p.start;
+  };
+  assert.equal(closure('iy'),18);
+  assert.equal(closure('iy','natural','ah','es'),16);
+  assert.equal(closure('SP'),16);
+  assert.equal(closure(null),16);
+  assert.equal(closure('iy','rap'),11);
+  assert.equal(closure('iy','natural','SP'),13);
+});
