@@ -55,7 +55,13 @@ import WebKit
         requests[id] = Task {
             defer { requests[id] = nil }
             do {
-                if action == "request" {
+                if action == "version" {
+                    replyHandler(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, nil)
+                } else if action == "release" {
+                    let release = try await latestRelease()
+                    try Task.checkCancellation()
+                    replyHandler(release, nil)
+                } else if action == "request" {
                     let result = try await route(values, upload)
                     try Task.checkCancellation()
                     replyHandler(result, nil)
@@ -67,6 +73,24 @@ import WebKit
                 replyHandler(nil, error.localizedDescription)
             }
         }
+    }
+
+    // Never accept a destination, headers or app data from the web view.
+    // The offline studio and renderer don't depend on this optional check.
+    private func latestRelease() async throws -> [String: Any] {
+        let url = URL(string: "https://api.github.com/repos/Korrizits/ditty-revival/releases/latest")!
+        var request = URLRequest(url: url, timeoutInterval: 10)
+        request.setValue("Ditty-Revival-iPhone", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let (data, response) = try await session.data(for: request)
+        guard response.url == url, (response as? HTTPURLResponse)?.statusCode == 200,
+              data.count <= 1_000_000,
+              let release = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw URLError(.badServerResponse)
+        }
+        return release
     }
 
     private func route(_ request: [String: Any], _ upload: Transfer?) async throws -> [String: Any] {

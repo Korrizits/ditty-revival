@@ -68,7 +68,84 @@
       await send({action:'cancel',id}).catch(()=>{});
     }
   }
+  const version = /^(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}$/;
+  const ipa = v => 'Ditty-Revival-'+v+'-iPhone-unsigned.ipa';
+  const metadata = action => send({action,id:crypto.randomUUID()});
+  let renderUpdates, checking = false, status = '', download = '';
+
+  async function checkUpdates(manual=false) {
+    if (checking || (!manual && localStorage.getItem('phone.auto')==='off')) return;
+    checking = true;
+    renderUpdates?.();
+    try {
+      const installed = await metadata('version');
+      if (!version.test(installed)) throw Error();
+      const key = 'phone.release.'+installed;
+      const [date,cached] = (localStorage.getItem(key)||'').split(':');
+      const age = Date.now()-Number(date);
+      let latest = cached;
+      if (manual || age<0 || age>=86400000 || !version.test(cached)) {
+        const release = await metadata('release');
+        latest = release.tag_name.slice(1);
+        if (release.draft!==false || release.prerelease!==false ||
+            release.tag_name!=='v'+latest || !version.test(latest) ||
+            !release.assets.some(a=>a.name===ipa(latest) && a.state==='uploaded' && a.size>0)) {
+          throw Error();
+        }
+        localStorage.setItem(key,Date.now()+':'+latest);
+      }
+      const current = installed.split('.').map(Number);
+      const newer = latest.split('.').map((n,i)=>Number(n)-current[i]).find(n=>n!==0)>0;
+      download = newer ? 'https://github.com/Korrizits/ditty-revival/releases/download/v'+latest+'/'+ipa(latest) : '';
+      status = newer ? 'Ditty '+latest+' is available. Sign the IPA on a computer with Sideloadly and install over this app using the same account and bundle ID to keep your library.'
+        : 'Ditty '+installed+' is up to date.';
+    } catch {
+      status = 'Couldn’t check for updates. Try again when connected.';
+      download = '';
+    } finally {
+      checking = false;
+      renderUpdates?.();
+    }
+  }
+
+  function bindUpdates(settings) {
+    const toggle = document.createElement('button');
+    toggle.className = 'row toggle';
+    toggle.setAttribute('role','switch');
+    toggle.textContent = 'Check GitHub for updates daily';
+    toggle.append(document.createElement('i'));
+    const message = document.createElement('p');
+    message.setAttribute('role','status');
+    const link = document.createElement('a');
+    link.className = 'textLink';
+    link.textContent = 'Download unsigned IPA';
+    const check = document.createElement('button');
+    check.className = 'textLink';
+    check.textContent = 'Check for updates';
+    check.onclick = () => checkUpdates(true);
+    toggle.onclick = () => {
+      const enable = localStorage.getItem('phone.auto')==='off';
+      localStorage.setItem('phone.auto',enable?'on':'off');
+      renderUpdates();
+      if (enable) checkUpdates();
+    };
+    renderUpdates = () => {
+      toggle.setAttribute('aria-checked',String(localStorage.getItem('phone.auto')!=='off'));
+      message.textContent = checking ? 'Checking for updates…' : status;
+      link.style.display = download && !checking ? 'block' : 'none';
+      if (download) link.href = download;
+      else link.removeAttribute('href');
+      check.disabled = checking;
+    };
+    settings.append(toggle,message,link,check);
+    renderUpdates();
+  }
+  if (location.pathname==='/') {
+    document.addEventListener('DOMContentLoaded',()=>checkUpdates(),{once:true});
+    document.addEventListener('visibilitychange',()=>{ if (!document.hidden) checkUpdates(); });
+  }
   window.dittyPhone = Object.freeze({
+    bindUpdates,
     fetch:localFetch,
     download:(file,name) => exportFile(file,name,'download'),
     share:file => exportFile(file,'ditty.mp4','share'),

@@ -2,6 +2,12 @@
 
 Run `npm run setup` and `npm start` in the repository root. The Node server serves the [composer](http://localhost:8080/), the [product page](http://localhost:8080/products/ditty) at both `/products/ditty` and `/about`, and the API below. The [main guide](../README.md) covers the browser, dependencies and tests. This is a local, single-user service. It has no public accounts, uploads directory or external song service.
 
+## Web updates
+
+After the standalone studio opens, the local server checks the latest stable [Korrizits release](https://github.com/Korrizits/ditty-revival/releases/latest) in the background. It caches successful checks for a day per server process and retries failed checks after an hour while the studio is open. GitHub receives a public release metadata request from the server. Lyrics, local files and server keys stay local. Set `DITTY_WEB_UPDATES=0` before starting the server to disable checks. Offline creation works either way.
+
+When a newer Web ZIP is available, download it from Home or **My Profile → Settings**. **Later** hides that version on Home. Unpack it in a new folder, stop the old server, run `npm run setup` and `npm start` in the new folder and reopen the same browser address, including the port. The library belongs to that browser profile and origin. The server never replaces your working tree.
+
 ## Try a render
 
 The browser uses the same calls. With the server running, these examples write a timing document, a song and a lyric video into the current working directory.
@@ -20,6 +26,7 @@ A `GET` request to `/song/play.mp4` returns **audio only** for compatibility wit
 | --- | --- |
 | `GET /health` | Simple liveness check. No key required. |
 | `GET /studio` | Engine, default credit, installed voice presets and FFmpeg availability. |
+| `GET /web-update` | When enabled, returns the newer stable Web ZIP version or `null`. |
 | `GET /song/list` | Built-in arrangements under `data`. Each includes an ID, song details and the default voice when available. |
 | `GET /song/archive` | Catalog rows. `playableId` links a local arrangement. `listedOnly` indicates a row excluded from imports. |
 | `GET /song/timing` | Word and chord timing, first note lengths, repeated words, effective voice, style, watermark, credit and duration in seconds. |

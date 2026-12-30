@@ -9,6 +9,12 @@ Type a message, choose a singer and make a square lyric video. The editor, singi
 
 ## Get it on your iPhone
 
+### Update checks in source builds
+
+Open **My Profile → Settings** to check for a newer iPhone build or turn off daily checks. When enabled, the app checks GitHub on launch or return to the foreground and caches a successful result for 24 hours. Only the public Korrizits release metadata is requested. Songs, recordings and account details stay on the phone. The editor and renderer work offline even when the check fails.
+
+For a newer stable release, **Download unsigned IPA** opens the iPhone package in your browser. Transfer it to your computer and sign it with Sideloadly as described below. Keep the existing installation, signing account and bundle identifier to preserve your library. Updates still require signing. The original 0.4.0 release does not include this check.
+
 **Updating from 0.3.0** — Install 0.4.0 over the existing app with the same Apple Account and bundle identifier to keep your library. The new voices are built in. You can skip the old singer download.
 
 ### With Xcode
