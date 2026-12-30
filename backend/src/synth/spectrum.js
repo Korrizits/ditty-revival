@@ -435,7 +435,12 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
       if (hiss[phone] || release[phone]) breath *= .83;
     }
     if (phone==='v') {
-      if (!onsetV) breath *= .58;
+      if (isVowel(left)) {
+        // Keep the buzz audible in quick syllables. Ease the friction
+        // down after a 100–140 ms vowel as the carried tone takes over.
+        const held = limited((start-prior.start-20)/8,0,1);
+        breath *= 1-.64*held;
+      } else if (!onsetV) breath *= .58;
       else if (singer.id!=='tenor') {
         breath *= .35;
         gain *= 1.45;

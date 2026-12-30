@@ -7,6 +7,25 @@ import { spectrum } from '../src/synth/spectrum.js';
 const singers = compileSingers(ensemble);
 const singer = singers.pop;
 
+test('/v/ keeps more friction after a short vowel than a sustained one',()=>{
+  for (const voice of Object.values(singers)) {
+    const pitch = new Float32Array(100).fill(voice.reference);
+    const friction = length=>{
+      const {air} = spectrum(voice,pitch,[
+        {phone:'ah',start:40-length,stop:40},
+        {phone:'v',start:40,stop:60},
+        {phone:'iy',start:60,stop:100},
+      ]);
+      // Omit the boundaries where smoothing blends adjacent sounds.
+      const width = voice.bands.length;
+      return Math.hypot(...air.subarray(44*width,56*width));
+    };
+    const short = friction(20), medium = friction(24), held = friction(28);
+    assert.ok(short>medium && medium>held,voice.id);
+    assert.ok(held>.25*short && held<.55*short,voice.id);
+  }
+});
+
 test('a vowel sustains voicing into /v/ without masking a fresh onset',()=>{
   for (const id of ['tenor','pop','indie','belt','opera']) {
     const voice = singers[id];
