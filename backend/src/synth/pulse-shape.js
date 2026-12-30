@@ -15,7 +15,7 @@ const shapes = {
   opera: [.72, 1.60,  .70, .45, .21, 1.06, .025],
   indie: [.86, 1.47,  .49, .15,-.16, 1.57, .037],
   belt:  [.78, 1.51,  .69, .23,-.08, 1.61, .026],
-  brass: [.81, 1.20,  .49, .25, .03, 1.00, .040],
+  brass: [.81, 1.20,  .49, .25, .03, 1.90, .040],
 };
 
 // Keep the source independent of the noise sequence for breaths and
