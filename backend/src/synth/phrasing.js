@@ -176,25 +176,32 @@ const inflections = {
 // notes included); a note joins the one before unless a rest of
 // LEGATO_GAP_SEC or more separates them. Returns pitchAt(t) in fractional
 // MIDI and vibratoAt(t), the vibrato's current swing (-1..1).
-export function pitchContour(notes, style = 'natural', seed = 0, expression) {
+export function pitchContour(notes, style = 'natural', seed = 0, expression, layer) {
   const S = style === 'hardtune' ? PITCH_STYLES.hardtune : { ...PITCH_STYLES.natural, ...inflections[expression] };
   const N = notes.map((n, i) => {
     const prev = notes[i - 1];
     const next = notes[i + 1];
     const joined = prev != null && n.startSec - prev.endSec < LEGATO_GAP_SEC;
     const sungEnd = next && next.startSec - n.endSec < LEGATO_GAP_SEC ? next.startSec : n.endSec;
+    // Only the higher R&B singer was measured on ascending whole steps.
+    const budget = joined ? .5 * Math.min(n.startSec - prev.startSec, sungEnd - n.startSec) : 0;
+    const soulRise = budget >= .132 && layer === 'soul' && expression === 'soul'
+      && style === 'natural' && n.midi - prev.midi === 2;
+    const bend = soulRise ? .43 : 0;
+    // Solve p - bend*p*(1-p) = .5 so the pitch midpoint stays on the beat.
+    const midpoint = 1 / (1 - bend + Math.sqrt(1 + bend*bend));
     const glide = joined
-      ? Math.min(S.maxGlideSec, S.glideSec + S.glidePerSemi * Math.abs(n.midi - prev.midi), 0.5 * (n.startSec - prev.startSec), 0.5 * (sungEnd - n.startSec))
+      ? Math.min(budget, S.maxGlideSec, soulRise ? .132 : S.glideSec + S.glidePerSemi * Math.abs(n.midi - prev.midi))
       : 0;
-    return { start: n.startSec, sungEnd, midi: n.midi, from: joined ? prev.midi : null, glide, rate: S.vibratoHz * (1 + 0.04 * Math.sin(seed + i * 2.3)) };
+    return { onset: n.startSec - glide * midpoint, bend, start: n.startSec, sungEnd, midi: n.midi, from: joined ? prev.midi : null, glide, rate: S.vibratoHz * (1 + 0.04 * Math.sin(seed + i * 2.3)) };
   });
-  // Each note's pitch takes over halfway into the glide that leads to it.
+  // Each note controls pitch from the beginning of its incoming glide.
   const noteAt = (t) => {
     let lo = 0;
     let hi = N.length - 1;
     while (lo < hi) {
       const mid = (lo + hi + 1) >> 1;
-      if (N[mid].start - N[mid].glide / 2 <= t) lo = mid;
+      if (N[mid].onset <= t) lo = mid;
       else hi = mid - 1;
     }
     return lo;
@@ -210,7 +217,7 @@ export function pitchContour(notes, style = 'natural', seed = 0, expression) {
     if (into <= 0) return { swing: 0, grow: 1 };
     // Settle before the glide into the next note.
     const next = N[k + 1];
-    const stop = n.sungEnd - (next?.from != null ? next.glide / 2 : 0) - 0.03;
+    const stop = (next?.from != null ? next.onset : n.sungEnd) - 0.03;
     const fade = Math.max(0, Math.min(1, into / S.vibratoRamp, (stop - t) / 0.06));
     return { swing: fade * Math.sin(2 * Math.PI * n.rate * into), grow: 1 + S.vibratoGrow * Math.min(1, into / 0.6) };
   };
@@ -221,12 +228,12 @@ export function pitchContour(notes, style = 'natural', seed = 0, expression) {
       const n = N[k];
       let m = n.midi;
       if (n.from != null) {
-        const p = (t - (n.start - n.glide / 2)) / n.glide;
+        const p = Math.max(0, (t - n.onset) / n.glide);
         if (p < 1) {
-          m = n.from + (n.midi - n.from) * smoothstep(Math.max(0, p));
+          m = n.from + (n.midi - n.from) * smoothstep(p - n.bend * p * (1 - p));
         } else if (S.overshoot) {
           // Lands a touch past the note and settles back.
-          const u = (t - n.start - n.glide / 2) / .022;
+          const u = (t - n.onset - n.glide) / .022;
           m += Math.max(-.22, Math.min(.22, (n.midi - n.from) * S.overshoot)) * u * Math.exp(1 - u);
         }
       } else if (S.scoopSemis) {

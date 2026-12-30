@@ -20,7 +20,7 @@ export function leadPhrases(score) {
   const connected = score.exact ? rearticulate(sung) : sung;
   const units = rap ? clipRap(connected) : connected;
   const contour = rap ? rapContour(units,score.voice)
-    : pitchContour(units.flatMap(u=>u.segments),score.style,0,score.voice?.expression);
+    : pitchContour(units.flatMap(u=>u.segments),score.style,0,score.voice?.expression,score.voice?.layer);
   const gap = score.exact ? IMPORT_GAP_SEC : .18;
   const phrases = [];
   let first = 0;

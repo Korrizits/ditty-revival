@@ -84,3 +84,23 @@ test('one continuous cycle can span several notes without doubling the vibrato',
 test('hard tune and rap keep their chosen contours exactly',()=>{
   for (const style of ['hardtune','rap']) assert.ok(contour(opera,style).every(hz=>hz===260));
 });
+
+test('R&B whole-tone rises ease in early and cross halfway on beat',()=>{
+  const at = (layer,delta=2,style='natural',duration=.4)=>pitchContour([
+    {startSec:0,endSec:.4,midi:65},
+    {startSec:.4,endSec:.4+duration,midi:65+delta},
+  ],style,0,'soul',layer).pitchAt;
+  const rise = at('soul');
+  assert.ok(Math.abs(rise(.4)-66)<1e-8);
+  assert.ok(rise(.35)>65.09);
+  assert.ok(rise(.45)>66.98);
+  for (const [delta,style] of [[-2,'natural'],[1,'natural'],[2,'hardtune']]) {
+    for (const t of [.35,.395,.4,.405,.45]) {
+      assert.equal(at('soul',delta,style)(t),at('belt',delta,style)(t));
+    }
+  }
+  assert.ok(at('belt')(.35)<65.06);
+  for (const t of [.37,.39,.4,.43]) {
+    assert.equal(at('soul',2,'natural',.18)(t),at('belt',2,'natural',.18)(t));
+  }
+});
