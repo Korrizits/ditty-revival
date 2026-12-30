@@ -569,6 +569,9 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
       if (release[phone]) shape -= Math.min(lower ? 11 : 5,(lower ? 5.3 : 2.8)*j);
       if (vowel && lower && left==='b') shape += labialOpening(hz,i-start);
       else if (approach>.01 || decay>.01) shape += transition(hz,left,right,approach,decay);
+      // Country vowels carry more of their energy in the low harmonics.
+      // Apply the shelf before normalization, leaving consonant detail intact.
+      if (vowel && singer.id==='brass') shape -= 4*limited((hz-550)/450,0,1);
       if (indieMix && j>=4 && j<8) shape += indieMix*indieVowel[j-4];
       if (operaMix && j<12) shape += operaMix*operaVowel[Math.floor(j/2)];
       // On held /uw/, H3 passes through a strong resonance near 915 Hz.
