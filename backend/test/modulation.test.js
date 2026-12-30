@@ -100,7 +100,24 @@ test('R&B whole-tone rises ease in early and cross halfway on beat',()=>{
     }
   }
   assert.ok(at('belt')(.35)<65.06);
+  const fast = at('soul',2,'natural',.18);
+  assert.ok(fast(.35)>65.03);
+  assert.ok(Math.abs(fast(.4)-66)<1e-8);
   for (const t of [.37,.39,.4,.43]) {
-    assert.equal(at('soul',2,'natural',.18)(t),at('belt',2,'natural',.18)(t));
+    assert.equal(at('soul',2,'natural',.12)(t),at('belt',2,'natural',.12)(t));
+  }
+});
+
+test('the previous pitch settles before a fast connected glide takes over',()=>{
+  for (const duration of [.088,.18]) {
+    for (const delta of [2,-2]) {
+      const notes = [65,65+delta,65].map((midi,i)=>({
+        midi,startSec:i*duration,endSec:(i+1)*duration,
+      }));
+      const {pitchAt} = pitchContour(notes,'natural',0,'soul','belt');
+      const handoff = 1.75*duration;
+      assert.ok(Math.abs(pitchAt(handoff-1e-7)-pitchAt(handoff+1e-7))<1e-6);
+      assert.ok((pitchAt(handoff-.02)-notes[1].midi)*delta>0);
+    }
   }
 });

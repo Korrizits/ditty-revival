@@ -185,13 +185,17 @@ export function pitchContour(notes, style = 'natural', seed = 0, expression, lay
     const sungEnd = next && next.startSec - n.endSec < LEGATO_GAP_SEC ? next.startSec : n.endSec;
     // Only the higher R&B singer was measured on ascending whole steps.
     const budget = joined ? .5 * Math.min(n.startSec - prev.startSec, sungEnd - n.startSec) : 0;
-    const soulRise = budget >= .132 && layer === 'soul' && expression === 'soul'
+    const soulRise = budget > .07 && layer === 'soul' && expression === 'soul'
       && style === 'natural' && n.midi - prev.midi === 2;
-    const bend = soulRise ? .43 : 0;
+    // Blend the measured 180 ms rise into the sustained curve. Leave
+    // runs under 140 ms alone so the previous note has room to settle.
+    const amount = soulRise ? smoothstep(Math.min(1, (budget - .07) / .02)) : 0;
+    const sustained = smoothstep(Math.max(0, Math.min(1, (budget - .09) / .042)));
+    const bend = amount * (.60 - .17 * sustained);
     // Solve p - bend*p*(1-p) = .5 so the pitch midpoint stays on the beat.
     const midpoint = 1 / (1 - bend + Math.sqrt(1 + bend*bend));
     const glide = joined
-      ? Math.min(budget, S.maxGlideSec, soulRise ? .132 : S.glideSec + S.glidePerSemi * Math.abs(n.midi - prev.midi))
+      ? Math.min(budget * (1 + .2 * amount), S.maxGlideSec, soulRise ? .132 : S.glideSec + S.glidePerSemi * Math.abs(n.midi - prev.midi))
       : 0;
     return { onset: n.startSec - glide * midpoint, bend, start: n.startSec, sungEnd, midi: n.midi, from: joined ? prev.midi : null, glide, rate: S.vibratoHz * (1 + 0.04 * Math.sin(seed + i * 2.3)) };
   });
@@ -234,7 +238,10 @@ export function pitchContour(notes, style = 'natural', seed = 0, expression, lay
         } else if (S.overshoot) {
           // Lands a touch past the note and settles back.
           const u = (t - n.onset - n.glide) / .022;
-          m += Math.max(-.22, Math.min(.22, (n.midi - n.from) * S.overshoot)) * u * Math.exp(1 - u);
+          // Fade the remaining overshoot before the following glide takes over.
+          const next = N[k + 1];
+          const settle = next?.from != null ? smoothstep(Math.min(1, (next.onset - t) / .015)) : 1;
+          m += settle * Math.max(-.22, Math.min(.22, (n.midi - n.from) * S.overshoot)) * u * Math.exp(1 - u);
         }
       } else if (S.scoopSemis) {
         const len = n.sungEnd - n.start;
