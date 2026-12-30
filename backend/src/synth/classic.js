@@ -2,7 +2,7 @@ import ensemble from '../../assets/classic/ensemble.json' with {type:'json'};
 import { compileSingers } from './acoustic.js';
 import { midiToHz } from './dsp.js';
 import { HOP, leadPhrases } from './lead-timing.js';
-import { modulatePitch } from './modulation.js';
+import { modulatePitch, operaPacing } from './modulation.js';
 import { FRAME_RATE, SAMPLE_RATE, synthesize } from './pulse.js';
 import { resample } from './resample.js';
 import { spectrum } from './spectrum.js';
@@ -118,10 +118,12 @@ export function singClassic(score,sampleRate=SAMPLE_RATE,progress=()=>{}) {
   if (!singer) throw Error('Unknown singer profile '+voice.layer);
   const out = new Float32Array(Math.ceil((score.durationSec+1.5)*SAMPLE_RATE));
   progress('timing');
-  for (const phrase of leadPhrases(score)) {
+  const phrases = leadPhrases(score);
+  const pacing = voice.expression==='opera' && score.style==='natural' ? operaPacing(phrases) : undefined;
+  for (const phrase of phrases) {
     const segments = articulate(phrase,score.style,voice.language);
     const frequency = pitchFrames(phrase);
-    modulatePitch(frequency,segments,voice,score.style,phrase.start+950);
+    modulatePitch(frequency,segments,voice,score.style,phrase.start+950,pacing);
     progress('expression');
     const frames = spectrum(singer,frequency,segments,voice,phrase.start+17879);
     progress('singing');
