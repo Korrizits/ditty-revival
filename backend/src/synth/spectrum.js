@@ -567,6 +567,10 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
       else if (approach>.01 || decay>.01) shape += transition(hz,left,right,approach,decay);
       if (indieMix && j>=4 && j<8) shape += indieMix*indieVowel[j-4];
       if (operaMix && j<12) shape += operaMix*operaVowel[Math.floor(j/2)];
+      // On held /uw/, H3 passes through a strong resonance near 915 Hz.
+      if (operaMix && phone==='uw' && j===2) {
+        shape += 8*operaMix*limited(1-Math.abs(hz-915)/150,0,1);
+      }
       const value = linear(limited(shape+movement[j],-75,3));
       tonal[base+j] = value;
       weight += value*value;

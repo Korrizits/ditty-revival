@@ -232,3 +232,16 @@ test('Opera rounds the upper harmonics on held /iy/ without darkening quick vowe
   assert.ok(Math.abs(balance(20)+11.5)<.5);
   assert.ok(Math.abs(balance(40)+7.6)<.5);
 });
+
+test('Opera reinforces the third harmonic of held /uw/ only near its resonance',()=>{
+  const voice = singers.opera;
+  function balance(hz) {
+    const {amplitudes:a} = spectrum(voice,new Float32Array(80).fill(hz),
+      [{phone:'uw',start:0,stop:80}]);
+    const i = voice.order*40;
+    return 20*Math.log10(a[i+2]/a[i]);
+  }
+  assert.ok(Math.abs(balance(200)+23.85)<.5);
+  assert.ok(Math.abs(balance(305)+12.93)<.5);
+  assert.ok(Math.abs(balance(390)+15.23)<.5);
+});
