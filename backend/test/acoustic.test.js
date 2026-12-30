@@ -206,3 +206,17 @@ test('/f/ keeps high-band hiss below its lower noise bands across singers',()=>{
     assert.ok(ratio>.005 && ratio<.2,voice.id);
   }
 });
+
+test('Tenor and Indie soften the upper hiss of /t/ while Belt keeps its bite',()=>{
+  for (const id of ['tenor','indie','belt']) {
+    const voice = singers[id];
+    const {air} = spectrum(voice,new Float32Array(60).fill(voice.reference),[
+      {phone:'t',start:0,stop:20},{phone:'iy',start:20,stop:60},
+    ]);
+    const bands = voice.bands;
+    const energy = include=>bands.reduce((sum,hz,j)=>
+      sum+(include(hz) ? air[16*bands.length+j]**2 : 0),0);
+    const ratio = energy(hz=>hz>=6000)/energy(hz=>hz<=3000);
+    assert.ok(id==='belt' ? ratio>.4 : ratio>.09 && ratio<.22,id);
+  }
+});
