@@ -220,3 +220,15 @@ test('Tenor and Indie soften the upper hiss of /t/ while Belt keeps its bite',()
     assert.ok(id==='belt' ? ratio>.4 : ratio>.09 && ratio<.22,id);
   }
 });
+
+test('Opera rounds the upper harmonics on held /iy/ without darkening quick vowels',()=>{
+  const voice = singers.opera;
+  function balance(n) {
+    const {amplitudes:a} = spectrum(voice,new Float32Array(n).fill(250),
+      [{phone:'iy',start:0,stop:n}]);
+    const i = voice.order*n/2;
+    return 20*Math.log10(Math.hypot(a[i+10],a[i+11])/Math.hypot(a[i],a[i+1]));
+  }
+  assert.ok(Math.abs(balance(20)+11.5)<.5);
+  assert.ok(Math.abs(balance(40)+7.6)<.5);
+});

@@ -7,6 +7,8 @@ const linear = db=>10**(.05*db);
 const limited = (x,lo,hi)=>Math.min(hi,Math.max(lo,x));
 // Vowel gains in dB for Indie harmonics 5-8, before energy normalization.
 const indieVowel = [-.630,-.993,-.890,-.468];
+// Opera gains in dB per pair of harmonics, from the fundamental through H12.
+const operaVowel = [.226,.270,-.271,.032,-.547,-1.214];
 const softFinalR = new Set(['indie','opera','force','alto']);
 const unvoiced = new Set(['p','k','t','s','sh','f','th','ch']);
 const nasals = new Set(['m','n','ng']);
@@ -519,6 +521,8 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
     const band = i*bands.length;
     // Fade the Indie calibration above 360 Hz to preserve the top register.
     const indieMix = vowel && singer.id==='indie' ? limited((400-frequency[i])/40,0,1) : 0;
+    // Blend by vowel duration from 110 to 180 ms, leaving quick syllables alone.
+    const operaMix = vowel && singer.id==='opera' ? limited((stop-start-22)/14,0,1) : 0;
     // Upper notes already carry the vowel. Give quicker, lower syllables
     // more presence before the hall return masks their upper harmonics.
     const highAlto = alto && vowel ? limited((frequency[i]-330)/128,0,1) : 0;
@@ -562,6 +566,7 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
       if (vowel && lower && left==='b') shape += labialOpening(hz,i-start);
       else if (approach>.01 || decay>.01) shape += transition(hz,left,right,approach,decay);
       if (indieMix && j>=4 && j<8) shape += indieMix*indieVowel[j-4];
+      if (operaMix && j<12) shape += operaMix*operaVowel[Math.floor(j/2)];
       const value = linear(limited(shape+movement[j],-75,3));
       tonal[base+j] = value;
       weight += value*value;
