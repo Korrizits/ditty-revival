@@ -91,3 +91,23 @@ test('absent, invalid or longer-than-take delay leaves the input unchanged',()=>
     assert.deepEqual(impulse,copy);
   }
 });
+
+test('Indie keeps a quieter, brighter first repeat without changing the dry attack',()=>{
+  for (const sr of [22050,44100,48000]) {
+    const delay = Math.round(sr*60/122);
+    function repeat(hz) {
+      const input = Float32Array.from({length:2*delay},(_,i)=>
+        i<delay*.7 ? .2*Math.sin(2*Math.PI*i*hz/sr) : 0);
+      const options = {tone:'classic',tempo:122,reverbMix:0};
+      const voice = {layer:'indie',send:.30};
+      const dry = vocalChain(input,sr,{...options,voice});
+      const wet = vocalChain(input,sr,{...options,voice:{...voice,echo:1}});
+      assert.deepEqual(wet.subarray(0,delay),dry.subarray(0,delay));
+      return rms(wet.subarray(delay))/rms(dry.subarray(0,delay));
+    }
+    const body = repeat(1000);
+    assert.ok(body>.19 && body<.22, String(body));
+    assert.ok(repeat(3500)>.45*body);
+    assert.ok(repeat(200)<.4*body);
+  }
+});

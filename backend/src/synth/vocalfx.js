@@ -69,22 +69,26 @@ export function vocalChain(x, sr, { reverbMix = 0.07, tone = 'tts', voice, tempo
   if (tone==='classic') compress(y,sr,{thresholdDb:-14,ratio:2,attackMs:5,releaseMs:55});
   else compress(y, sr, { thresholdDb: -20, ratio: 4, attackMs: 3, releaseMs: 60 });
   if (voice?.expression === 'metal') metallic(y, sr);
-  if (voice?.echo) beatEcho(y,sr,tempo,voice.echo,voice.send);
+  if (voice?.echo) beatEcho(y,sr,tempo,voice.echo,voice.send,voice.layer);
   return reverbMix > 0 ? reverb(y, sr, reverbMix) : y;
 }
 
 // The repeats in the lower voices lose bass and treble on every pass.
 // Filter only the return. Filtering the dry path as well hides the first
 // consonant and makes the echo sound louder than the word that caused it.
-export function beatEcho(samples,sr,tempo,beats,send=.31) {
+export function beatEcho(samples,sr,tempo,beats,send=.31,layer) {
   const delay = Math.round(sr*60*beats/tempo);
   if (!(delay>0 && delay<samples.length && send>0 && send<=1)) return;
   const room = new Float32Array(delay);
-  const cutBass = biquad('highpass',390,.7,sr);
-  const cutTreble = biquad('lowpass',1780,.73,sr);
+  // Indie retains more upper formants on each pass. Reduce the input
+  // to the delay without reducing the feedback on later repeats.
+  const indie = layer==='indie';
+  const level = indie ? send*.8 : send;
+  const cutBass = indie ? biquad('highpass',326,.57,sr) : biquad('highpass',390,.7,sr);
+  const cutTreble = indie ? biquad('lowpass',4000,.41,sr) : biquad('lowpass',1780,.73,sr);
   for (let i=0, at=0; i<samples.length; i++) {
     const echo = room[at];
-    room[at] = cutTreble(cutBass(samples[i]*send + echo*.42));
+    room[at] = cutTreble(cutBass(samples[i]*level + echo*.42));
     samples[i] += echo;
     if (++at===delay) at = 0;
   }
