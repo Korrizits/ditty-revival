@@ -18,12 +18,19 @@ function readingFor(token, i, words) {
       // Plural subjects can introduce a location without a pronoun.
       // Keep broadcast phrases such as "watch us live in concert".
       const place = /^(in|up|down|under|inside|outside|above|below|around)$/.test(next);
-      const plural = /[^s]s$|^(children|men|women|mice|geese)$/.test(prev)
+      const plural = /[^s'’]s$|^(children|men|women|mice|geese)$/.test(prev)
         && !/^(is|was|us|this|his|its|news|goes|plays|sings|performs|streams|appears|airs)$/.test(prev);
+      let broadcast = false;
+      for (let j=i-2; j>=0 && j>=i-5 && !words[j].breathMark; j--) {
+        if (/^(watch|see|hear|catch|stream|saw|heard|watched|caught)$/i.test(words[j].word)) {
+          broadcast = true;
+          break;
+        }
+      }
       const after = words[i+1]?.breathMark ? '' : words[i+2]?.word.toLowerCase();
       alternate = !/^(music|band|show|stream|concert|video|performance|tv|recording|from|wire|audience|radio)$/.test(next)
         && (/^(i|we|you|they|to|can|will|would|could|still|not|never|long|people|wanna|just|always|must)$/.test(prev)
-          || (plural && place && !(next==='in' && /^(concert|studio|person)$/.test(after)))
+          || (plural && place && !broadcast && !(next==='in' && /^(concert|studio|person)$/.test(after)))
           || /^(here|there|forever|together|alone|without|near|with|happily)$/.test(next));
       break;
     }

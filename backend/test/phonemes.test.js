@@ -90,6 +90,9 @@ test('the same written word has different sung vowels and stresses in context', 
   assert.deepEqual(pair('Zebras live down in the valley. We are live from the studio.','live'),['ih','ay']);
   assert.deepEqual(pair('Dogs live in houses. Hear us live in concert.','live'),['ih','ay']);
   assert.deepEqual(pair('Birds live up in the trees. Watch live in London.','live'),['ih','ay']);
+  assert.deepEqual(pair("It's live in five. She's live in London.",'live'),['ay','ay']);
+  assert.deepEqual(pair('Watch the finals live in HD. See the Beatles live in London.','live'),['ay','ay']);
+  assert.deepEqual(pair('Hear the bands live in town. Dogs live in town.','live'),['ay','ih']);
   assert.deepEqual(pair('I caught a sea bass. Turn up the bass.','bass'),['ae','ey']);
   assert.deepEqual(pair('You lead the way. No more pencil lead!','lead'),['iy','eh']);
   assert.deepEqual(pair('I just read it. Please read it.','read'),['eh','iy']);
