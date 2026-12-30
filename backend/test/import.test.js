@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { writeMidi } from 'midi-file';
 import { midi } from './fixtures/scale.js';
 import { encodeWav, decodeWav } from '../src/audio.js';
 import { findFfmpeg } from '../src/ffmpeg.js';
@@ -10,6 +11,8 @@ import { recordedNotes } from '../src/import/recording.js';
 import { importSong, LocalScores, melodyFor } from '../src/import/song.js';
 import { rearticulate } from '../src/synth/phrasing.js';
 import { planRender } from '../src/timing.js';
+import { roleFor } from '../src/voices.js';
+import { trackPitch } from '../src/synth/psola.js';
 import { importedBacking } from '../src/import/backing.js';
 import { soundfontAvailable } from '../src/synth/soundfont.js';
 
@@ -81,6 +84,51 @@ test('pitch tracking recovers the notes of an uploaded solo scale', () => {
   assert.throws(()=>recordedNotes(new Float32Array(32000),16000),/clear tune/);
 });
 
+test('source pitch keeps both MIDI registers through singer changes without retuning the backing',async()=>{
+  for (const [track,first] of [['2-0',60],['1-1',48]]) {
+    const data=source();
+    data.set('track',track);
+    const saved=await importSong(data);
+    data.set('pitch','singer');
+    assert.equal((await importSong(data))._id,saved._id);
+    data.set('pitch','source');
+    const original=await importSong(data);
+    assert.notEqual(original._id,saved._id);
+    assert.deepEqual(original.backing,saved.backing);
+    const expected=[0,2,4,5,7,9,11,12].map(n=>n+first);
+    for (const id of ['pop','tenor']) {
+      const {score}=planRender(original,'la la la la','','hardtune',roleFor(original,id));
+      assert.deepEqual(score.notes.map(n=>n.midi),expected);
+      assert.equal(score.transpose,0);
+    }
+    assert.equal(planRender(saved,'la','','hardtune',roleFor(saved,'tenor')).score.notes[0].midi,48);
+  }
+});
+
+test('source pitch uses the smallest safe whole-octave move for extreme notes',async()=>{
+  const make=notes=>{
+    const form=source(Buffer.from(writeMidi({
+      header:{format:0,numTracks:1,ticksPerBeat:480},
+      tracks:[[...notes.flatMap(noteNumber=>[
+        {deltaTime:0,type:'noteOn',noteNumber,channel:0,velocity:90},
+        {deltaTime:480,type:'noteOff',noteNumber,channel:0,velocity:0},
+      ]),{deltaTime:0,type:'endOfTrack',meta:true}]],
+    })));
+    form.set('pitch','source');
+    return form;
+  };
+  for (const [notes,shift] of [[[43,79],0],[[42,54],12],[[68,80],-12],[[0,12],48],[[115,127],-48]]) {
+    const song=await importSong(make(notes));
+    assert.equal(song.detail.transpose,shift);
+    const {score}=planRender(song,'la la','','hardtune',roleFor(song,'tenor'));
+    assert.deepEqual(score.notes.map(n=>n.midi),notes.map(n=>n+shift));
+  }
+  await assert.rejects(importSong(make([42,79])),/Fit to singer/);
+  const bad=make([57,59]);
+  bad.set('pitch','unknown');
+  await assert.rejects(importSong(bad),/pitch/i);
+});
+
 test('short lyrics preserve the imported notes and rests through the last beat', async () => {
   const song = await importSong(source());
   const notes = Array.from({length:20},(_,i)=>({start:.32+i*.56,end:.62+i*.56,midi:56+(i%8)}));
@@ -126,6 +174,23 @@ before(async()=>{
   base='http://127.0.0.1:'+server.address().port;
 });
 after(()=>server.close());
+
+test('an imported A3 recording stays at 220 Hz in the exported Tenor WAV',{skip:!findFfmpeg()},async()=>{
+  const data=source(encodeWav(tones(44100),44100),'line.wav');
+  data.set('pitch','source');
+  const uploaded=await fetch(base+'/song/import',{method:'POST',body:data});
+  assert.equal(uploaded.status,200);
+  const {id}=await uploaded.json();
+  const audio=await fetch(base+'/song/play.wav?song='+id+'&voice=tenor&style=hardtune&text=la+la+la+la');
+  assert.equal(audio.status,200);
+  const {samples,sampleRate}=decodeWav(Buffer.from(await audio.arrayBuffer()));
+  // Measure the sustained vowel, away from the consonant and the note change.
+  const {f0}=trackPitch(samples.subarray(.48*sampleRate,.72*sampleRate),sampleRate,{minHz:80,maxHz:500});
+  const voiced=f0.filter(hz=>hz>0).sort();
+  assert.ok(voiced.length>20);
+  const median=voiced[voiced.length>>1];
+  assert.ok(Math.abs(median-220)<4,'Expected A3, measured '+median+' Hz');
+});
 
 test('a private import can be sung, removed, and reloaded from its original file', async () => {
   const upload=()=>fetch(base+'/song/import',{method:'POST',body:source()});

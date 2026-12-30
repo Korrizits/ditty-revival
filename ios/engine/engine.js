@@ -51,7 +51,7 @@ function parse(path) {
 // Only the bounded MIDI part ever needs the original file bytes in JS.
 function importForm(body) {
   const form = new Map();
-  for (const key of ['title','tempo','start','track','mix','archive']) {
+  for (const key of ['title','tempo','start','track','mix','archive','pitch']) {
     const value = body?.fields?.[key];
     if (value==null) continue;
     if (typeof value!=='string' || value.length>1024) throw Error('Invalid import option.');

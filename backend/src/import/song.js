@@ -25,7 +25,7 @@ function songTitle(value) {
 
 // Preserve the notes' original onsets in seconds, including tempo changes.
 // The constant beat grid is only used by the lyric and animation planners.
-export function melodyFor(notes, tempo) {
+export function melodyFor(notes, tempo, pitch = 'singer') {
   const toBeat = sec => sec * tempo / 60;
   const melody = { tempo, intro:toBeat(notes[0].start), meter:'4/4', notes:[], exact:true };
   for (const [i,n] of notes.entries()) {
@@ -35,8 +35,19 @@ export function melodyFor(notes, tempo) {
     melody.notes.push([n.midi,toBeat((gap < .065 ? next : end) - n.start)]);
     if (gap >= .065) melody.notes.push([null,toBeat(gap)]);
   }
-  // Retain the pitch classes so imported backing and vocals agree.
-  melody.transpose = 12 * Math.round(autoTranspose(melody) / 12);
+  if (pitch === 'source') {
+    // Prefer the recorded octave. Only move the entire line when a note
+    // falls outside the same G2–G5 bounds used by the catalog planner.
+    const keys = notes.map(n=>n.midi);
+    const lowest = Math.ceil((43-Math.min(...keys))/12);
+    const highest = Math.floor((79-Math.max(...keys))/12);
+    if (lowest > highest) throw Error('This melody spans too wide a range. Choose Fit to singer or a shorter section.');
+    melody.transpose = 12 * Math.max(lowest,Math.min(0,highest));
+    melody.pitch = pitch;
+  } else {
+    // Keep the original score and content ID for saved imports.
+    melody.transpose = 12 * Math.round(autoTranspose(melody) / 12);
+  }
   return melody;
 }
 
@@ -47,6 +58,8 @@ export async function importSong(form, signal) {
   const backingFile = form.get('backing');
   const item = importReference(form.get('archive'));
   if (!source?.size || typeof source.name !== 'string') throw Error('Choose a melody file.');
+  const pitch = form.get('pitch') ?? 'singer';
+  if (pitch !== 'source' && pitch !== 'singer') throw Error('Choose a valid pitch option.');
   const start = number(form.get('start') || 0, 3600, 'Choose a start time between 0 and 3600 seconds.');
   const title = songTitle(form.get('title')) || item?.title || songTitle(source.name.replace(/\.[^.]+$/,'')) || 'My song';
   const isMidi = /^(\.mid|\.midi)$/i.test(extname(source.name));
@@ -68,7 +81,7 @@ export async function importSong(form, signal) {
   const pad = Math.max(0, .32-line[0].start);
   line = line.map(n=>({...n,start:n.start+pad,end:n.end+pad}));
   tempo = Math.max(30,Math.min(320,Math.round(tempo*100)/100));
-  const melody = melodyFor(line, tempo);
+  const melody = melodyFor(line, tempo, pitch);
   const backing = {};
   const useSource = !isMidi && form.get('mix') === 'source';
   if (backingFile?.size || useSource) {
@@ -89,6 +102,7 @@ export async function importSong(form, signal) {
   if (backing.recording) digest.update(backing.recording.samples);
   const id = 'local-' + digest.digest('hex').slice(0,32);
   const detail = { track, tracks, origin, count:line.length, end:line.at(-1).end, capacity:exactCapacity(melody).limit,
+    ...(pitch === 'source' ? {pitch,transpose:melody.transpose} : {}),
     mix:backing.acappella ? 'Vocals only' : backing.events ? 'MIDI accompaniment' : 'Recorded backing' };
   return {
     _id:id, type:'song', source:'local', melody, backing, detail,

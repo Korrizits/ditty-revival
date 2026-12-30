@@ -53,7 +53,7 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @web/cat.jpg \
   "$base/song/video.mp4?$query" -o cat.mp4
 ```
 
-For `/song/import`, send multipart form data with a required `source` file. The [song guide](../SONGS.md) describes supported MIDI and recording formats. `title`, `archive`, `start` and `track` are optional. The archive selection supplies metadata. For audio, `tempo` is 40–280 BPM. Choose `mix=auto` for MIDI instrumentation, `mix=source` to retain the supplied audio or `mix=solo` for vocals only. A separate `backing` audio file overrides that choice. Both files and multipart headers must fit in 50 MB.
+For `/song/import`, send multipart form data with a required `source` file. The [song guide](../SONGS.md) describes supported MIDI and recording formats. `title`, `archive`, `start` and `track` are optional. The archive selection supplies metadata. Use pitch=source to preserve the imported register. The whole line moves by octaves only if needed to fit G2 through G5. Omit pitch or use pitch=singer for legacy singer fitting. For audio, `tempo` is 40–280 BPM. Choose `mix=auto` for MIDI instrumentation, `mix=source` to retain the supplied audio or `mix=solo` for vocals only. A separate `backing` audio file overrides that choice. Both files and multipart headers must fit in 50 MB.
 
 The browser stores saved imports in IndexedDB and restores them when needed. The server keeps up to eight most recently used imported scores in memory. Each has a `local-` ID. A new server needs the source again. Temporary conversion files are removed when the request finishes.
 

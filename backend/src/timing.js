@@ -17,6 +17,8 @@ export function renderId(songId, text, cleanText) {
 // Use one octave for a complete arrangement so a new message cannot
 // change its key or move individual notes across a register break.
 export function vocalShift(song,voice,transpose) {
+  // Source-pitch imports have already chosen a safe octave for the whole line.
+  if (song.melody.pitch === 'source') return 0;
   if (!song.reference && !song.melody.exact) return voice.shift;
   const requested = Math.round(voice.shift/12)*12;
   if (song.melody.exact || !Number.isFinite(voice.register)) return requested;
