@@ -20,9 +20,11 @@ async function removalList(base, dir = '') {
 export async function installer({stage,packageDir,version,artwork,output}) {
   const remove = join(stage,'remove.nsh');
   await writeFile(remove,(await removalList(packageDir)).join('\r\n')+'\r\n');
-  execFileSync('makensis',[
+  const flags = [
     '-V2', '-DVERSION='+version, '-DAPPDIR='+packageDir,
     '-DREMOVAL='+remove,'-DARTWORK='+artwork, '-DOUTPUT='+output,
     join(import.meta.dirname,'windows.nsi'),
-  ],{stdio:'inherit'});
+  ];
+  if (process.platform==='win32') flags.forEach((flag,i)=>{ flags[i]=flag.replace(/^-/, '/'); });
+  execFileSync('makensis',flags,{stdio:'inherit'});
 }

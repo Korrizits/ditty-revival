@@ -5,13 +5,15 @@ import { mkdtemp, mkdir, cp, readFile, writeFile, rm, rename } from 'node:fs/pro
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { icon } from './icon.mjs';
-import { materials, electron } from './materials.mjs';
+import { download, materials, electron } from './materials.mjs';
 import { stageStudio } from './studio.mjs';
 import { installer } from './windows.mjs';
 
 const project = resolve(import.meta.dirname,'../..');
 const target = process.argv[2];
-if (process.platform !== 'darwin' || process.arch !== 'arm64') throw Error('Build on an Apple silicon Mac.');
+const nativeWindows = process.platform==='win32' && process.arch==='x64' && target==='win32-x64';
+if (!nativeWindows && (process.platform !== 'darwin' || process.arch !== 'arm64'))
+  throw Error('Build on Apple silicon or target Windows from Windows x64.');
 if (!['darwin-arm64','win32-x64'].includes(target)) throw Error('Choose darwin-arm64 or win32-x64.');
 const [platform,arch] = target.split('-');
 const windows = platform === 'win32';
@@ -26,14 +28,24 @@ await mkdir(dist,{recursive:true});
 await mkdir(cache,{recursive:true,mode:0o700});
 const stage = await mkdtemp(join(cache,'package-'));
 try {
-  execFileSync('bash',[join(import.meta.dirname,'media.sh'),target,cache],{stdio:'inherit'});
+  if (nativeWindows) {
+    // Reuse only the codec and its corresponding GPL sources from the pinned
+    // release. Never copy an installed app or the developer's local library.
+    const name='Ditty-Revival-0.4.0-Windows-x64.exe';
+    const archive=await download(downloads,name,
+      'https://github.com/Korrizits/ditty-revival/releases/download/v0.4.0/'+name,
+      '705aa97d96bed08f20cf7d93c4bb6b14ea9315e82feebebc598573cce9a3fc63');
+    execFileSync('7z',['x','-o'+stage,archive,'resources/runtime/media/*'],{stdio:'inherit'});
+    await mkdir(join(stage,'media'));
+    await rename(join(stage,'resources/runtime/media'),join(stage,'media',target));
+  } else execFileSync('bash',[join(import.meta.dirname,'media.sh'),target,cache],{stdio:'inherit'});
   const release = await materials(downloads,target);
   const app = join(stage,'app');
   await cp(join(project,'desktop/app'),app,{recursive:true});
   await writeFile(join(app,'package.json'), JSON.stringify({
     name:'ditty-revival', productName:product, main:'main.mjs', version, type:'module', private:true,
   }));
-  const runtime = await stageStudio({project,stage,target,cache,release,version,downloads});
+  const runtime = await stageStudio({project,stage,target,cache:nativeWindows ? stage : cache,release,version,downloads});
   const artwork = await icon(project,stage,windows);
   const [packageDir] = await packager({
     dir:app, name:product, out:join(cache,'unpacked'), overwrite:true, platform, arch,

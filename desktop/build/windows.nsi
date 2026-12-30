@@ -84,7 +84,11 @@ FunctionEnd
 Section "Install"
   SetOutPath "$INSTDIR"
   SetOverwrite on
-  File /r "${APPDIR}/*"
+  !ifdef NSIS_WIN32_MAKENSIS
+    File /r "${APPDIR}\*"
+  !else
+    File /r "${APPDIR}/*"
+  !endif
   WriteUninstaller "$INSTDIR\Uninstall Ditty Revival.exe"
   CreateShortcut "$SMPROGRAMS\Ditty Revival.lnk" "$INSTDIR\Ditty Revival.exe"
   WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "Ditty Revival"
