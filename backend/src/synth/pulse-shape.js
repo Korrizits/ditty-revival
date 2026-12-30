@@ -40,7 +40,11 @@ export function pulseShape({id,order},count,segments,seed) {
   for (const {start,stop,phone} of segments) {
     if (phone==='sp' || phone==='gs') continue;
     hold(start);
-    for (let j=0; j<order; j++) target[j]=spread*random();
+    // Indie has less phase locking between H1 and H2. Vary the H2 target
+    // per sound, keeping the pitch oscillator and its drift unchanged.
+    for (let j=0; j<order; j++) {
+      target[j] = spread*random()*(id==='indie' && j===1 ? 2.5 : 1);
+    }
     for (; frame<stop; frame++) {
       for (let j=0; j<order; j++) {
         // Limit jitter on the fundamental so it doesn't pull the pitch.

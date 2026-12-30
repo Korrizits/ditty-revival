@@ -113,3 +113,15 @@ test('rejects bad pitch values, unsorted bands and incomplete frames',()=>{
   assert.throws(()=>synthesize({frequency:[310,310],amplitudes:[.1]}),/harmonic/);
   assert.throws(()=>synthesize({frequency:[310,310],bands:[400],air:[.1]}),/noise/);
 });
+
+test('Indie varies the second harmonic across syllables without pulling the fundamental',()=>{
+  const segments = Array.from({length:32},(_,i)=>({phone:'aa',start:i*50,stop:(i+1)*50}));
+  const spread = (id,j)=>{
+    const {offsets} = pulseShape({id,order:30},1600,segments,7);
+    const phases = segments.map(({stop})=>offsets[30*(stop-1)+j]);
+    return Math.max(...phases)-Math.min(...phases);
+  };
+  assert.ok(spread('indie',1)>4 && spread('indie',1)<5);
+  assert.ok(spread('indie',0)<1);
+  assert.ok(spread('belt',1)<2);
+});
