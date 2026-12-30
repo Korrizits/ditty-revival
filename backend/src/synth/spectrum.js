@@ -7,6 +7,7 @@ const linear = db=>10**(.05*db);
 const limited = (x,lo,hi)=>Math.min(hi,Math.max(lo,x));
 // Vowel gains in dB for Indie harmonics 5-8, before energy normalization.
 const indieVowel = [-.630,-.993,-.890,-.468];
+const softFinalR = new Set(['indie','opera','force','alto']);
 const unvoiced = new Set(['p','k','t','s','sh','f','th','ch']);
 const nasals = new Set(['m','n','ng']);
 const sonorants = new Set([...nasals,'l','r','y','w']);
@@ -485,6 +486,18 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
       breath *= .80;
     } else if (phone==='f') {
       breath *= .67;
+    }
+    // Let a held vowel and its final /r/ decay together over 220 ms.
+    // Keep taps, trills and pickups into the next syllable intact.
+    if ((phone==='r' || right==='r') && softFinalR.has(singer.id)) {
+      const at = phone==='r' ? part : part+1;
+      const tail = segments[at], from = segments[at-1], after = segments[at+1];
+      const pause = after?.phone==='sp' ? after.stop : after?.start;
+      if ((!tail.sound || tail.sound==='r') && from?.stop===tail.start && isVowel(from.phone)
+          && tail.stop-from.start>=44 && (pause===undefined || pause-tail.stop>=12)) {
+        const fade = Math.max(0,1-(tail.stop-i-.5)/44);
+        gain *= linear(-8*fade*fade);
+      }
     }
     if (vowel || sonorant) breath *= brightOnset ? linear(-5.1) : aspiration;
     if (vowel && aspirated.has(left) && !(lower && left==='k')) {

@@ -267,3 +267,30 @@ test('Tenor colours sustained /ay/ without moving its edges or changing breath a
   assert.ok(changed>100,'sustained vowel should have a changing harmonic envelope');
   for(const id of ['spooky','bass']) assert.deepEqual(take(id).amplitudes,original.amplitudes);
 });
+
+test('held vowels release into a final English r only before a pause in calibrated voices',()=>{
+  for (const id of ['indie','opera','force','alto','tenor','light','soul','pop']) {
+    const singer = singers[id];
+    function tail(gap,sound='r',length=68,rest=false) {
+      const pitch = new Float32Array(150).fill(singer.reference);
+      const segments = [
+        {phone:'ao',start:0,stop:length-16},
+        {phone:'r',sound,start:length-16,stop:length},
+        ...(rest ? [{phone:'sp',sound:'SP',start:length,stop:length+gap}] : []),
+        {phone:'iy',start:length+gap,stop:145},
+      ];
+      const a = spectrum(singer,pitch,segments).amplitudes;
+      return a.subarray(0,length*singer.order);
+    }
+    const short = tail(6), held = tail(25);
+    assert.deepEqual(tail(25,'r',68,true),held);
+    assert.deepEqual(tail(6,'r',68,true),short);
+    if (['indie','opera','force','alto'].includes(id)) {
+      const at = 56*singer.order;
+      assert.ok(energy(held.subarray(at))<.55*energy(short.subarray(at)),id);
+      assert.deepEqual(held.subarray(0,20*singer.order),short.subarray(0,20*singer.order));
+    } else assert.deepEqual(held,short);
+    for (const sound of ['rr','dx']) assert.deepEqual(tail(25,sound),tail(6,sound));
+    assert.deepEqual(tail(25,'r',32),tail(6,'r',32));
+  }
+});
