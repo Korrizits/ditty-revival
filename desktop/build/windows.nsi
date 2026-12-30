@@ -24,6 +24,7 @@ VIAddVersionKey "LegalCopyright" "Ditty Revival contributors"
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "WinVer.nsh"
+!include "FileFunc.nsh"
 !define MUI_ICON "${ARTWORK}"
 !define MUI_UNICON "${ARTWORK}"
 !define MUI_INSTFILESPAGE_ADDITIONALTEXT "Setting up the studio for this Windows user. Your drafts and songs stay on this PC."
@@ -58,6 +59,21 @@ Function .onInit
     MessageBox MB_ICONSTOP|MB_OK "Ditty Revival needs a 64-bit version of Windows 10 or newer." /SD IDOK
     Abort
   ${EndIf}
+  ; An update launches before the old main process quits. Wait for its
+  ; handle to signal before touching any installed files.
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/UPDATEPID=" $1
+  ${IfNot} ${Errors}
+    System::Call 'kernel32::OpenProcess(i 0x00100000, i 0, i r1) p .r2'
+    ${If} $2 != 0
+      System::Call 'kernel32::WaitForSingleObject(p r2, i 60000) i .r3'
+      System::Call 'kernel32::CloseHandle(p r2)'
+      ${If} $3 != 0
+        Abort
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
   !insertmacro CheckStudio
 FunctionEnd
 
@@ -79,8 +95,14 @@ Section "Install"
   WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\Ditty Revival.exe"
   WriteRegDWORD HKCU "${UNINSTALL}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL}" "NoRepair" 1
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/NORESTART" $1
+  IfErrors +2
+  Goto finished
   IfSilent +2
   Exec '"$INSTDIR\Ditty Revival.exe"'
+  finished:
 SectionEnd
 
 Section "Uninstall"
