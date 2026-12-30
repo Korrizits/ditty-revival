@@ -19,7 +19,7 @@ For a newer stable release, **Download unsigned IPA** opens the iPhone package i
 
 ### With Xcode
 
-The [ready-to-open Xcode project](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.0/Ditty-Revival-0.4.0-iPhone-Xcode.zip) includes the build dependencies and editor. Use a Mac with Xcode and an Apple Account.
+The [ready-to-open Xcode project](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.1/Ditty-Revival-0.4.1-iPhone-Xcode.zip) includes the build dependencies and editor. Use a Mac with Xcode and an Apple Account.
 
 1. Unzip the download and open **Ditty.xcodeproj**.
 2. In Xcode, select the **Ditty** target, open **Signing & Capabilities**, select your team and leave automatic signing enabled. If needed, add your Apple Account in Xcode Settings and choose a unique bundle identifier.
@@ -27,7 +27,7 @@ The [ready-to-open Xcode project](https://github.com/Korrizits/ditty-revival/rel
 
 ### With Sideloadly
 
-The [IPA](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.0/Ditty-Revival-0.4.0-iPhone-unsigned.ipa) is **unsigned**. Opening it in Files will not install it. Use a computer to sign a personal copy.
+The [IPA](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.1/Ditty-Revival-0.4.1-iPhone-unsigned.ipa) is **unsigned**. Opening it in Files will not install it. Use a computer to sign a personal copy.
 
 1. Open [Sideloadly](https://sideloadly.io/) and connect your unlocked iPhone. Use USB for first-time pairing. If you already use Wi-Fi sync, the phone can also appear on the same network.
 2. Drag the IPA into Sideloadly. Check the selected iPhone and Apple Account, then choose **Start**. Keep the phone awake during the transfer.

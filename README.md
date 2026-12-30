@@ -8,23 +8,27 @@ Type a message and hear it sung. Pick a voice, add a GIF or your own photo or cl
   <img src="docs/screens/enhance.png" width="31%" alt="Enhance preview with animated lyrics and Text 2 GIF">
 </p>
 
-[Watch a ditty](web/featured.mp4) · [Compare the voices](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.0/Listen-to-Ditty.html) · [Browse the songs](SONGS.md) · [How the revival works](REFERENCE_ANALYSIS.md)
+[Watch a ditty](web/featured.mp4) · [Compare the voices](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.1/Listen-to-Ditty.html) · [Browse the songs](SONGS.md) · [How the revival works](REFERENCE_ANALYSIS.md)
 
 This independent revival of Zya’s Ditty has two layouts. **Ditty 2.9** opens with the social feed and a pink plus button. You can switch to the earlier **Android revival** in **My Profile → Settings**. Both layouts share the same local library.
 
 ## Get the app
 
-[Release 0.4.0](https://github.com/Korrizits/ditty-revival/releases/tag/v0.4.0) includes the Classic singing engine, instruments and five new arrangements. The studio runs on your own device. It works without an account or singer downloads.
+[Release 0.4.1](https://github.com/Korrizits/ditty-revival/releases/tag/v0.4.1) adds automatic desktop updates, revised voices and single-file song transfers. The studio runs on your own device. It works without an account or singer downloads.
 
 | Device | Download | First launch |
 | --- | --- | --- |
-| iPhone on iOS 17 or later | [Unsigned IPA](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.0/Ditty-Revival-0.4.0-iPhone-unsigned.ipa) | Sign the IPA in Sideloadly. Keep the same Apple Account and app identifier when updating to preserve your library. [iPhone guide](ios/) |
-| iPhone with Xcode on a Mac | [Xcode project](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.0/Ditty-Revival-0.4.0-iPhone-Xcode.zip) | Open `Ditty.xcodeproj`, choose your signing team and run it on your iPhone. |
-| Apple silicon Mac on macOS 14 or later | [Mac app](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.0/Ditty-Revival-0.4.0-macOS-arm64.zip) | Unzip and move **Ditty Revival** to Applications. This app has an ad hoc signature and no Apple notarization. |
-| Windows 10 or later on x64 | [Windows installer](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.0/Ditty-Revival-0.4.0-Windows-x64.exe) | Run the unsigned installer and open **Ditty Revival** from Start. |
-| Web on a computer | [Web source](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.0/Ditty-Revival-0.4.0-Web.zip) | Extract the ZIP and follow the [browser steps](#run-in-a-browser) below. |
+| iPhone on iOS 17 or later | [Unsigned IPA](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.1/Ditty-Revival-0.4.1-iPhone-unsigned.ipa) | Sign the IPA in Sideloadly. Keep the same Apple Account and app identifier when updating to preserve your library. [iPhone guide](ios/) |
+| iPhone with Xcode on a Mac | [Xcode project](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.1/Ditty-Revival-0.4.1-iPhone-Xcode.zip) | Open `Ditty.xcodeproj`, choose your signing team and run it on your iPhone. |
+| Apple silicon Mac on macOS 14 or later | [Mac app](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.1/Ditty-Revival-0.4.1-macOS-arm64.zip) | Unzip and move **Ditty Revival** to Applications. This app has an ad hoc signature and no Apple notarization. |
+| Windows 10 or later on x64 | [Windows installer](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.1/Ditty-Revival-0.4.1-Windows-x64.exe) | Run the unsigned installer and open **Ditty Revival** from Start. |
+| Web on a computer | [Web source](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.1/Ditty-Revival-0.4.1-Web.zip) | Extract the ZIP and follow the [browser steps](#run-in-a-browser) below. |
 
-The [iPhone app](ios/) uses JavaScriptCore, Accelerate and AVFoundation. The [desktop builds](desktop/) communicate with the bundled renderer through a private socket or named pipe. All editions share the [Classic singing engine](backend/assets/classic/README.md). You can [verify the downloads](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.0/SHA256SUMS.txt) with SHA-256.
+The [iPhone app](ios/) uses JavaScriptCore, Accelerate and AVFoundation. The [desktop builds](desktop/) communicate with the bundled renderer through a private socket or named pipe. All editions share the [Classic singing engine](backend/assets/classic/README.md). You can [verify the downloads](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.1/SHA256SUMS.txt) with SHA-256.
+
+**Updating from 0.4.0 or earlier** Install 0.4.1 once from the links above. Windows and Mac will then check GitHub for stable updates, verify the downloads and install them when you quit. Use **Help** to check now or disable automatic updates. Save your work before choosing an immediate restart. The [desktop guide](desktop/README.md) explains the checks and recovery steps.
+
+The web studio and sideloaded iPhone app check for releases and provide download links. Extract the web ZIP into a new folder and restart at the same address. Sign and sideload the IPA with your existing account and bundle ID. Music and video rendering still work offline.
 
 Moving to Windows? See the [Windows handoff](docs/windows-handoff.md) for the installer checksum, development setup and outstanding platform checks.
 
@@ -64,7 +68,7 @@ In the Android layout, Home starts with **Make a Ditty** and song covers show th
 
 ## Compare singers
 
-[Download the offline listening player](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.0/Listen-to-Ditty.html) and open it in a browser. It includes a complete 5.9-second line from *Left on Read* in all 19 voices. To build the player locally with your installed presets, run
+[Download the offline listening player](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.1/Listen-to-Ditty.html) and open it in a browser. It includes a complete 5.9-second line from *Left on Read* in all 19 voices. To build the player locally with your installed presets, run
 
 ```sh
 npm run build:listen
