@@ -15,7 +15,7 @@ Open **My Profile → Settings** to check for a newer iPhone build or turn off d
 
 For a newer stable release, **Download unsigned IPA** opens the iPhone package in your browser. Transfer it to your computer and sign it with Sideloadly as described below. Keep the existing installation, signing account and bundle identifier to preserve your library. Updates still require signing. The original 0.4.0 release does not include this check.
 
-**Updating from 0.3.0** — Install 0.4.0 over the existing app with the same Apple Account and bundle identifier to keep your library. The new voices are built in. You can skip the old singer download.
+**Updating from 0.3.0 or 0.4.0** — Install 0.4.1 over the existing app with the same Apple Account and bundle identifier to keep your library. The new voices are built in. You can skip the old singer download.
 
 ### With Xcode
 
