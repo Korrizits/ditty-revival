@@ -194,3 +194,15 @@ test('lower voices ease the hiss of a short /v/ without weakening sustained /v/'
     assert.ok(Math.abs(relative(40))<.4,voice.id);
   }
 });
+
+test('/f/ keeps high-band hiss below its lower noise bands across singers',()=>{
+  for (const voice of Object.values(singers)) {
+    const {air} = spectrum(voice,new Float32Array(60).fill(voice.reference),
+      [{phone:'f',start:0,stop:60}]);
+    const bands = voice.bands;
+    const energy = include=>bands.reduce((sum,hz,j)=>
+      sum+(include(hz) ? air[30*bands.length+j]**2 : 0),0);
+    const ratio = energy(hz=>hz>=5400)/energy(hz=>hz<=1800);
+    assert.ok(ratio>.005 && ratio<.2,voice.id);
+  }
+});

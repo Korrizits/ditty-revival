@@ -399,6 +399,8 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
   const movement = new Float32Array(order);
   const [contrast,presence,shelf,variation,airGain] = response[singer.id];
   const aspiration = linear(airGain);
+  // Keep the diffuse lower noise of /f/ without the sharp top of /s/.
+  const fShelf = bands.map(hz=>linear(3-8*limited((hz-1800)/3600,0,1)));
   const airShelf = bands.map(hz=>7.12*limited(Math.log2(hz/2360)*.6,0,1));
   const tilt = (voice.color ?? 0)+(voice.tension ?? 0);
   let flutter = 0, brightness = 0;
@@ -578,7 +580,7 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
       weight += value*value*power[j];
     }
     const level = breath/Math.sqrt(Math.max(1e-12,weight));
-    for (let j=0; j<bands.length; j++) air[band+j] *= level;
+    for (let j=0; j<bands.length; j++) air[band+j] *= level * (phone==='f' ? fShelf[j] : 1);
   });
   joinVowels(tonal,order,segments);
   carryTone(tonal,order,segments);
