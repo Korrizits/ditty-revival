@@ -14,11 +14,19 @@ function readingFor(token, i, words) {
   const modifier = /^(a|the|this|that|my|your|his|her|their|its|our|some|new|old|favorite|last|first|best)$/;
   let alternate = false;
   switch (word) {
-    case 'live':
+    case 'live': {
+      // Plural subjects can introduce a location without a pronoun.
+      // Keep broadcast phrases such as "watch us live in concert".
+      const place = /^(in|up|down|under|inside|outside|above|below|around)$/.test(next);
+      const plural = /[^s]s$|^(children|men|women|mice|geese)$/.test(prev)
+        && !/^(is|was|us|this|his|its|news|goes|plays|sings|performs|streams|appears|airs)$/.test(prev);
+      const after = words[i+1]?.breathMark ? '' : words[i+2]?.word.toLowerCase();
       alternate = !/^(music|band|show|stream|concert|video|performance|tv|recording|from|wire|audience|radio)$/.test(next)
         && (/^(i|we|you|they|to|can|will|would|could|still|not|never|long|people|wanna|just|always|must)$/.test(prev)
+          || (plural && place && !(next==='in' && /^(concert|studio|person)$/.test(after)))
           || /^(here|there|forever|together|alone|without|near|with|happily)$/.test(next));
       break;
+    }
     case 'lives': alternate = modifier.test(prev) || /^(two|three|nine|many|saved|saving|cats)$/.test(prev); break;
     case 'bass': alternate = !/^(catch|caught|sea|striped|largemouth|smallmouth|fishing)$/.test(prev) && !/^(fishing|fish)$/.test(next); break;
     case 'lead': alternate = !/^(pencil|heavy|molten)$/.test(prev) && !/^(poisoning|paint|pipes|pipe|metal)$/.test(next); break;

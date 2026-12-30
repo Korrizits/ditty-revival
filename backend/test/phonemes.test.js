@@ -87,6 +87,9 @@ test('the same written word has different sung vowels and stresses in context', 
   const pair = (text,word) => analyzeLyrics(text).filter(w=>w.word.toLowerCase()===word).map(w=>
     splitSyllables(wordToPhonemes(dict,w.reading)).map(s=>s.vowel).join('/'));
   assert.deepEqual(pair('I live here. I love live music.','live'),['ih','ay']);
+  assert.deepEqual(pair('Zebras live down in the valley. We are live from the studio.','live'),['ih','ay']);
+  assert.deepEqual(pair('Dogs live in houses. Hear us live in concert.','live'),['ih','ay']);
+  assert.deepEqual(pair('Birds live up in the trees. Watch live in London.','live'),['ih','ay']);
   assert.deepEqual(pair('I caught a sea bass. Turn up the bass.','bass'),['ae','ey']);
   assert.deepEqual(pair('You lead the way. No more pencil lead!','lead'),['iy','eh']);
   assert.deepEqual(pair('I just read it. Please read it.','read'),['eh','iy']);
