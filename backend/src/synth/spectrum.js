@@ -406,6 +406,10 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
   // Soften sustained /t/ noise independently of the short release impulse.
   const tShelf = singer.id==='tenor' || singer.id==='indie'
     ? bands.map(hz=>linear(-6*limited((hz-3000)/3000,0,1))) : null;
+  // Reduce /s/ by 2 dB below 3.5 kHz, reaching 4 dB above 7 kHz.
+  const sShelf = singer.id==='opera' || singer.id==='indie'
+    ? bands.map(hz=>linear(-2-2*limited((hz-3500)/3500,0,1))) : null;
+  const noiseShelves = {f:fShelf, t:tShelf, s:sShelf};
   const airShelf = bands.map(hz=>7.12*limited(Math.log2(hz/2360)*.6,0,1));
   const tilt = (voice.color ?? 0)+(voice.tension ?? 0);
   let flutter = 0, brightness = 0;
@@ -592,7 +596,7 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
       weight += value*value*power[j];
     }
     const level = breath/Math.sqrt(Math.max(1e-12,weight));
-    const noiseShelf = phone==='f' ? fShelf : phone==='t' ? tShelf : null;
+    const noiseShelf = noiseShelves[phone];
     for (let j=0; j<bands.length; j++) air[band+j] *= level * (noiseShelf?.[j] ?? 1);
   });
   joinVowels(tonal,order,segments);

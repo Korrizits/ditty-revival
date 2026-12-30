@@ -245,3 +245,21 @@ test('Opera reinforces the third harmonic of held /uw/ only near its resonance',
   assert.ok(Math.abs(balance(305)+12.93)<.5);
   assert.ok(Math.abs(balance(390)+15.23)<.5);
 });
+
+test('Opera and Indie retain the body of /s/ with less high hiss',()=>{
+  for (const id of ['opera','indie','tenor']) {
+    const voice = singers[id];
+    const {air} = spectrum(voice,new Float32Array(60).fill(voice.reference),[
+      {phone:'s',start:0,stop:20},{phone:'iy',start:20,stop:60},
+    ]);
+    const bands = voice.bands;
+    const level = include=>Math.sqrt(bands.reduce((sum,hz,j)=>
+      sum+(include(hz) ? air[10*bands.length+j]**2 : 0),0));
+    const top = level(hz=>hz>=7000);
+    if (id==='tenor') assert.ok(top>.006);
+    else {
+      assert.ok(top>.0025 && top<.0045,id);
+      assert.ok(level(hz=>hz<=3500)>.008,id);
+    }
+  }
+});
