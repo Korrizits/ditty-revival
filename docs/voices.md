@@ -61,3 +61,11 @@ In those six examples the return near 950 Hz was roughly 22–30% of the direct 
 For the sustained vowel in words such as ?my? and ?sky?, the English Tenor changes the balance of its harmonics during the glide. The profile interpolates between three points in time and five octave bands from 400 Hz to 6.4 kHz. Each gain stays within 1.45 dB. The adjustment fades over six frames at each edge and skips vowels shorter than 160 ms. Pitch, timing and breath stay unchanged. Other presets that use the same acoustic layer keep their own delivery.
 
 The fit reduced spectral error on five tuning phrases with the articulation scheduler enabled. The three smallest changes were under 0.006 dB. These measurements describe the tuning set and do not establish a perceptible improvement on new text.
+
+## Opera vibrato and lyric pacing
+
+In natural delivery, Opera estimates the typical time between connected vowel starts across the take. It excludes rests and counts a syllable held over several pitches once. Fast passages use a narrower, faster vibrato. At slower pacing the swing widens and slows. The oscillator keeps running through consonants inside each phrase.
+
+With fewer than six linked intervals, Opera keeps the original 5.42 Hz setting. The adjustment gradually reaches full strength at ten intervals. Median intervals of 400 to 420 ms keep the original setting. Hard tune, rap and other singers retain their own pitch behavior.
+
+This relationship is a heuristic based on four reference performances. A different lyric can change the result on the same arrangement. Matching vibrato rate and width alone does not establish that a whole performance sounds identical.

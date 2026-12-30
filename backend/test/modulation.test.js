@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { modulatePitch } from '../src/synth/modulation.js';
+import { modulatePitch, operaPacing } from '../src/synth/modulation.js';
 import { FRAME_RATE } from '../src/synth/pulse.js';
 import { pitchContour } from '../src/synth/phrasing.js';
+import { HOP, RATE, leadPhrases } from '../src/synth/lead-timing.js';
 
 const length = 2*FRAME_RATE;
 const vowel = [{phone:'ow',start:0,stop:length}];
@@ -120,4 +121,42 @@ test('the previous pitch settles before a fast connected glide takes over',()=>{
       assert.ok((pitchAt(handoff-.02)-notes[1].midi)*delta>0);
     }
   }
+});
+
+test('Opera adjusts the continuous cycle to sung pacing, excluding breaks and sparse evidence',()=>{
+  const groups=(frames,count)=>Array.from({length:count},(_,i)=>({
+    at:i*frames, length:frames, phones:['ah'],
+  }));
+  const fast=groups(22,14), slow=groups(70,14);
+  const loop=groups=> {
+    const f=new Float32Array(length).fill(260);
+    modulatePitch(f,vowel,opera,'natural',864,operaPacing([{groups}]));
+    const c=f.map(hz=>1200*Math.log2(hz/260));
+    return [c.filter((x,i)=>x>0 && c[i-1]<=0).length,Math.hypot(...c)/Math.sqrt(length)];
+  };
+  const [rapid,narrow]=loop(fast), [broad,wide]=loop(slow);
+  assert.ok(rapid>=12 && rapid>broad && wide>narrow*1.6);
+  assert.equal(operaPacing([{groups:fast.slice(0,3)}]),undefined);
+  const detached=slow.flatMap(g=>[g,{phones:['SP','m'],length:50}]);
+  assert.equal(operaPacing([{groups:detached}]),undefined);
+  assert.deepEqual(operaPacing([{groups:detached},{groups:fast}]),operaPacing([{groups:fast}]));
+  for (const [voice,style] of [[opera,'hardtune'],[opera,'rap'],[{layer:'light',expression:'soprano'},'natural']]) {
+    const f=new Float32Array(length).fill(260);
+    modulatePitch(f,vowel,voice,style,864,operaPacing([{groups:fast}]));
+    assert.deepEqual(f,contour(voice,style));
+  }
+});
+
+test('Opera pacing counts one vowel across a held note and skips a written rest',()=>{
+  const notes=[30,50,70,90,110,158,198,238,278,318].map((at,i)=>({
+    word:'ma',wordIndex:i,startSec:at*HOP/RATE,durationSec:(i<5 ? 20 : 40)*HOP/RATE,midi:63,
+  }));
+  // Divide one of the four longer notes without adding another syllable.
+  notes[6].durationSec=20*HOP/RATE;
+  notes.splice(7,0,{...notes[6],startSec:218*HOP/RATE,hold:true,midi:65});
+  const phrases=leadPhrases({voice:opera,style:'natural',notes});
+  const pacing=operaPacing(phrases);
+  // Four 20-hop intervals and four 40-hop intervals flank the rest.
+  assert.equal(pacing.weight,.6);
+  assert.equal(pacing.seconds,30*HOP/RATE);
 });
