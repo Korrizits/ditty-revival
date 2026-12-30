@@ -56,14 +56,17 @@ export function articulate(phrase,style,language='en') {
     const span = silent || style==='rap' ? 0 : count*1000/FRAME_RATE;
     const space = ramp((span-187)/182);
     const extra = 22*ramp((span-416)/330);
-    // Start lip closure earlier between vowels, keeping the release on beat.
+    // Start the closure or glide earlier, keeping the next vowel on beat.
+    // Leave the short /r/ intact on fast syllables.
     const next = phrase.groups[index+1];
-    const linkedP = language==='en' && style==='natural' && !silent &&
-      phones.length===2 && phones[1]==='p' && next && next.phones[0]!=='SP';
+    const linked = language==='en' && style==='natural' && !silent &&
+      phones.length===2 && next && next.phones[0]!=='SP';
+    const advance = !linked ? 0 : phones[1]==='p' ? 10 :
+      phones[1]==='r' ? 10*ramp((span-240)/80) : 0;
     const tail = phones.slice(1).map(p=>{
       const [quick,slow=quick] = durations[p] ?? [60];
       const ms = quick+(slow-quick)*space+(stretch.has(p) ? extra : 0);
-      return speed*(ms+(linkedP ? 10 : 0))*FRAME_RATE/1000;
+      return speed*(ms+advance)*FRAME_RATE/1000;
     });
     const demand = tail.reduce((a,b)=>a+b,0);
     const share = silent ? .88 : shares[Math.min(4,tail.length)];

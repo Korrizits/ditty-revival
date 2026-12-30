@@ -137,3 +137,21 @@ test('a single English /p/ between sung vowels gets a longer closure',()=>{
   assert.equal(closure('iy','rap'),11);
   assert.equal(closure('iy','natural','SP'),13);
 });
+
+test('English /r/ gets more time between relaxed vowels without delaying the beat',()=>{
+  function glide(length,style='natural',language='en',next='aa',phones=['ay','r']){
+    const groups=[{at:0,length,phones},{at:length,length:20,phones:[next]}];
+    const segments=articulate({start:0,groups},style,language);
+    const r=segments.at(-2);
+    assert.equal(r.stop,segments.at(-1).start);
+    assert.equal(r.stop,Math.round(length*512*200/44100));
+    return r.stop-r.start;
+  }
+  assert.equal(glide(34),20);
+  assert.equal(glide(34,'natural','es'),18);
+  assert.equal(glide(34,'natural','en','SP'),18);
+  assert.equal(glide(34,'rap'),12);
+  assert.equal(glide(20),15);
+  assert.equal(glide(24),17);
+  assert.equal(glide(34,'natural','en','aa',['ay','b','r']),18);
+});
