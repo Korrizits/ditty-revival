@@ -7,6 +7,25 @@ import { spectrum } from '../src/synth/spectrum.js';
 const singers = compileSingers(ensemble);
 const singer = singers.pop;
 
+test('a vowel sustains voicing into /v/ without masking a fresh onset',()=>{
+  for (const id of ['tenor','pop','indie','belt','opera']) {
+    const voice = singers[id];
+    const voicing = joined => {
+      const segments = [{phone:'v',start:40,stop:64},{phone:'iy',start:64,stop:120}];
+      if (joined) segments.unshift({phone:'aa',start:0,stop:40});
+      const pitch = new Float32Array(120).fill(voice.reference);
+      const frame = spectrum(voice,pitch,segments);
+      // Compare harmonic and noise amplitudes 10–45 ms after closure.
+      const level = (data,width)=>Math.hypot(...data.slice(42*width,49*width));
+      return level(frame.amplitudes,voice.order)/level(frame.air,voice.bands.length);
+    };
+    const onset = voicing(false);
+    assert.ok(voicing(true)>1.5*onset,id);
+    assert.ok(onset>1 && onset<10,id);
+    if (id==='tenor') assert.ok(onset<3,'keep the audible Tenor attack');
+  }
+});
+
 function predict(phones,pitch=392,singer=singers.pop) {
   const length = 36;
   const frequency = new Float32Array(phones.length*length).fill(pitch);

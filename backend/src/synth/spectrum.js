@@ -35,7 +35,7 @@ const response = {
   light: [1.29, .05,5.95,2.47,-1.9],
   soul:  [1.27, .40,6.60,1.52,-4.1],
   alto:  [1.255,.43,4.11,1.82,-3.97],
-  tenor: [1.27,4.65,9.25,1.50,-5.1],
+  tenor: [1.27,3.15,6.48,1.50,-6.3],
   opera: [1.22,2.72,4.25,1.51,-6.22],
   indie: [1.25,4.12,6.52,1.59,-5.37],
   belt:  [1.25,3.50,7.50,1.67,-6.4],
@@ -204,6 +204,33 @@ const joinWeights = {
   w:[.07,.97], y:[.12,.66], r:[.30,.43],
 };
 
+
+// The low partials of a vowel persist briefly while the lips or tongue
+// close. Keep them under the consonant without moving the next vowel.
+// Blend the previous voiced spectrum into the closure. Decay times use
+// the 5 ms acoustic clock. Never bridge a rest or borrow a later frame.
+const carry = { v:[.92,12], z:[.96,13], zh:[.9,10], f:[.43,4.3], b:[.85,7.5] };
+function carryTone(tones, order, segments) {
+  for (const [j, {phone,start,stop}] of segments.entries()) {
+    const spec = carry[phone];
+    const prior = segments[j-1];
+    if (!spec || !prior || prior.stop!==start) continue;
+    const left = prior.phone;
+    if (!isVowel(left) && (phone==='v' || !sonorants.has(left))) continue;
+    const source = Math.max(prior.start,start-5)*order;
+    if (phone==='b' && !['iy','ih','ey'].includes(left)) continue;
+    const time = Math.min(spec[1],(stop-start)*(phone==='v' ? .54 : .82));
+    for (let i=start; i<stop && i-start<3*time; i++) {
+      const mix = spec[0]*Math.exp(-(i-start+.5)/time);
+      const base = i*order;
+      for (let k=0; k<order; k++) {
+        const carried = tones[source+k]*mix*(k<6 ? 1 : .27);
+        tones[base+k] = Math.sqrt(tones[base+k]**2*(1-.39*mix)+carried*carried);
+      }
+    }
+  }
+}
+
 function energy(tones,start,order) {
   let sum = 0;
   for (let k=start; k<start+order; k++) sum += tones[k]**2;
@@ -355,6 +382,11 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
     const prior = segments[part-1], next = segments[part+1];
     const left = prior?.stop===start ? prior.phone : 'sp';
     const right = next?.start===stop ? next.phone : 'sp';
+    // A fresh Tenor /v/ needs the original high end through its vowel.
+    // The softer response applies again at the next phone.
+    const onsetV = phone==='v' && left==='sp';
+    const brightOnset = singer.id==='tenor' && (onsetV ||
+      (vowel && left==='v' && (segments[part-2]?.stop!==prior.start || segments[part-2]?.phone==='sp')));
     const attack = vowel && locus[left] ? Math.exp(-(i-start+.5)/6.4) : 0;
     const approach = voicedStops.has(left) ? attack**1.28 : attack;
     const opening = phone==='hh' && isVowel(right) && stop-i<=19;
@@ -402,7 +434,19 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
       if (!vowel) gain *= 1.12;
       if (hiss[phone] || release[phone]) breath *= .83;
     }
-    if (vowel || sonorant) breath *= aspiration;
+    if (phone==='v') {
+      if (!onsetV) breath *= .58;
+      else if (singer.id!=='tenor') {
+        breath *= .35;
+        gain *= 1.45;
+      }
+    } else if (phone==='z' || phone==='zh') {
+      gain *= 1.26;
+      breath *= .80;
+    } else if (phone==='f') {
+      breath *= .67;
+    }
+    if (vowel || sonorant) breath *= brightOnset ? linear(-5.1) : aspiration;
     if (vowel && aspirated.has(left) && !(lower && left==='k')) {
       breath += (lower ? .045 : .019)*Math.exp(-(i-start)/(lower ? 4.3 : 3.44));
     }
@@ -424,8 +468,8 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
       movement[j] = movement[j]*.817+random()*variation;
       const hz = (j+1)*frequency[i];
       let shape = contrast*(y[2+j]*13-26);
-      shape += presence*Math.exp(-6*Math.log2(hz/3650)**2);
-      shape += shelf*limited(Math.log2(hz/2200)*.83,0,1);
+      shape += (brightOnset ? 4.65 : presence)*Math.exp(-6*Math.log2(hz/3650)**2);
+      shape += (brightOnset ? 9.25 : shelf)*limited(Math.log2(hz/2200)*.83,0,1);
       shape += 1.45*limited(Math.log2(hz/4250),0,1.65);
       if (vowel) {
         shape += (lower ? 3.91 : .22)*resonance(hz,2370,.23)
@@ -453,6 +497,7 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
         shape += 2.03*resonance(hz,1290,.51)+3.85*limited(Math.log2(hz/3900)*.82,0,1)
           -11.8*limited(Math.log2(hz/6160)*1.32,0,1);
       }
+      if (phone==='v' && !onsetV) shape += 1.9*resonance(hz,1510,.52) - 3*limited(Math.log2(hz/2150),0,1.25);
       if (release[phone]) shape -= Math.min(lower ? 11 : 5,(lower ? 5.3 : 2.8)*j);
       if (vowel && lower && left==='b') shape += labialOpening(hz,i-start);
       else if (approach>.01 || decay>.01) shape += transition(hz,left,right,approach,decay);
@@ -480,6 +525,7 @@ export function spectrum(singer,frequency,segments,voice={},seed=1) {
     for (let j=0; j<bands.length; j++) air[band+j] *= level;
   });
   joinVowels(tonal,order,segments);
+  carryTone(tonal,order,segments);
   aspirate(tonal,air,singer,power,frequency,segments);
   return {
     frequency, bands, seed,
