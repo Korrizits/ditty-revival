@@ -29,7 +29,7 @@ function readingFor(token, i, words) {
       }
       const after = words[i+1]?.breathMark ? '' : words[i+2]?.word.toLowerCase();
       alternate = !/^(music|band|show|stream|concert|video|performance|tv|recording|from|wire|audience|radio)$/.test(next)
-        && (/^(i|we|you|they|to|can|will|would|could|still|not|never|long|people|wanna|just|always|must)$/.test(prev)
+        && (/^(i|we|you|ya|they|to|can|will|would|could|still|not|never|long|people|wanna|just|always|must)$/.test(prev)
           || (plural && place && !broadcast && !(next==='in' && /^(concert|studio|person)$/.test(after)))
           || /^(here|there|forever|together|alone|without|near|with|happily)$/.test(next));
       break;

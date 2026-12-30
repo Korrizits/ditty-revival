@@ -56,7 +56,7 @@ const TEXTING = {
   hows: "how's", theres: "there's", heres: "here's", isnt: "isn't", arent: "aren't", wasnt: "wasn't", werent: "weren't",
   didnt: "didn't", doesnt: "doesn't", hasnt: "hasn't", havent: "haven't", hadnt: "hadn't", couldnt: "couldn't",
   wouldnt: "wouldn't", shouldnt: "shouldn't", aint: "ain't", hes: "he's", shes: "she's", yall: "y'all", ima: "I'm gonna",
-  u: 'you', ur: 'your', r: 'are', ya: 'you', pls: 'please', plz: 'please', thx: 'thanks', ty: 'thank you', bc: 'because',
+  u: 'you', ur: 'your', r: 'are', pls: 'please', plz: 'please', thx: 'thanks', ty: 'thank you', bc: 'because',
   cuz: 'because', bday: 'birthday', ppl: 'people', tho: 'though', thru: 'through', rn: 'right now', idk: "I don't know",
   ily: 'I love you', ilysm: 'I love you so much', bf: 'boyfriend', gf: 'girlfriend', nvm: 'never mind',
   cya: 'see ya', ikr: 'I know right', omw: 'on my way', hbd: 'happy birthday', btw: 'by the way',

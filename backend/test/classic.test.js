@@ -6,6 +6,19 @@ import { FRAME_RATE } from '../src/synth/pulse.js';
 import { pitchContour } from '../src/synth/phrasing.js';
 import { recordingTags, singerName } from '../src/synth/index.js';
 import { spanishReading } from '../src/spanish.js';
+import { analyzeLyrics } from '../src/lyrics.js';
+import { buildScore } from '../src/melody.js';
+
+test('typed ya keeps its open vowel through the lyric planner and singer',()=>{
+  const words = analyzeLyrics('Ya YA you u cya');
+  assert.deepEqual(words.map(w=>w.word),['Ya','YA','you','you','see','ya']);
+  const song = {melody:{tempo:120,notes:[[65,1]]}};
+  const score = buildScore(song,words,99);
+  const phones = leadPhrases(score).flatMap(p=>articulate(p,'natural').map(s=>s.phone));
+  assert.deepEqual(phones.filter(p=>['aa','uw','iy'].includes(p)),['aa','aa','uw','uw','iy','aa']);
+  assert.equal(analyzeLyrics('where ya live')[2].reading,'live(2)');
+  assert.equal(analyzeLyrics('ya live music')[1].reading,'live');
+});
 
 function score(words=['hello','my','friend']) {
   const voice = {bank:'classic',id:'pop',shift:0,expression:'classic'};
