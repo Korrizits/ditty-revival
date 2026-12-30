@@ -82,6 +82,27 @@ test('vary the size of a full line instead of isolating the final word',()=>{
   assert.ok(runs.some(run=>run.y===runs.at(-1).y && run!==runs.at(-1)));
 });
 
+test('plain footage cuts immediately to each full-size word, including short beats',()=>{
+  const text='I see the lights turn GREEN';
+  const timing={text,id:'1982a81b',spb:.5,watermark:'',
+    words:text.split(' ').map((word,i)=>({word,startTime:i/5,endTime:(i+1)/5}))};
+  const scene=buildScene(timing,true);
+  const ctx=createCanvas(480,480).getContext('2d');
+  const frame=time=>{
+    drawFrame(ctx,scene,time);
+    return Buffer.from(ctx.getImageData(0,0,480,480).data.buffer);
+  };
+  let previous=frame(-1);
+  for (const card of scene.cards.slice(0,-1)) {
+    const first=frame(card.start);
+    assert.ok(!first.equals(previous));
+    assert.ok(first.equals(frame(card.end-1/30)),card.label);
+    previous=first;
+  }
+  assert.equal(scene.cards.at(-1).move,'loud');
+  assert.ok(buildScene({...timing,id:'441fe0ca'},true).cards.slice(0,-1).some(c=>c.move!=='cut'));
+});
+
 test('footage grid keeps nine words in place as the colors change on the lyric clock',()=>{
   const ctx=createCanvas(480,480).getContext('2d');
   const scene=buildScene({id:'1982a81b',text:'SO MY',spb:.5,watermark:'',

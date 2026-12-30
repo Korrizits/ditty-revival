@@ -50,6 +50,10 @@ export function buildScene(timing, hasMedia = false) {
   const r = rng(timing.id);
   const palette = r.pick(palettesFor(timing.mood));
   const { body, accent, brush } = lettering(timing.mood, r);
+  // Some footage performances cut directly between full-size words for
+  // the entire phrase. Pick this treatment once so even fast beats align.
+  // Use the seed directly to preserve existing animated sequences.
+  const cuts = hasMedia && (parseInt(String(timing.id).slice(0, 8), 16) & 1) === 1;
   const { message, mixed, emphasis } = titleWords(timing.text,brush);
   const release = timing.words.at(-1).endTime;
   // Some late clips sustain the final word over the backing before
@@ -69,7 +73,7 @@ export function buildScene(timing, hasMedia = false) {
     const loud = mixed && singledOut(word);
     const label = (spelling ?? word).toUpperCase();
     const font = emphasis>=0 && label===message[emphasis] ? accent : body;
-    const move = previousMove = chooseMove(r, word, loud, previousMove, end-start, hasMedia);
+    const move = previousMove = cuts && !loud ? 'cut' : chooseMove(r, word, loud, previousMove, end-start, hasMedia);
     if (loop === 'auto') active = matchSubject(word) ?? active;
     return {
       loop:active, start, end, last:i===timing.words.length-1, label, lines:wrapRun(label,13), bg, ink, color, font, move,
@@ -174,7 +178,7 @@ function drawCard(ctx, card, elapsed, media) {
   const duration = card.end - card.start;
   const t = elapsed / Math.min(.19, duration * .53);
   const p = elapsed / duration;
-  const v = 1 - ease(t);
+  const v = move==='cut' ? 0 : 1 - ease(t);
   const out = card.last ? 0 : 1 - ease((duration-elapsed)/Math.min(.10, duration*.25));
   const size = cardSize(ctx,card);
   if (card.shape && t < 1.35) shape(ctx, card.shape, t/1.35, color, bg);
@@ -188,6 +192,7 @@ function drawCard(ctx, card, elapsed, media) {
     return;
   }
   switch (move) {
+    case 'cut': word(); break;
     case 'loud': {
       ctx.translate(240,240);
       ctx.rotate(-.06+.13*v);
