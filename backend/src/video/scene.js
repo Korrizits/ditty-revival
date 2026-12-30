@@ -9,6 +9,14 @@ export const SIZE = 480;
 export const FPS = 30;
 const white = '#fff';
 const black = '#100b1c';
+// A 2018 footage grid holds the type still and swaps the ink in three
+// steps. Each row of nine colors describes one complete frame.
+const gridInk = ['#090504','#ec6100','#f04100','#ea8300'];
+const gridFrames = [
+  [1,0,0, 0,2,1, 1,0,0],
+  [0,1,0, 1,1,0, 0,2,0],
+  [0,3,2, 3,1,2, 2,0,3],
+];
 const clamp = x => Math.max(0, Math.min(1, x));
 const ease = x => 1 - (1 - clamp(x)) ** 3;
 const pop = x => 1 + (clamp(x) - 1) ** 2 * (2.6 * (clamp(x) - 1) + 1.6);
@@ -232,6 +240,14 @@ function drawCard(ctx, card, elapsed, media) {
       break;
     }
     case 'grid':
+      if (media) {
+        const frame = gridFrames[p<.10 ? 0 : p<.55 ? 1 : 2];
+        ctx.shadowColor = 'transparent';
+        for (let i=0;i<9;i++) {
+          word(80+i%3*160,80+Math.floor(i/3)*160,gridInk[frame[i]],88,132);
+        }
+        break;
+      }
       for (let i=0;i<9;i++) {
         const row = Math.floor(i/3);
         word(80+i%3*160+(row%2?-1:1)*120*v,85+row*151,i%2?color:ink,77,144);

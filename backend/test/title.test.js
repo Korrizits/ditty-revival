@@ -82,6 +82,37 @@ test('vary the size of a full line instead of isolating the final word',()=>{
   assert.ok(runs.some(run=>run.y===runs.at(-1).y && run!==runs.at(-1)));
 });
 
+test('footage grid keeps nine words in place as the colors change on the lyric clock',()=>{
+  const ctx=createCanvas(480,480).getContext('2d');
+  const scene=buildScene({id:'1982a81b',text:'SO MY',spb:.5,watermark:'',
+    words:[{word:'SO',startTime:0,endTime:2/3},{word:'MY',startTime:2/3,endTime:1}]},true);
+  Object.assign(scene.cards[0],{move:'grid',font:'montserrat'});
+  const paint = frame=>{
+    drawFrame(ctx,scene,frame/30);
+    const pixels=ctx.getImageData(0,0,480,480).data;
+    const cells=Array.from({length:9},()=>({x0:160,y0:160,x1:0,y1:0,green:0}));
+    for (let y=0;y<480;y++) for (let x=0;x<480;x++) {
+      const i=4*(y*480+x);
+      if (pixels[i+3]<250) continue;
+      const cell=cells[Math.floor(y/160)*3+Math.floor(x/160)];
+      cell.x0=Math.min(cell.x0,x%160);
+      cell.x1=Math.max(cell.x1,x%160);
+      cell.y0=Math.min(cell.y0,y%160);
+      cell.y1=Math.max(cell.y1,y%160);
+      cell.green=Math.max(cell.green,pixels[i+1]);
+    }
+    for (const {x0,x1,y0,y1} of cells) {
+      assert.ok(Math.abs(x0+x1-160)<8 && Math.abs(y0+y1-160)<8);
+      assert.ok(x1-x0>=117 && x1-x0<=132 && y1-y0>=59 && y1-y0<=71);
+    }
+    return cells.map(c=>c.green<20 ? '.' : c.green<80 ? 'R' : c.green<115 ? 'O' : 'G').join('');
+  };
+  for (const frame of [0,1,2,10,11,19,2,0]) {
+    // Dark ink, red-orange, orange and gold.
+    assert.equal(paint(frame),frame<2 ? 'O...ROO..' : frame<11 ? '.O.OO..R.' : '.GRGORR.G');
+  }
+});
+
 test('footage effects resolve to a readable word and can be sought in either direction',()=>{
   const ctx=createCanvas(480,480).getContext('2d');
   const scene=buildScene({id:'1982a81b',text:'HELLO',spb:.5,watermark:'',
