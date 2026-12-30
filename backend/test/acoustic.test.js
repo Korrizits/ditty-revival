@@ -174,3 +174,23 @@ test('the decoder rejects mismatched dimensions and overlapping phonemes',()=>{
   const repeated = {phone:'sp',start:0,stop:1};
   assert.throws(()=>predictFrames(singer,[392,392],[repeated,repeated],()=>{}),/timing/);
 });
+
+test('lower voices ease the hiss of a short /v/ without weakening sustained /v/',()=>{
+  for (const voice of Object.values(singers).filter(v=>v.lower)) {
+    const level=length=>{
+      const {air}=spectrum(voice,new Float32Array(120).fill(voice.reference),[
+        {phone:'ah',start:0,stop:20},
+        {phone:'v',start:20,stop:20+length},
+        {phone:'iy',start:20+length,stop:120},
+      ]);
+      // Compare equal-duration levels, excluding four transition frames at each edge.
+      const width=voice.bands.length;
+      return Math.hypot(...air.subarray(24*width,(16+length)*width))/Math.sqrt(length-8);
+    };
+    const held=level(34);
+    const relative=n=>20*Math.log10(level(n)/held);
+    assert.ok(relative(20)<-1 && relative(20)>-2,voice.id);
+    assert.ok(relative(27)<-.4 && relative(27)>-1,voice.id);
+    assert.ok(Math.abs(relative(40))<.4,voice.id);
+  }
+});
