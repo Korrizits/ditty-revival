@@ -2,7 +2,7 @@
 
 **Windows development resumed.** The installed 0.4.0 Windows build passed muted playback, WAV and GIF-backed MP4 rendering, private save and offline relaunch. The reopened movie was byte-identical. Native Save As, physical capture and the next packaged build still need testing.
 
-The development checkout now supports [single-file transfers and source pitch](../SONGS.md), a revised vocal transition model and a stepped lyric grid over footage. See [the historical evidence](historical-evidence.md) for dated editor comparisons. Release 0.4.1 includes these changes and automatic desktop updates.
+The development checkout now supports [single-file transfers and source pitch](../SONGS.md), a revised vocal transition model and a stepped lyric grid over footage. See [the historical evidence](historical-evidence.md) for dated editor comparisons. Release 0.4.2 refines singing and includes the desktop updater introduced in 0.4.1.
 
 ## Transfer baseline
 
@@ -10,13 +10,13 @@ The original transfer build was [0.4.0](https://github.com/Korrizits/ditty-reviv
 
 ## Install the released app
 
-Download the [Windows x64 installer](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.1/Ditty-Revival-0.4.1-Windows-x64.exe) for Windows 10 or later. The installer is unsigned. From the folder containing the EXE, check its SHA-256 against the [published checksums](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.1/SHA256SUMS.txt).
+Download the [Windows x64 installer](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.2/Ditty-Revival-0.4.2-Windows-x64.exe) for Windows 10 or later. The installer is unsigned. From the folder containing the EXE, check its SHA-256 against the [published checksums](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.2/SHA256SUMS.txt).
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\Ditty-Revival-0.4.1-Windows-x64.exe
+Get-FileHash -Algorithm SHA256 .\Ditty-Revival-0.4.2-Windows-x64.exe
 ```
 
-Compare the output to the Windows row in SHA256SUMS.txt. The 0.4.0 app requires a one-time manual install of 0.4.1. After that, the [desktop updater](../desktop/README.md) checks and installs stable versions on quit.
+Compare the output to the Windows row in SHA256SUMS.txt. The 0.4.0 app requires a one-time manual install of 0.4.2. After that, the [desktop updater](../desktop/README.md) checks and installs stable versions on quit.
 
 The EXE installs for the current user and includes the renderer and media tools. The desktop library lives in `%APPDATA%\Ditty Revival`. Web projects live in the browser profile that created them. Git does not transfer an app's saved projects or optional singer downloads.
 
@@ -53,8 +53,8 @@ Keep development on main. The experiment branch predates the Windows fixes. Veri
 - The [Classic engine](../backend/assets/classic/README.md) generates 19 presets from ten independently fitted timbres, with English and Spanish support. It runs locally, including on iPhone. The optional guest singers are separate. [Voice research](voices.md) documents the available evidence and remaining differences from the old app.
 - The [song guide](../SONGS.md) covers 75 playable arrangements, 271 archive listings, local MIDI or recording import, and optional backing audio. Archive metadata is separate from the original commercial recordings.
 - The [web studio](../README.md) has two layouts, a local library, animated lyrics, GIFs, media and camera input, filters, WAV and square MP4 export. It has no hosted social network.
-- The [iPhone guide](../ios/README.md) covers iOS 17+, the [unsigned IPA](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.1/Ditty-Revival-0.4.1-iPhone-unsigned.ipa), signing and the Xcode project. Keep the same signing account and app identifier for updates.
-- The [offline player](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.1/Listen-to-Ditty.html) auditions every released preset with and without backing.
+- The [iPhone guide](../ios/README.md) covers iOS 17+, the [unsigned IPA](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.2/Ditty-Revival-0.4.2-iPhone-unsigned.ipa), signing and the Xcode project. Keep the same signing account and app identifier for updates.
+- The [offline player](https://github.com/Korrizits/ditty-revival/releases/download/v0.4.2/Listen-to-Ditty.html) auditions every released preset with and without backing.
 
 ## What to verify next
 
