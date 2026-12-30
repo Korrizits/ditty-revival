@@ -18,13 +18,17 @@ test('runtime resolves its own binaries and ignores shell voice overrides',()=>{
 
 test('the private desktop engine sings high and lower parts with an empty profile', async t=>{
   const root=await mkdtemp(join(tmpdir(),'Ditty Studio '));
-  t.after(()=>rm(root,{recursive:true,force:true,maxRetries:3}));
+  let engine;
+  t.after(async ()=>{
+    // Windows locks the renderer's working directory until it exits.
+    await engine?.stop();
+    await rm(root,{recursive:true,force:true,maxRetries:3});
+  });
   const project=resolve(import.meta.dirname,'../..');
   await copyFile(join(project,'desktop/runtime/engine.mjs'),join(root,'engine.mjs'));
   await symlink(join(project,'backend'),join(root,'backend'),'junction');
   const runtime=locateRuntime(root,join(root,'profile'));
-  const engine=await launchEngine({...runtime,root,node:process.execPath},error=>assert.fail(error.message));
-  t.after(()=>engine.stop());
+  engine=await launchEngine({...runtime,root,node:process.execPath},error=>assert.fail(error.message));
   const get=async path=>{
     const r=await engine.request(new Request('ditty://studio/'+path));
     assert.ok(r.ok,'Request failed '+r.status);

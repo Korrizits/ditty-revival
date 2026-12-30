@@ -24,9 +24,11 @@ export async function launchEngine(runtime, crashed) {
   let diagnostic = '';
   child.stderr.setEncoding('utf8').on('data', chunk => { diagnostic = (diagnostic+chunk).slice(-800); });
   let expected = false, connected = false;
+  const exited = new Promise(resolve => child.once('exit', resolve));
   const stop = () => {
     expected = true;
     if (child.connected) child.disconnect();
+    return exited;
   };
   try {
     const connection = await new Promise((resolve, reject) => {

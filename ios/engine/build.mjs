@@ -59,8 +59,8 @@ const platform = {
     });
     // Preserve relative resource lookups when combining ESM files into an
     // IIFE. Never embed the build machine's absolute paths in the app.
-    bundler.onLoad({filter:/\/backend\/src\/.*\.js$/}, async ({path})=>{
-      const name = relative(root, path);
+    bundler.onLoad({filter:/[\\/]backend[\\/]src[\\/].*\.js$/}, async ({path})=>{
+      const name = relative(root, path).replaceAll('\\', '/');
       const contents = (await readFile(path,'utf8'))
         .replaceAll('import.meta.dirname',JSON.stringify(dirname(name)))
         .replaceAll('import.meta.url',JSON.stringify(name));
