@@ -81,6 +81,58 @@ export async function songFiles(id) {
   }
   return form;
 }
+
+// A short, versioned UTF-8 header followed by the original files. Blob slices
+// keep a 50 MB recording out of JSON and avoid a second base64 copy on phones.
+const signature = 'DITTY1\n';
+const headerLimit = 8192;
+export async function exportSong(song, singer) {
+  const form = await songFiles(song.id);
+  const source = form.get('source'), backing = form.get('backing');
+  const meta = {
+    title:song.title, singer, archive:song.archive || '', track:song.detail.track || '',
+    tempo:song.tempo, start:Number(form.get('start')), mix:form.get('mix'),
+    pitch:form.get('pitch') || 'singer',
+    source:source.name, length:source.size, backing:backing?.name || '',
+    backingLength:backing?.size || 0,
+  };
+  const header = new TextEncoder().encode(signature+JSON.stringify(meta)+'\n');
+  if (header.length > headerLimit) throw Error('Shorten the file names before exporting.');
+  return new Blob([header,source,...(backing?[backing]:[])],{type:'application/octet-stream'});
+}
+
+export async function unpackSong(file) {
+  const invalid = Error('Invalid or incomplete .ditty file. Export the song again.');
+  if (file.size > 50e6) throw Error('Choose a .ditty file under 50 MB.');
+  const bytes = new Uint8Array(await file.slice(0,headerLimit).arrayBuffer());
+  const end = bytes.indexOf(10,signature.length);
+  if (end < 0) throw invalid;
+  let meta;
+  try {
+    const text = new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(0,end));
+    if (!text.startsWith(signature)) throw invalid;
+    meta = JSON.parse(text.slice(signature.length));
+  } catch { throw invalid; }
+  const validName = name => typeof name === 'string' && name.length > 0 && name.length <= 512 && !/[/\\\x00-\x1f]/.test(name);
+  if (!meta || !validName(meta.source) || !Number.isInteger(meta.length) || meta.length < 1 ||
+      !Number.isInteger(meta.backingLength) || meta.backingLength < 0 ||
+      (meta.backingLength ? !validName(meta.backing) : meta.backing !== '') ||
+      meta.length + meta.backingLength > 49.99e6 || end+1+meta.length+meta.backingLength !== file.size ||
+      typeof meta.title !== 'string' || !meta.title.trim() || [...meta.title].length > 72 ||
+      typeof meta.archive !== 'string' || meta.archive.length > 128 ||
+      typeof meta.singer !== 'string' || meta.singer.length > 64 ||
+      !Number.isFinite(meta.start) || meta.start < 0 || meta.start > 3600 ||
+      !Number.isFinite(meta.tempo) || !['source','singer'].includes(meta.pitch)) throw invalid;
+  const midi = /\.midi?$/i.test(meta.source);
+  if (typeof meta.track !== 'string' || (midi
+    ? !/^\d+-\d+$/.test(meta.track) || !['auto','solo'].includes(meta.mix)
+    : meta.track || meta.tempo < 40 || meta.tempo > 280 || !['source','solo'].includes(meta.mix))) throw invalid;
+  const split = end+1+meta.length;
+  return {
+    meta, source:new File([file.slice(end+1,split)],meta.source),
+    backing:meta.backingLength ? new File([file.slice(split)],meta.backing) : null,
+  };
+}
 export const removeSong = id => transact(['songs','sources'], 'readwrite', (songs,sources) => {
   songs.delete(id);
   sources.delete(id);

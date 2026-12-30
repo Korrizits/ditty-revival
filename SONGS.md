@@ -43,6 +43,17 @@ Thirteen arrangements sit outside the archive. Six are Happy Birthday, Row Row R
 
 **Limits** are 50 MB combined and a start time between 0 and 3,600 seconds. The app reads up to 12.4 seconds of lead and 15.9 seconds of backing. It needs 2 to 160 notes spanning at least half a second. Long messages may need shortening to fit. Matching an archive entry supplies its title, default recording tempo, mood and singer. All imported notes and backing come from your files.
 
+**Vocal range** defaults to **Keep original octave**. Classic singers keep the melody in its original register between G2 and G5 (MIDI 43–79). If necessary, Ditty moves the whole line by one or more octaves to fit and shows the shift in the preview. For a wider melody, try a shorter section or **Fit to singer**. Earlier imports retain their original singer-based range setting.
+
+## Move an imported song to another device
+
+1. In **My Songs**, press the download arrow beside an imported song. Choose the singer to use on the other device, then press **Save .ditty file**. You can rename the file as long as you keep the `.ditty` extension.
+2. On the other device, open **My Songs → Import a song → Choose melody** and select the file. Check the preview, then press **Add to My Songs**. An unavailable guest singer falls back to **Match the song**.
+
+The file includes the **entire original melody and optional backing**, including audio outside the preview. Check that you have permission before sharing it. It also stores the title, archive association, start time, tempo, melody track, accompaniment, vocal range and singer choice. It leaves your message, videos and singer software on your device.
+
+Both devices need a version of Ditty that supports song files. The receiving device analyzes the original files locally, so it must support their formats. For transfers to iPhone, prefer MIDI or WAV over a browser-specific recording format.
+
 ## Score sources
 
 The [original repository](https://github.com/Korrizits/ditty-revival/tree/5f2b298/backend) supplied 38 scores. The [other 22](backend/songs/historic.js) use the following historical editions. Each entry is a short passage arranged for this app. The band plays its own accompaniment using [GeneralUser GS](backend/instruments/README.md).

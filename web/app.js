@@ -99,7 +99,8 @@ async function catalog() {
     const defaults = new Map(archive.map(item => [item.id, item.voice]));
     const pop = studio.voices?.find(voice => voice.id === 'pop')?.id;
     const imports = await library.songs().catch(()=>[]);
-    songs = [...list.data,...imports.map(song => ({...song, voice:defaults.get(song.archive) ?? pop}))];
+    songs = [...list.data,...imports.map(song => ({...song, voice:defaults.get(song.archive) ?? pop,
+      savedSinger:studio.voices.some(v=>v.id===song.savedSinger) ? song.savedSinger : song.savedSinger && 'auto'}))];
     failure = '';
     if (!draft.song) draft.song = songById(example.songId) || songs[0];
   } catch (e) {
@@ -350,7 +351,7 @@ function chooser() {
 
 async function newDraft(song, source, text='') {
   if (!song) return notify(failure || 'No songs loaded yet.');
-  const voice = source?.voice && singer(source.voice) ? source.voice : 'auto';
+  const voice = source?.voice && singer(source.voice) ? source.voice : song.savedSinger || 'auto';
   const take = { id:crypto.randomUUID(), song, text, voice, style:source?.style || 'auto', caption:'', private:false };
   // Sing again restores reusable artwork. Use song begins with a blank canvas.
   if (text && source) {
@@ -894,17 +895,45 @@ async function act(button) {
     case 'importSong': {
       const item = value && archive.find(r=>r.id===value && !r.listedOnly);
       const context = page === 'discover' ? {text:'',style:'auto',voice:'auto'} : draft;
-      return openImporter({modal,dialog,btn,icon,preview,draft:context,item,match:item && singer(item.voice),onSave(song,active) {
+      return openImporter({modal,dialog,btn,icon,preview,draft:context,item,voices:studio.voices,match:item && singer(item.voice),onSave(song,active) {
         songs = [...songs.filter(s=>s.id!==song.id),song];
         if (active) {
           close();
           notify('Added to My Songs');
           if (page === 'discover') return newDraft(song);
           draft.song = song;
+          if (song.savedSinger) draft.voice = song.savedSinger;
           draft.movie = null;
           back();
         }
       }});
+    }
+    case 'exportSong': {
+      const song = songById(value);
+      if (!song?.local) return;
+      preview.stop();
+      modal('<section class="sheet importer"><h2>Export song'+btn('close','x','Close')+'</h2>'+
+        '<p>“'+esc(song.title)+'” includes the full melody file and any backing file, even outside the selected section. Only share files you have permission to share.</p>'+
+        '<label>Singer<select id="exportSinger"></select></label><p role="alert"></p>'+
+        next('saveSongFile:'+value,'SAVE .DITTY FILE')+'</section>');
+      const select = dialog.querySelector('#exportSinger');
+      select.add(new Option('Match the song','auto'));
+      for (const v of studio.voices) select.add(new Option(v.name,v.id));
+      select.value = page==='songs' && draft.song.id===value ? draft.voice : song.savedSinger || 'auto';
+      return;
+    }
+    case 'saveSongFile': {
+      const song = songById(value);
+      if (!song?.local) return;
+      button.disabled = true;
+      try {
+        const file = await library.exportSong(song,dialog.querySelector('#exportSinger').value);
+        if (button.isConnected) await download(file,'song.ditty');
+        if (button.isConnected) close();
+      } finally {
+        button.disabled = false;
+      }
+      return;
     }
     case 'forget':
       preview.stop();
@@ -926,13 +955,17 @@ async function act(button) {
     case 'all': category = search = ''; return render();
     case 'pick':
       if (page === 'discover') return newDraft(songById(value));
-      if (draft.song.id !== value) draft.movie = null;
+      if (draft.song.id !== value) {
+        draft.movie = null;
+        if (songById(value).savedSinger) draft.voice = songById(value).savedSinger;
+      }
       draft.song = songById(value);
       return back();
     case 'retry': await catalog(); return render();
     case 'play': return preview.toggle(button, draft);
     case 'sample': return preview.toggle(button, {
-      song:songById(value), text:page==='songs'?draft.text:'', style:page==='songs'?draft.style:'auto', voice:page==='songs'?draft.voice:'auto'
+      song:songById(value), text:page==='songs'?draft.text:'', style:page==='songs'?draft.style:'auto',
+      voice:page==='songs' && draft.song.id===value ? draft.voice : songById(value).savedSinger || (page==='songs'?draft.voice:'auto')
     });
     case 'singers': return chooseSinger();
     case 'audition': return trySound(button,{voice:value});

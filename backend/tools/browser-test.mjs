@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium, firefox, webkit } from 'playwright';
 import { createApp } from '../src/server.js';
 import { midi } from '../test/fixtures/scale.js';
+import { encodeWav } from '../src/audio.js';
 import { SAMPLE_RATE } from '../src/render.js';
 import { playerPage } from './listen/page.mjs';
 
@@ -69,6 +70,8 @@ async function open(t, base = url, width = 390, height = 844, intro = false) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', msg => {
+    // WebKit reports the Android keyboard hint as a console error.
+    if (engine === 'webkit' && msg.text() === 'Viewport argument key "interactive-widget" not recognized and ignored.') return;
     if (msg.type() === 'error' && !/Failed to load resource|Failed to fetch|NetworkError/.test(msg.text())) errors.push(msg.text());
   });
   t.after(async () => {
@@ -697,6 +700,106 @@ test('My Songs imports, auditions and restores a score, then removes it without 
   await click('profile');
   await activate(page.locator('.gallery button').first());
   await waitVideo(page,7);
+});
+
+test('My Songs transfers a MIDI track, separate backing and singer between private libraries', async t => {
+  const {page,click} = await open(t,url,350,667);
+  const start = async client => {
+    for (const action of ['new','songs','songsTab:MY SONGS','importSong']) await client.click(action);
+  };
+  await start({click});
+  const bed = encodeWav(Float32Array.from({length:32000},(_,i)=>.1*Math.sin(i*.12)),8000);
+  await page.setInputFiles('input[name=source]',{name:'Scale.mid',mimeType:'audio/midi',buffer:midi});
+  await page.waitForSelector('.importResult:not(:empty)');
+  await page.selectOption('select[name=track]','1-1');
+  await page.fill('input[name=title]','Scale & piano');
+  await page.fill('input[name=start]','0.25');
+  await page.setInputFiles('input[name=backing]',{name:'Backing.wav',mimeType:'audio/wav',buffer:bed});
+  await page.waitForSelector('.importResult:not(:empty)');
+  await activate(page.locator('.importer .next'));
+  await page.waitForSelector('#message');
+  await click('songs');
+  await click('songsTab:MY SONGS');
+  const id = (await page.locator('.song .pick').getAttribute('data-do')).slice(5);
+  assert.equal(await page.locator('[data-do^="exportSong:"]').count(),1);
+  await click('exportSong:'+id);
+  await page.selectOption('#exportSinger','tenor');
+  const download = page.waitForEvent('download');
+  await click('saveSongFile:'+id);
+  const file = await download;
+  assert.equal(file.suggestedFilename(),'song.ditty');
+  const chunks = [];
+  for await (const chunk of await file.createReadStream()) chunks.push(chunk);
+  const bytes = Buffer.concat(chunks);
+  assert.ok(bytes.includes(midi) && bytes.includes(bed));
+  const other = await open(t);
+  await start(other);
+  const input = other.page.locator('input[name=source]');
+  const load = buffer => input.setInputFiles({name:'song.ditty',mimeType:'application/octet-stream',buffer});
+  await load(bytes.subarray(0,bytes.length-1));
+  await other.page.waitForSelector('.importer [role=alert]:not(:empty)');
+  assert.equal(await other.page.locator('.importer .next').isDisabled(),true);
+  await load(bytes);
+  await other.page.waitForSelector('.importResult:not(:empty)');
+  assert.equal(await other.page.inputValue('input[name=title]'),'Scale & piano');
+  assert.equal(await other.page.inputValue('input[name=start]'),'0.25');
+  assert.equal(await other.page.inputValue('select[name=track]'),'1-1');
+  assert.equal(await other.page.inputValue('select[name=pitch]'),'source');
+  assert.match(await other.page.innerText('.importResult'),/Recorded backing/);
+  await activate(other.page.locator('.importer .next'));
+  await other.page.waitForSelector('#message');
+  // Reopen in the receiving library to check the singer persisted. Clear the
+  // engine cache first so the original browser's files cannot mask a failure.
+  assert.ok((await other.page.request.delete(url+'/song/import/'+id)).ok());
+  await other.page.goto(url);
+  await other.page.reload();
+  for (const action of ['new','songs','songsTab:MY SONGS','pick:'+id]) await other.click(action);
+  const playback = other.page.waitForResponse(r=>r.url().includes('/song/play.wav') && r.ok(),renderWait);
+  await other.click('play');
+  const response = await playback;
+  const params = new URL(response.url()).searchParams;
+  assert.equal(params.get('song'),id);
+  assert.equal(params.get('voice'),'tenor');
+  const wav = await response.body();
+  assert.equal(wav.toString('ascii',0,4),'RIFF');
+  assert.ok(wav.length > SAMPLE_RATE*2*3);
+  // Windows Playwright WebKit can leave even standalone PCM at readyState 0.
+  if (engine !== 'webkit' || process.platform !== 'win32') await waitAudio(other.page,3);
+});
+
+test('a solo .ditty recording keeps its tempo and range without a separate backing', async t => {
+  const {page,click} = await open(t);
+  const lead = encodeWav(Float32Array.from({length:32000},(_,i)=>
+    .3*Math.sin(2*Math.PI*[220,247,277,294][Math.floor(i/8000)]*i/16000)),16000);
+  for (const action of ['new','songs','songsTab:MY SONGS','importSong']) await click(action);
+  await page.setInputFiles('input[name=source]',{name:'Notes.wav',mimeType:'audio/wav',buffer:lead});
+  await page.waitForSelector('.importResult:not(:empty)');
+  await page.fill('input[name=tempo]','93');
+  await page.selectOption('select[name=pitch]','singer');
+  await page.selectOption('select[name=mix]','source');
+  await activate(page.locator('.importer .next'));
+  await page.waitForSelector('#message');
+  const bytes = await page.evaluate(async () => {
+    const {songs,exportSong} = await import('/library.js');
+    const file = await exportSong((await songs())[0],'absent-guest');
+    return Array.from(new Uint8Array(await file.arrayBuffer()));
+  });
+  await click('songs');
+  await click('songsTab:MY SONGS');
+  await click('importSong');
+  const load = buffer => page.setInputFiles('input[name=source]',{name:'melody.ditty',mimeType:'application/octet-stream',buffer});
+  const invalid = Buffer.from(bytes);
+  invalid[5] = 50; // Unknown version
+  await load(invalid);
+  await page.waitForSelector('.importer [role=alert]:not(:empty)');
+  assert.equal(await page.locator('.importer .next').isDisabled(),true);
+  await load(Buffer.from(bytes));
+  await page.waitForSelector('.importResult:not(:empty)');
+  assert.equal(await page.inputValue('input[name=tempo]'),'93');
+  assert.equal(await page.inputValue('select[name=mix]'),'source');
+  assert.equal(await page.inputValue('select[name=pitch]'),'singer');
+  assert.equal(await page.locator('.backing button').isHidden(),true);
+  assert.match(await page.innerText('.importResult'),/Recorded backing .* Singer unavailable/);
 });
 
 test('upload image, validate file type, cancel render, retry, post, back button', async t => {

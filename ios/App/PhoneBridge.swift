@@ -183,7 +183,7 @@ private final class Transfer {
         if let existing = files[key] { file = existing }
         else {
             if key == "export" {
-                guard ["ditty.wav", "ditty.mp4"].contains(name) else { throw PhoneError("Invalid export format.") }
+                guard ["ditty.wav", "ditty.mp4", "song.ditty"].contains(name) else { throw PhoneError("Invalid export format.") }
                 file = folder.appendingPathComponent(name)
             } else {
                 let ext = (name as NSString).pathExtension.lowercased()

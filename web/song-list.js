@@ -114,7 +114,7 @@ export function songList({songs, archive, voices, used, selected, category, tab,
     return '<div class="row song '+(selected===s.id?'selected':'')+'">'+
       '<button class="sample" data-do="sample:'+esc(s.id)+'" aria-label="Preview '+esc(s.title)+'">'+art(s,titleCovers)+'<span class="play">'+icon('play')+'</span></button>'+
       '<button class="pick" data-do="pick:'+esc(s.id)+'">'+details(s,more)+(s.local?'':'<b>FREE</b>')+'</button>'+
-      (s.local && mine ? btn('forget:'+s.id,'trash-2','Remove '+s.title):'')+'</div>';
+      (s.local && mine ? btn('exportSong:'+s.id,'download','Export '+s.title)+btn('forget:'+s.id,'trash-2','Remove '+s.title):'')+'</div>';
   }
   const noResults = empty('search','No songs found');
   // Keep unplayable entries out of the regular list. A missing archive
@@ -135,7 +135,7 @@ export function songList({songs, archive, voices, used, selected, category, tab,
     return controls+(list.join('') || noResults);
   }
   const add = mine ? '<button class="row addSong" data-do="importSong">'+icon('plus')+
-    '<span><b>Import a song</b><small>MIDI or a solo melody recording</small></span></button>' : '';
+    '<span><b>Import a song</b><small>MIDI, solo recording or .ditty file</small></span></button>' : '';
   const filtered = songs.filter(s => (!category || s.category === category) && (!mine || s.local || used.has(s.id)) && matches(s));
   if (tab === 'HOTTEST') filtered.sort((a,b) => rank(a)-rank(b));
   if (mine) filtered.sort((a,b)=>Number(!!b.local)-Number(!!a.local));

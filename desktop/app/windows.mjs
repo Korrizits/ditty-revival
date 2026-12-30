@@ -42,11 +42,12 @@ export function protectSession(session) {
   session.on('will-download', (event,item,contents) => {
     const file = item.getFilename();
     if (!isPage(contents?.getURL()) || !item.getURL().startsWith('blob:ditty://studio/') ||
-        !/^ditty\.(mp4|wav)$/i.test(file)) return event.preventDefault();
+        !/^(ditty\.(mp4|wav)|song\.ditty)$/i.test(file)) return event.preventDefault();
+    const extension = file.split('.').pop().toLowerCase();
     item.setSaveDialogOptions({
       title:'Save your ditty',
       defaultPath:join(app.getPath('downloads'),file),
-      filters:[{name:file.endsWith('.wav') ? 'WAV audio' : 'MP4 video', extensions:[file.split('.').pop()]}],
+      filters:[{name:{wav:'WAV audio',mp4:'MP4 video',ditty:'Ditty song'}[extension], extensions:[extension]}],
     });
   });
 }

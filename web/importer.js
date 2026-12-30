@@ -1,5 +1,5 @@
-import { registerSong, humType, native, recordTune } from './media.js';
-import { saveSong } from './library.js';
+import { registerSong, humType, native, phone, recordTune } from './media.js';
+import { saveSong, unpackSong } from './library.js';
 
 const audioTypes = '.wav,.mp3,.flac,.m4a,.aac,.ogg,.mp4,.webm';
 const modes = [
@@ -10,19 +10,22 @@ const modes = [
 
 // One form handles a score with several MIDI tracks, a solo recording,
 // and an optional separate instrumental in the same timeline.
-export function openImporter({modal, dialog, btn, icon, preview, draft, item, match, onSave}) {
+export function openImporter({modal, dialog, btn, icon, preview, draft, item, match, voices, onSave}) {
   preview.stop();
+  // WKWebView can grey out unknown extensions in a filtered Files picker.
+  const accept = phone ? '' : '.mid,.midi,'+audioTypes+',.ditty';
   const fileInput = (name, label, accept, symbol) =>
     '<label class="chooseFile">'+icon(symbol)+'<span>'+label+'</span><input type="file" aria-label="'+label+'" name="'+name+'" accept="'+accept+'"></label>';
   const signal = modal('<section class="sheet importer"><h2>Import a song'+btn('close','x','Close')+'</h2>'+
-    (item?'<p class="archiveNote"></p>':'<p>Pick a MIDI file or a recording of a solo voice or instrument. Ditty will sing your message to that tune.</p>')+
-    '<form id="importSong"><div class="melodyInput">'+fileInput('source','Choose melody','.mid,.midi,'+audioTypes,'music')+
+    (item?'<p class="archiveNote"></p>':'<p>Choose a MIDI file, a solo recording or a .ditty song file.</p>')+
+    '<form id="importSong"><div class="melodyInput">'+fileInput('source','Choose melody',accept,'music')+
     (humType?'<button class="hum" type="button">'+icon('mic')+'<span>Hum</span></button>':'')+'</div>'+
     '<div class="recordingTime" role="status"></div>'+
     '<label>Song title<input name="title" maxlength="72" placeholder="Name your song"></label>'+
     '<label hidden>Melody track<select name="track"></select></label>'+
     '<div class="fields"><label>Start (seconds)<input name="start" type="number" min="0" max="3600" value="0" step="any" inputmode="decimal"></label>'+
     '<label>Tempo (BPM)<input name="tempo" type="number" min="40" max="280" value="120" inputmode="numeric"></label></div>'+
+    '<label>Vocal range<select name="pitch"><option value="source">Keep original octave</option><option value="singer">Fit to singer</option></select></label>'+
     '<label>Accompaniment<select name="mix"></select></label>'+
     '<div class="backing">'+fileInput('backing','Add backing audio (optional)',audioTypes,'audio-lines')+
     '<button hidden type="button" class="iconBtn" aria-label="Remove backing audio">'+icon('x')+'</button></div>'+
@@ -45,15 +48,21 @@ export function openImporter({modal, dialog, btn, icon, preview, draft, item, ma
   const source = field('source'), backing = field('backing'), track = field('track');
   const removeBacking = form.querySelector('.backing button');
   const hum = form.querySelector('.hum'), clock = form.querySelector('.recordingTime');
-  let active, prepared, busy = false, capture, stop, recorded, autoTitle = '';
-  const melody = () => recorded || source.files[0];
+  let active, prepared, busy = false, capture, stop, lead, bed, transfer, autoTitle = '';
+  const voice = () => transfer ? voices.find(v=>v.id===transfer.singer)?.id || 'auto' : draft.voice;
+  function setBacking(file) {
+    bed = file;
+    backing.previousElementSibling.textContent = bed?.name || backing.getAttribute('aria-label');
+    field('mix').parentElement.hidden = !!bed;
+    removeBacking.hidden = !bed;
+  }
   const error = e => {
     if (e?.name === 'AbortError' || signal.aborted) return;
     result.textContent = '';
     warning.textContent = e.name === 'QuotaExceededError' ? 'Not enough storage. Try a shorter file.' : e.message;
   };
   const buttons = () => {
-    play.disabled = save.disabled = busy || !!capture || !melody();
+    play.disabled = save.disabled = busy || !!capture || !lead;
     save.textContent = busy ? 'READING SONG…' : 'ADD TO MY SONGS';
   };
   const reset = () => {
@@ -65,7 +74,7 @@ export function openImporter({modal, dialog, btn, icon, preview, draft, item, ma
     buttons();
   };
   function configure() {
-    const f = melody(), isMidi = /\.midi?$/i.test(f?.name);
+    const f = lead, isMidi = /\.midi?$/i.test(f?.name);
     if (!item && (!field('title').value || field('title').value===autoTitle)) {
       autoTitle = f?.name.replace(/\.[^.]+$/,'').slice(0,72) || '';
       field('title').value = autoTitle;
@@ -79,24 +88,30 @@ export function openImporter({modal, dialog, btn, icon, preview, draft, item, ma
   }
   async function prepare() {
     if (prepared) return prepared;
-    if (!melody()) throw Error('Choose a melody first.');
-    if (melody().size + (backing.files[0]?.size || 0) > 49.99e6) throw Error('Keep the two files under 50 MB combined.');
+    if (!lead) throw Error('Choose a melody first.');
+    if (lead.size + (bed?.size || 0) > 49.99e6) throw Error('Keep the two files under 50 MB combined.');
     warning.textContent = '';
     const controller = active = new AbortController();
     const body = new FormData(form);
-    if (recorded) body.set('source',recorded);
+    body.set('source',lead);
     if (item) body.set('archive',item.id);
-    if (!backing.files.length) body.delete('backing');
+    else if (transfer?.archive) body.set('archive',transfer.archive);
+    if (bed) body.set('backing',bed);
+    else body.delete('backing');
     busy = true;
     buttons();
     try {
       const song = await registerSong(body,controller.signal);
       controller.signal.throwIfAborted();
-      const {tracks,track:chosen,count,mix,origin,capacity} = song.detail;
+      const {tracks,track:chosen,count,mix,origin,capacity,transpose} = song.detail;
+      if (transfer) song.savedSinger = voice();
       track.replaceChildren(...tracks.map(t => new Option(t.name+' · '+t.notes+' notes',t.id,false,t.id===chosen)));
       track.parentElement.hidden = tracks.length <= 1;
       result.textContent = count+' notes · '+song.tempo+' BPM · '+mix+(origin > .5?' · starts at '+origin.toFixed(1)+'s':'')+
         ' · up to '+capacity+' syllable'+(capacity===1?'':'s');
+      if (transpose) result.textContent += ' · Moved '+(transpose>0?'up ':'down ')+Math.abs(transpose/12)+' octave'+(Math.abs(transpose)===12?'':'s')+' to fit';
+      if (transfer) result.textContent += ' · '+(voices.find(v=>v.id===voice())?.name ||
+        (transfer.singer==='auto'?'Match the song':'Singer unavailable, using Match the song'));
       play.dataset.title = song.title;
       return prepared = {song,body};
     } finally {
@@ -146,7 +161,8 @@ export function openImporter({modal, dialog, btn, icon, preview, draft, item, ma
       buttons();
     }
     if (!recording || signal.aborted) return;
-    recorded = recording;
+    lead = recording;
+    transfer = null;
     source.value = '';
     source.previousElementSibling.textContent = 'My melody';
     field('start').value = 0;
@@ -158,24 +174,53 @@ export function openImporter({modal, dialog, btn, icon, preview, draft, item, ma
     backing.value = '';
     backing.dispatchEvent(new Event('change',{bubbles:true}));
   };
-  form.onchange = e => {
+  form.onchange = async e => {
     const el = e.target;
     if (el.type !== 'file') return;
     reset();
     el.previousElementSibling.textContent = el.files[0]?.name || el.getAttribute('aria-label');
-    if (el === source) {
-      recorded = null;
+    if (el === backing) setBacking(backing.files[0]);
+    else {
+      transfer = null;
+      lead = source.files[0];
+      if (/\.ditty$/i.test(lead?.name)) {
+        const file = lead;
+        lead = null;
+        source.value = '';
+        form.inert = true;
+        try {
+          const pack = await unpackSong(file);
+          if (signal.aborted) return;
+          if (item && item.id !== pack.meta.archive) throw Error('Open this .ditty file from My Songs instead.');
+          transfer = pack.meta;
+          lead = pack.source;
+          source.previousElementSibling.textContent = lead.name;
+          backing.value = '';
+          setBacking(pack.backing);
+        } catch (e) {
+          source.previousElementSibling.textContent = source.getAttribute('aria-label');
+          return error(e);
+        } finally {
+          form.inert = false;
+          buttons();
+        }
+      }
       configure();
+      if (transfer) {
+        field('title').value = autoTitle = transfer.title;
+        for (const key of ['start','pitch','mix']) field(key).value = transfer[key];
+        if (transfer.track) track.add(new Option(transfer.track,transfer.track));
+        else field('tempo').value = transfer.tempo;
+      }
     }
-    field('mix').parentElement.hidden = !!backing.files.length;
-    removeBacking.hidden = !backing.files.length;
-    if (melody()) prepare().catch(error);
+    buttons();
+    if (lead) prepare().catch(error);
   };
   play.onclick = async () => {
     if (!form.reportValidity()) return;
     try {
       const {song} = await prepare();
-      if (!signal.aborted) await preview.toggle(play,{...draft,song,loop:''});
+      if (!signal.aborted) await preview.toggle(play,{...draft,song,voice:voice(),loop:''});
     } catch (e) { error(e); }
   };
   form.onsubmit = async e => {
