@@ -1,6 +1,12 @@
 # Continuing Ditty Revival on Windows
 
-**Checkpoint, 30 December 2026.** Development paused for a computer move. The latest published build is [0.4.0](https://github.com/Korrizits/ditty-revival/releases/tag/v0.4.0), from [8aa9b37](https://github.com/Korrizits/ditty-revival/commit/8aa9b37d2ea3edd55fbfc727f30827cbd58d8779). The app, web studio and on-device engine are all in this repository. Work in progress is on [wip/voice-tuning](https://github.com/Korrizits/ditty-revival/tree/wip/voice-tuning).
+**Windows development resumed.** The installed 0.4.0 Windows build passed muted playback, WAV and GIF-backed MP4 rendering, private save and offline relaunch. The reopened movie was byte-identical. Native Save As, physical capture and the next packaged build still need testing.
+
+The development checkout now supports [single-file transfers and source pitch](../SONGS.md), a revised vocal transition model and a stepped lyric grid over footage. See [the historical evidence](historical-evidence.md) for dated editor comparisons. These changes are unreleased.
+
+## Transfer baseline
+
+The latest published build is [0.4.0](https://github.com/Korrizits/ditty-revival/releases/tag/v0.4.0), from [8aa9b37](https://github.com/Korrizits/ditty-revival/commit/8aa9b37d2ea3edd55fbfc727f30827cbd58d8779). The app, web studio and on-device engine are all in this repository. The original singer experiment is preserved on [wip/voice-tuning](https://github.com/Korrizits/ditty-revival/tree/wip/voice-tuning).
 
 ## Install the released app
 
@@ -35,12 +41,16 @@ Open [localhost:8080](http://localhost:8080). Stop the server with Ctrl+C before
 git status --short --branch
 git fetch origin
 git diff --stat v0.4.0 origin/wip/voice-tuning -- backend/src/synth
-git switch --track origin/wip/voice-tuning
-node --test backend/test/classic.test.js
+node --test backend/test/classic.test.js backend/test/acoustic.test.js
 npm.cmd test
+npm.cmd run test:web
+npm.cmd ci --prefix desktop --ignore-scripts
+npm.cmd test --prefix desktop
+npm.cmd ci --prefix ios/engine --ignore-scripts
+npm.cmd test --prefix ios/engine
 ```
 
-Use `git switch main` to return to stable development. If the local branch already exists, use `git switch wip/voice-tuning`. Verify the intended account with `gh api user --jq .login` and check the local Git author before pushing. This project is maintained at `Korrizits/ditty-revival`.
+Keep development on main. The experiment branch predates the Windows fixes. Verify the intended account with `gh api user --jq .login` and check the local Git author before pushing. This project is maintained at `Korrizits/ditty-revival`.
 
 ## What shipped
 
@@ -52,9 +62,9 @@ Use `git switch main` to return to stable development. If the local branch alrea
 
 ## What to verify next
 
-1. Run the Windows installer on a real x64 PC. The packaged files and executable metadata were checked on the Mac. Windows launch, playback, export and relaunch still need a native check. Try Pop and Tenor on the same text, save WAV and MP4 with a GIF, close the app and confirm the saved project reopens offline.
-2. Compare the singer branch against 0.4.0 at matched levels. The changes soften Tenor and smooth selected consonant transitions. In the last controlled comparison 17 of 21 full phrases improved on a band-energy measure and four were unchanged. Five of 25 short consonant clips regressed. Check phrase-initial /v/ in particular. The measurements are sensitive to timing, backing bleed and pitch. An exact vocal match remains unverified.
+1. Verify a newly packaged Windows build with both pitch modes and a round trip between separate libraries. Check the system file dialogs and actual recording hardware.
+2. Compare the revised singer against fresh examples. The original experiment improved 17 of 21 whole phrases, with four unchanged. The revision kept those gains. Of 25 short consonant excerpts, 21 improved over 0.4.0, one tied and three regressed on the band-energy measure. These are calibration samples. Verify new phrases by ear before release.
 3. Keep the released Opera and Indie tone controls. Broad changes gave inconsistent results in separate passages. Confirm that the JavaScript and iPhone renderers still agree before packaging another release. In the 0.4.0 simulator check, all 19 matched test renders agreed with the web app byte for byte. Physical camera, microphone and update behavior need a device check.
-4. A single-file transfer option for My Songs was discussed but has no implementation. Existing imports accept a melody plus optional separate backing. Check register selection in `backend/src/timing.js` on real imports before deciding whether to change it. A suspected octave mismatch has not been confirmed.
+4. Test .ditty file selection and sharing on physical iOS and macOS. New UI imports prefer source pitch. Existing imports retain singer fitting. Check the largest supported files and recordings with separate backing.
 
 The deployed release remains at 0.4.0. Keep private comparison clips, original reference videos, accounts, signing material and personal libraries out of this public repository. See the [reference analysis](../REFERENCE_ANALYSIS.md) for the design and historical research.
